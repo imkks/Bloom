@@ -253,6 +253,18 @@ fun PrepareScreen(env: AppEnv) {
             }
             Spacer(Modifier.height(16.dp))
 
+            SectionRow(
+                titleHindi = env.primary("काम और खरीदारी की सूची", "To-do & shopping lists"),
+                subtitle = env.primary(
+                    "अस्पताल, शिशु, जाँच और अपने कामों की तैयार सूचियाँ।",
+                    "Ready-made lists for hospital, baby, tests and your own tasks.",
+                ),
+                icon = MaaIcons.Check, tone = PillTone.Sage,
+                cardColor = SurfaceWhite,
+                onClick = { env.navigate(Route.Lists) },
+            )
+            Spacer(Modifier.height(16.dp))
+
             // Shared note for the birth partner (serif editorial card).
             BloomCard(color = SurfaceWhite, corner = 28) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

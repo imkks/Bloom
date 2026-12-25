@@ -189,6 +189,28 @@ fun CareScreen(env: AppEnv) {
                 cardColor = SageContainer.copy(alpha = 0.45f),
                 onClick = { env.navigate(Route.VisitForm) },
             )
+            Spacer(Modifier.height(12.dp))
+            SectionRow(
+                titleHindi = env.primary("अल्ट्रासाउंड", "Ultrasound scans"),
+                subtitle = env.primary(
+                    "कौन-सा स्कैन कब होता है, और अपने स्कैन का रिकॉर्ड रखें।",
+                    "Which scan happens when, and keep a record of your scans.",
+                ),
+                icon = MaaIcons.Care, tone = PillTone.Blush,
+                cardColor = SurfaceWhite,
+                onClick = { env.navigate(Route.Ultrasound) },
+            )
+            Spacer(Modifier.height(12.dp))
+            SectionRow(
+                titleHindi = env.primary("आपकी समय-रेखा", "Your timeline"),
+                subtitle = env.primary(
+                    "जाँच, स्कैन और पड़ाव एक जगह; चाहें तो फ़ोन कैलेंडर में जोड़ें।",
+                    "Check-ups, scans and milestones in one place; add to your phone calendar if you like.",
+                ),
+                icon = MaaIcons.Calendar, tone = PillTone.Apricot,
+                cardColor = SurfaceContainerLow,
+                onClick = { env.navigate(Route.Timeline) },
+            )
             Spacer(Modifier.height(16.dp))
         }
     }

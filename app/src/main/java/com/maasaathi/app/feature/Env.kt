@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import com.maasaathi.app.content.AppStrings
 import com.maasaathi.app.content.stringsForCode
+import com.maasaathi.app.data.ListsDao
 import com.maasaathi.app.data.MaaDao
+import com.maasaathi.app.data.UltrasoundDao
 import com.maasaathi.app.data.Profile
 import com.maasaathi.app.data.ProfileStore
 import com.maasaathi.app.data.Speaker
@@ -19,7 +21,8 @@ import java.util.Locale
 enum class Route {
     OnboardingLanguage, OnboardingDate, Today, Learn, WeekGuide, TopicDetail,
     Care, AncPlanner, VisitForm, Questions, Trackers, Movement, Contractions,
-    HealthLogs, SymptomLog, Prepare, HospitalBag, EmergencyCard, Danger, Settings
+    HealthLogs, SymptomLog, Prepare, HospitalBag, EmergencyCard, Danger, Settings,
+    MealPlans, BabyNames, DayByDay, Lists, Ultrasound, Timeline
 }
 
 /**
@@ -30,6 +33,8 @@ enum class Route {
 class AppEnv(
     val context: Context,
     val dao: MaaDao,
+    val listsDao: ListsDao,
+    val ultrasoundDao: UltrasoundDao,
     val profileStore: ProfileStore,
     val speaker: Speaker,
     val scope: CoroutineScope,

@@ -57,6 +57,12 @@ import com.maasaathi.app.feature.TrackersScreen
 import com.maasaathi.app.feature.VisitFormScreen
 import com.maasaathi.app.feature.WeekGuideScreen
 import com.maasaathi.app.feature.CareScreen
+import com.maasaathi.app.feature.BabyNamesScreen
+import com.maasaathi.app.feature.DayByDayScreen
+import com.maasaathi.app.feature.ListsScreen
+import com.maasaathi.app.feature.MealPlannerScreen
+import com.maasaathi.app.feature.TimelineScreen
+import com.maasaathi.app.feature.UltrasoundScreen
 import com.maasaathi.app.ui.theme.MaaSaathiTheme
 
 class MainActivity : ComponentActivity() {
@@ -79,7 +85,10 @@ class MainActivity : ComponentActivity() {
 fun MaaApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val dao = remember { MaaDatabase.get(context).dao() }
+    val db = remember { MaaDatabase.get(context) }
+    val dao = remember { db.dao() }
+    val listsDao = remember { db.listsDao() }
+    val ultrasoundDao = remember { db.ultrasoundDao() }
     val profileStore = remember { ProfileStore(context) }
     val speaker = remember { Speaker(context) }
     DisposableEffect(Unit) { onDispose { speaker.shutdown() } }
@@ -125,7 +134,8 @@ fun MaaApp() {
     }
 
     val env = AppEnv(
-        context = context, dao = dao, profileStore = profileStore,
+        context = context, dao = dao, listsDao = listsDao,
+        ultrasoundDao = ultrasoundDao, profileStore = profileStore,
         speaker = speaker, scope = scope, profile = profile,
         navigate = ::navigate, goBack = ::goBack,
         openWeek = { week -> selectedWeek = week; navigate(Route.WeekGuide) },
@@ -159,6 +169,12 @@ fun MaaApp() {
             Route.EmergencyCard -> EmergencyCardScreen(env)
             Route.Danger -> DangerScreen(env)
             Route.Settings -> SettingsScreen(env)
+            Route.MealPlans -> MealPlannerScreen(env)
+            Route.BabyNames -> BabyNamesScreen(env)
+            Route.DayByDay -> DayByDayScreen(env)
+            Route.Lists -> ListsScreen(env)
+            Route.Ultrasound -> UltrasoundScreen(env)
+            Route.Timeline -> TimelineScreen(env)
         }
     }
 }

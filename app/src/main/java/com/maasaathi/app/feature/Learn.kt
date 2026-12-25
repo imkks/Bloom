@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.maasaathi.app.content.dailyFocusFor
 import com.maasaathi.app.content.learnTopics
 import com.maasaathi.app.content.weekGuides
 import com.maasaathi.app.data.PregnancyMath
@@ -138,6 +139,53 @@ fun LearnScreen(env: AppEnv) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            Spacer(Modifier.height(16.dp))
+
+            // Today's rotating focus note (day-by-day texture, offline).
+            val focus = dailyFocusFor(due, LocalDate.now())
+            SectionRow(
+                titleHindi = env.primary("आज का ध्यान: " + focus.titleHi, "Today's focus: " + focus.titleEn),
+                subtitle = env.primary(focus.bodyHi, focus.bodyEn),
+                icon = MaaIcons.Care, tone = PillTone.Apricot,
+                cardColor = SurfaceContainerLow,
+                onListen = {
+                    env.speak(focus.titleHi + "। " + focus.bodyHi,
+                        focus.titleEn + ". " + focus.bodyEn)
+                },
+            )
+            Spacer(Modifier.height(10.dp))
+            SectionRow(
+                titleHindi = env.primary("दिन-दर-दिन", "Day by day"),
+                subtitle = env.primary(
+                    "हर दिन शिशु का आकार, विकास, आपके शरीर के बदलाव और एक छोटा सुझाव।",
+                    "Baby's size and development, your body's changes and one small tip, every day.",
+                ),
+                icon = MaaIcons.Calendar, tone = PillTone.Blush,
+                cardColor = SurfaceWhite,
+                onClick = { env.navigate(Route.DayByDay) },
+            )
+            Spacer(Modifier.height(10.dp))
+            SectionRow(
+                titleHindi = env.primary("साप्ताहिक भोजन योजना", "Weekly meal planner"),
+                subtitle = env.primary(
+                    "तिमाही के अनुसार घर के भोजन, पसंदीदा व्यंजन और किराना सूची।",
+                    "Trimester-wise home meals, favourite recipes and an auto grocery list.",
+                ),
+                icon = MaaIcons.Leaf, tone = PillTone.Sage,
+                cardColor = SurfaceWhite,
+                onClick = { env.navigate(Route.MealPlans) },
+            )
+            Spacer(Modifier.height(10.dp))
+            SectionRow(
+                titleHindi = env.primary("शिशु के नाम", "Baby names"),
+                subtitle = env.primary(
+                    "नाम खोजें, अर्थ देखें और पसंदीदा नाम सहेजें।",
+                    "Search names, see meanings and save your favourites.",
+                ),
+                icon = MaaIcons.Care, tone = PillTone.Blush,
+                cardColor = SurfaceWhite,
+                onClick = { env.navigate(Route.BabyNames) },
+            )
             Spacer(Modifier.height(24.dp))
 
             Text(env.primary("सप्ताह के अनुसार", "Week by week"),

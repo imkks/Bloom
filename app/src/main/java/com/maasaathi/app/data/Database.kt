@@ -9,6 +9,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -112,21 +114,36 @@ interface MaaDao {
         VisitRecord::class, ChecklistState::class, SupplementLog::class,
         MovementSession::class, ContractionSession::class, ContractionEvent::class,
         HealthLog::class, SymptomLog::class, Contact::class, SavedTopic::class,
-        Question::class, PlanField::class
+        Question::class, PlanField::class,
+        UserListItem::class, UltrasoundRecord::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class MaaDatabase : RoomDatabase() {
     abstract fun dao(): MaaDao
+    abstract fun listsDao(): ListsDao
+    abstract fun ultrasoundDao(): UltrasoundDao
 
     companion object {
+        /** Phase 1: to-do/shopping lists + ultrasound records. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `user_list_items` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `templateKey` TEXT, `title` TEXT NOT NULL, `done` INTEGER NOT NULL, `createdEpochMs` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `ultrasound_records` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dateEpochDay` INTEGER NOT NULL, `scanKind` TEXT NOT NULL, `place` TEXT NOT NULL, `gestationalWeeks` INTEGER, `gestationalDays` INTEGER, `measurements` TEXT NOT NULL, `notes` TEXT NOT NULL, `nextDateEpochDay` INTEGER, `createdEpochMs` INTEGER NOT NULL)"
+                )
+            }
+        }
+
         @Volatile private var instance: MaaDatabase? = null
         fun get(context: Context): MaaDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, MaaDatabase::class.java, "maasaathi.db"
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
     }
 }

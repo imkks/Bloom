@@ -55,9 +55,17 @@ is not shipped. Hero imagery is flat vector illustration, not photographic.
 
 Onboarding (global language + due-date paths incl. “I don’t know”), Today
 (Bloom ring, ritual, baby/body, next appointment, supplement, Listen, help),
-Learn (weeks 4–42, topics/search/save/TTS), Care (appointments/timeline,
+Learn (weeks 4–42, day-by-day guide with approximate week-anchored baby
+size/weight and a daily tip, 25 topics/search/save/TTS, a rotating
+daily-focus note, a weekly meal planner over 18 offline meal ideas with
+veg/egg/low-cost filters, favourites and an auto grocery list, and a
+60-name baby-name browser with meanings and favourites — all original
+Bloom content in English + Hindi), Care (appointments, a calendar
+timeline with optional device-calendar export via intent, an ultrasound
+tracker with scan schedule and records,
 visit records, questions, trackers: movements, contractions, weight/BP/
-sugar, symptoms), Prepare (birth/transport plan, hospital bag, contacts,
+sugar, symptoms), Prepare (birth/transport plan, hospital bag, to-do and
+shopping lists with templates, contacts,
 emergency card), Get help now (calls first, warning signs, no diagnosis),
 Settings/privacy (language, units kg/lb + cm/in, country/emergency number,
 text size, reduced motion, discreet notifications, JSON export/import,

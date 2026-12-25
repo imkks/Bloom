@@ -35,6 +35,8 @@ import com.maasaathi.app.data.PlanField
 import com.maasaathi.app.data.Question
 import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.data.SupplementLog
+import com.maasaathi.app.data.UltrasoundRecord
+import com.maasaathi.app.data.UserListItem
 import com.maasaathi.app.data.VisitRecord
 import com.maasaathi.app.ui.components.LanguageRow
 import com.maasaathi.app.ui.components.MaaPrimaryButton
@@ -300,6 +302,8 @@ fun SettingsScreen(env: AppEnv) {
                     showDelete = false
                     env.scope.launch {
                         env.dao.clearAll()
+                        env.listsDao.clearAllItems()
+                        env.ultrasoundDao.clearAllRecords()
                         env.profileStore.clear()
                         env.navigate(Route.OnboardingLanguage)
                     }
@@ -339,7 +343,7 @@ private fun SettingSwitch(
 suspend fun buildExportJson(env: AppEnv): String {
     val root = JSONObject()
     root.put("app", "bloom")
-    root.put("version", 2)
+    root.put("version", 3)
     val p = env.profile
     root.put("profile", JSONObject().apply {
         put("language", p.language); put("name", p.name)
@@ -395,6 +399,31 @@ suspend fun buildExportJson(env: AppEnv): String {
     })
     root.put("savedTopics", JSONArray().apply {
         env.dao.savedTopics().first().forEach { t -> put(t.topicId) }
+    })
+    root.put("listItems", JSONArray().apply {
+        (env.listsDao.items("todo").first() + env.listsDao.items("shop").first())
+            .forEach { item ->
+                put(JSONObject().apply {
+                    put("kind", item.kind)
+                    put("templateKey", item.templateKey ?: JSONObject.NULL)
+                    put("title", item.title); put("done", item.done)
+                    put("createdEpochMs", item.createdEpochMs)
+                    put("sortOrder", item.sortOrder)
+                })
+            }
+    })
+    root.put("ultrasounds", JSONArray().apply {
+        env.ultrasoundDao.records().first().forEach { r ->
+            put(JSONObject().apply {
+                put("date", r.dateEpochDay); put("scanKind", r.scanKind)
+                put("place", r.place)
+                put("gestationalWeeks", r.gestationalWeeks ?: JSONObject.NULL)
+                put("gestationalDays", r.gestationalDays ?: JSONObject.NULL)
+                put("measurements", r.measurements); put("notes", r.notes)
+                put("nextDate", r.nextDateEpochDay ?: JSONObject.NULL)
+                put("createdEpochMs", r.createdEpochMs)
+            })
+        }
     })
     return root.toString(2)
 }
@@ -478,6 +507,38 @@ suspend fun importJson(env: AppEnv, text: String) {
     root.optJSONArray("savedTopics")?.let { arr ->
         for (i in 0 until arr.length()) {
             env.dao.saveTopic(SavedTopic(arr.optString(i), System.currentTimeMillis()))
+        }
+    }
+    root.optJSONArray("listItems")?.let { arr ->
+        for (i in 0 until arr.length()) {
+            val item = arr.getJSONObject(i)
+            env.listsDao.insert(UserListItem(
+                kind = item.optString("kind", "todo"),
+                templateKey = if (item.isNull("templateKey")) null
+                    else item.optString("templateKey"),
+                title = item.optString("title"),
+                done = item.optBoolean("done"),
+                createdEpochMs = item.optLong("createdEpochMs", System.currentTimeMillis()),
+                sortOrder = item.optInt("sortOrder")
+            ))
+        }
+    }
+    root.optJSONArray("ultrasounds")?.let { arr ->
+        for (i in 0 until arr.length()) {
+            val r = arr.getJSONObject(i)
+            env.ultrasoundDao.insert(UltrasoundRecord(
+                dateEpochDay = r.optLong("date"),
+                scanKind = r.optString("scanKind", "other"),
+                place = r.optString("place"),
+                gestationalWeeks = if (r.isNull("gestationalWeeks")) null
+                    else r.optInt("gestationalWeeks"),
+                gestationalDays = if (r.isNull("gestationalDays")) null
+                    else r.optInt("gestationalDays"),
+                measurements = r.optString("measurements"),
+                notes = r.optString("notes"),
+                nextDateEpochDay = if (r.isNull("nextDate")) null else r.optLong("nextDate"),
+                createdEpochMs = r.optLong("createdEpochMs", System.currentTimeMillis())
+            ))
         }
     }
 }
