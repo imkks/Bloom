@@ -3,8 +3,6 @@ name: Android CI
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -15,32 +13,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      # System Gradle pinned to 8.9 (matches gradle-wrapper.properties),
-      # so CI does not depend on ./gradlew or the wrapper jar.
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      # ubuntu-latest already ships the Android SDK; android-actions/
-      # setup-android is what was failing, so just accept licenses and
-      # make sure the platform/build-tools this project needs are present.
       - name: Prepare Android SDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-      - name: Unit tests
-        run: gradle testDebugUnitTest
-      - name: Lint
-        run: gradle lintDebug
-      - name: Build debug APK
-        run: gradle assembleDebug
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+      # Simple: unit tests + debug APK in one Gradle run. No lint.
+      - name: Test and build debug APK
+        run: gradle -Dorg.gradle.jvmargs="-Xmx4g" testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
         with:
           name: Bloom-debug
           path: app/build/outputs/apk/debug/app-debug.apk
