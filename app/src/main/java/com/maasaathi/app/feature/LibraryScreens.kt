@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,18 +28,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.BabyNamesCatalog
 import com.maasaathi.app.content.MealKind
 import com.maasaathi.app.content.NameGroup
+import com.maasaathi.app.content.RichResourceCatalogs
 import com.maasaathi.app.content.recipesFor
 import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.EmptyState
 import com.maasaathi.app.ui.components.MaaIcons
+import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionRow
@@ -185,8 +191,8 @@ fun BabyNamesScreen(env: AppEnv) {
         LibraryHeader(
             env,
             "शिशु के नाम (${catalog.size})", "Baby names (${catalog.size})",
-            "16 संस्कृतियों से नाम खोजें, अर्थ देखें, पसंदीदा सूची बनाएँ और साथी से साझा करें — सब ऑफ़लाइन।",
-            "Browse names across 16 origins, see meanings, build a shortlist, and share with your partner — all offline.",
+            "${origins.size} संस्कृतियों से नाम खोजें, अर्थ देखें, पसंदीदा सूची बनाएँ और साथी से साझा करें — सब ऑफ़लाइन।",
+            "Browse names across ${origins.size} origins, see meanings, build a shortlist, and share with your partner — all offline.",
         )
 
         OutlinedTextField(
@@ -239,9 +245,24 @@ fun BabyNamesScreen(env: AppEnv) {
                 modifier = Modifier.heightIn(min = 48.dp),
             )
             origins.forEach { origin ->
+                val flagPath = RichResourceCatalogs.originFlagAsset(origin)
                 FilterChip(
                     selected = selectedOrigin == origin,
                     onClick = { selectedOrigin = origin; visibleLimit = 60 },
+                    leadingIcon = if (flagPath != null) {
+                        {
+                            BloomMediaImage(
+                                relativePath = flagPath,
+                                tier = MediaTier.Core,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                maxDimensionPx = 96,
+                                modifier = Modifier
+                                    .size(width = 22.dp, height = 15.dp)
+                                    .clip(RoundedCornerShape(3.dp)),
+                            )
+                        }
+                    } else null,
                     label = { Text(origin) },
                     modifier = Modifier.heightIn(min = 48.dp),
                 )

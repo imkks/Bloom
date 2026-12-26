@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,23 +26,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.DAY_BY_DAY_MAX_DAY
 import com.maasaathi.app.content.DAY_BY_DAY_MIN_DAY
 import com.maasaathi.app.content.DayGuide
+import com.maasaathi.app.content.RichResourceCatalogs
 import com.maasaathi.app.content.dateForDay
 import com.maasaathi.app.content.dayOfPregnancy
 import com.maasaathi.app.content.firstDayOfWeek
 import com.maasaathi.app.content.guideForDay
+import com.maasaathi.app.data.ChecklistState
 import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
+import com.maasaathi.app.ui.components.ChecklistRow
 import com.maasaathi.app.ui.components.ListenButton
 import com.maasaathi.app.ui.components.MaaIcons
+import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
@@ -124,8 +132,12 @@ fun DayByDayScreen(env: AppEnv) {
     var showNoDateNote by rememberSaveable { mutableStateOf(false) }
 
     val guide = guideForDay(selectedDay)
+    val dailyArticle = RichResourceCatalogs.dailyArticleFor(env.context, guide.day)
     val weekGuide = guide.weekGuide
     val saved by env.dao.savedTopics().collectAsState(initial = emptyList())
+    val checklist by env.dao.checklist().collectAsState(initial = emptyList())
+    val todoId = "day_todo:${guide.day}"
+    val todoDone = checklist.firstOrNull { it.itemId == todoId }?.done == true
     val saveId = "day:${guide.day}"
     val isSaved = saved.any { it.topicId == saveId }
     val isToday = todayDay != null && guide.day == todayDay
@@ -363,10 +375,78 @@ fun DayByDayScreen(env: AppEnv) {
         }
         Spacer(Modifier.height(20.dp))
 
+        // Unique daily hero photo + daily article + daily to-do (294 days)
+        if (dailyArticle != null) {
+            if (dailyArticle.image.isNotBlank()) {
+                BloomMediaImage(
+                    relativePath = dailyArticle.image,
+                    tier = MediaTier.Cdn,
+                    contentDescription = dailyArticle.title.ifBlank { "Day ${guide.day}" },
+                    contentScale = ContentScale.Crop,
+                    maxDimensionPx = 960,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1.5f)
+                        .clip(RoundedCornerShape(24.dp)),
+                )
+                Spacer(Modifier.height(14.dp))
+            }
+            if (dailyArticle.body.isNotBlank()) {
+                BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLowest, corner = 28) {
+                    StatusPill(
+                        text = env.primary("आज का लेख · दिन ${guide.day}", "Today's article · Day ${guide.day}"),
+                        tone = PillTone.Blush,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        dailyArticle.title.ifBlank { env.primary("दिन ${guide.day}", "Day ${guide.day}") },
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        dailyArticle.body,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    ListenButton(
+                        onClick = {
+                            env.speak(
+                                "${dailyArticle.title}। ${dailyArticle.body}",
+                                "${dailyArticle.title}. ${dailyArticle.body}",
+                            )
+                        },
+                        labelHindi = env.primary("सुनें", "Listen"),
+                        durationText = env.listenDuration(dailyArticle.body, dailyArticle.body),
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+            if (dailyArticle.todo.isNotBlank()) {
+                BloomCard(color = MaterialTheme.colorScheme.secondaryContainer, corner = 24) {
+                    Text(
+                        env.primary("आज का छोटा काम", "Today's to-do"),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    ChecklistRow(
+                        labelHindi = dailyArticle.todo,
+                        checked = todoDone,
+                        onCheckedChange = { checked ->
+                            env.scope.launch {
+                                env.dao.upsertChecklist(ChecklistState(todoId, checked))
+                            }
+                        },
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+
         Text(
             env.primary(
-                "विकास और शरीर की जानकारी इस सप्ताह की है — पूरे सप्ताह वही रहती है। सुझाव हर दिन बदलता है।",
-                "Development and body notes are this week's guide — the same all week. The tip changes every day.",
+                "नीचे इस सप्ताह का संक्षिप्त सारांश और सुझाव भी दिए गए हैं।",
+                "Below is this week's summary, daily tip, and care checklist.",
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -92,6 +92,7 @@ import com.maasaathi.app.feature.BabyStudioScreen
 import com.maasaathi.app.feature.BirthPlanScreen
 import com.maasaathi.app.feature.FaqHubScreen
 import com.maasaathi.app.feature.IllustratedGuidesScreen
+import com.maasaathi.app.feature.PracticalGuidesScreen
 import com.maasaathi.app.feature.UniversalSearchScreen
 import com.maasaathi.app.feature.QuickTipsScreen
 import com.maasaathi.app.feature.AppLockScreen
@@ -299,6 +300,7 @@ fun MaaApp(routeRequest: String? = null) {
             Route.BirthPlan -> BirthPlanScreen(env)
             Route.FaqHub -> FaqHubScreen(env)
             Route.IllustratedGuides -> IllustratedGuidesScreen(env)
+            Route.PracticalGuides -> PracticalGuidesScreen(env)
             Route.UniversalSearch -> UniversalSearchScreen(env)
             Route.QuickTips -> QuickTipsScreen(env)
             }

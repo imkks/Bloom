@@ -35,17 +35,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.maasaathi.app.content.RichResourceCatalogs
 import com.maasaathi.app.content.SizeLens
 import com.maasaathi.app.content.actualSizeForWeek
 import com.maasaathi.app.content.anatomyPointsForWeek
@@ -59,10 +63,12 @@ import com.maasaathi.app.content.weightLabel
 import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.ListenButton
 import com.maasaathi.app.ui.components.MaaIcons
+import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.StatusPill
@@ -83,7 +89,9 @@ fun BabyStudioScreen(env: AppEnv) {
     val due = env.profile.dueDate ?: today.plusWeeks(16)
     val initialWeek = PregnancyMath.contentWeek(due, today).coerceIn(4, 40)
     var week by rememberSaveable { mutableIntStateOf(initialWeek) }
-    var actualSizeMode by rememberSaveable { mutableStateOf(false) }
+    // 0 = Baby (fetal + anatomy POIs), 1 = Belly progression, 2 = Actual size on screen
+    var studioMode by rememberSaveable { mutableIntStateOf(0) }
+    val extras = RichResourceCatalogs.weekExtrasFor(env.context, week)
     val points = anatomyPointsForWeek(week)
     var selectedPinIndex by rememberSaveable(week) { mutableIntStateOf(0) }
     val activePoint = points.getOrNull(selectedPinIndex) ?: points.firstOrNull()
@@ -125,64 +133,79 @@ fun BabyStudioScreen(env: AppEnv) {
         )
         Spacer(Modifier.height(14.dp))
 
-        // Mode toggle: Anatomy Explorer vs Actual Size on Screen
+        // Mode toggle: Baby Anatomy vs Belly Growth vs Actual Size on Screen
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
-                selected = !actualSizeMode,
-                onClick = { actualSizeMode = false },
-                label = { Text(env.primary("विकास बिंदु", "Anatomy points")) },
+                selected = studioMode == 0,
+                onClick = { studioMode = 0 },
+                label = { Text(env.primary("शिशु", "Baby")) },
                 modifier = Modifier.weight(1f).height(52.dp),
             )
             FilterChip(
-                selected = actualSizeMode,
-                onClick = { actualSizeMode = true },
+                selected = studioMode == 1,
+                onClick = { studioMode = 1 },
+                label = { Text(env.primary("पेट का आकार", "Belly")) },
+                modifier = Modifier.weight(1f).height(52.dp),
+            )
+            FilterChip(
+                selected = studioMode == 2,
+                onClick = { studioMode = 2 },
                 label = { Text(env.primary("वास्तविक आकार", "Actual size")) },
                 modifier = Modifier.weight(1f).height(52.dp),
             )
         }
         Spacer(Modifier.height(14.dp))
 
-        if (!actualSizeMode) {
-            // Artwork placeholder stage + 3 interactive anatomy POI pins
+        if (studioMode == 0) {
+            // Weekly fetal visual stage + 3 interactive anatomy POI pins
             val scheme = MaterialTheme.colorScheme
             BloomCard(color = scheme.surfaceContainerLow, corner = 32) {
                 BoxWithConstraints(
-                    Modifier.fillMaxWidth().aspectRatio(1.08f)
+                    Modifier.fillMaxWidth().aspectRatio(1.04f)
                 ) {
                     val stageW = constraints.maxWidth.toFloat()
                     val stageH = constraints.maxHeight.toFloat()
-                    val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 10f))
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawRoundRect(
-                            color = scheme.primaryContainer.copy(alpha = 0.45f),
-                            topLeft = Offset(12f, 12f),
-                            size = Size(this.size.width - 24f, this.size.height - 24f),
-                            cornerRadius = CornerRadius(48f, 48f),
-                        )
-                        drawRoundRect(
-                            color = scheme.outline.copy(alpha = 0.5f),
-                            topLeft = Offset(12f, 12f),
-                            size = Size(this.size.width - 24f, this.size.height - 24f),
-                            cornerRadius = CornerRadius(48f, 48f),
-                            style = Stroke(width = 3f, pathEffect = dash),
-                        )
-                    }
-                    Column(
-                        Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    val fetalPath = extras?.fetalImage.orEmpty()
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.White,
+                        modifier = Modifier.fillMaxSize().padding(4.dp),
                     ) {
-                        StatusPill(
-                            text = env.primary("चित्र स्थान · सप्ताह $week", "Artwork placeholder · Week $week"),
-                            tone = PillTone.Neutral,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            env.primary(
-                                "बिंदुओं पर टैप करके इस सप्ताह के मुख्य विकास पढ़ें",
-                                "Tap the numbered markers to explore this week's milestones",
+                        BloomMediaImage(
+                            relativePath = fetalPath,
+                            tier = MediaTier.Core,
+                            contentDescription = env.primary(
+                                "सप्ताह $week का शिशु विकास चित्र",
+                                "Baby development illustration for week $week",
                             ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant,
+                            contentScale = ContentScale.Fit,
+                            maxDimensionPx = 900,
+                            modifier = Modifier.fillMaxSize().padding(12.dp),
+                            fallback = {
+                                val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 10f))
+                                Box(Modifier.fillMaxSize()) {
+                                    Canvas(Modifier.fillMaxSize()) {
+                                        drawRoundRect(
+                                            color = scheme.primaryContainer.copy(alpha = 0.45f),
+                                            topLeft = Offset(12f, 12f),
+                                            size = Size(this.size.width - 24f, this.size.height - 24f),
+                                            cornerRadius = CornerRadius(48f, 48f),
+                                        )
+                                        drawRoundRect(
+                                            color = scheme.outline.copy(alpha = 0.5f),
+                                            topLeft = Offset(12f, 12f),
+                                            size = Size(this.size.width - 24f, this.size.height - 24f),
+                                            cornerRadius = CornerRadius(48f, 48f),
+                                            style = Stroke(width = 3f, pathEffect = dash),
+                                        )
+                                    }
+                                    StatusPill(
+                                        text = env.primary("सप्ताह $week", "Week $week"),
+                                        tone = PillTone.Neutral,
+                                        modifier = Modifier.align(Alignment.Center),
+                                    )
+                                }
+                            },
                         )
                     }
                     points.forEachIndexed { idx, pt ->
@@ -195,7 +218,7 @@ fun BabyStudioScreen(env: AppEnv) {
                         Surface(
                             onClick = { selectedPinIndex = idx },
                             shape = CircleShape,
-                            color = if (selected) scheme.primary else scheme.surfaceContainerLowest,
+                            color = if (selected) scheme.primary else scheme.surfaceContainerLowest.copy(alpha = 0.92f),
                             contentColor = if (selected) scheme.onPrimary else scheme.primary,
                             border = BorderStroke(
                                 width = if (selected) 2.5.dp else 1.5.dp,
@@ -263,6 +286,54 @@ fun BabyStudioScreen(env: AppEnv) {
                         durationText = env.listenDuration(activePoint.bodyHi, activePoint.bodyEn),
                     )
                 }
+            }
+        } else if (studioMode == 1) {
+            // Belly progression view (CDN-tier WebP)
+            val scheme = MaterialTheme.colorScheme
+            BloomCard(color = scheme.surfaceContainerLow, corner = 32) {
+                StatusPill(
+                    text = env.primary("सप्ताह $week · पेट का बदलाव", "Week $week · Belly progression"),
+                    tone = PillTone.Blush,
+                )
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(0.92f).clip(RoundedCornerShape(24.dp)),
+                ) {
+                    BloomMediaImage(
+                        relativePath = extras?.bellyImage.orEmpty(),
+                        tier = MediaTier.Cdn,
+                        contentDescription = env.primary(
+                            "सप्ताह $week में पेट का अनुमानित आकार",
+                            "Approximate belly progression at week $week",
+                        ),
+                        contentScale = ContentScale.Fit,
+                        maxDimensionPx = 960,
+                        modifier = Modifier.fillMaxSize().padding(8.dp),
+                        fallback = {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    env.primary(
+                                        "इस सप्ताह का पेट चित्र उपलब्ध नहीं है।",
+                                        "Belly illustration is not available for this week.",
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    env.primary(
+                        "हर शरीर और गर्भावस्था अलग दिखती है — यह केवल एक सामान्य अनुमान है।",
+                        "Every body and pregnancy looks different — this is only a general illustration.",
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
             }
         } else {
             // DPI-calibrated Actual Size mode

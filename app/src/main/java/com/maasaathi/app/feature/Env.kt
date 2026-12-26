@@ -28,7 +28,7 @@ enum class Route {
     OnboardingConsent, OnboardingNotify, Partner, ShareWeek,
     DoctorSummary, RecipeDetail, AboutDisclaimer,
     Journal, Bump, Lifecycle, Appointments, Kegel, Weight,
-    BabyStudio, BirthPlan, FaqHub, IllustratedGuides, UniversalSearch, QuickTips
+    BabyStudio, BirthPlan, FaqHub, IllustratedGuides, PracticalGuides, UniversalSearch, QuickTips
 }
 
 /**

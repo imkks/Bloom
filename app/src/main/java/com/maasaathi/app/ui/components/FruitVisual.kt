@@ -2,21 +2,27 @@ package com.maasaathi.app.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.FruitShape
 import com.maasaathi.app.content.FruitSize
+import com.maasaathi.app.content.RichResourceCatalogs
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -34,7 +40,11 @@ fun FruitVisual(
     modifier: Modifier = Modifier,
     diameter: Dp = 132.dp,
 ) {
-    Box(modifier.size(diameter).semantics { this.contentDescription = contentDescription }) {
+    val photoPath = RichResourceCatalogs.fruitPhotoAssetForWeek(size.week).orEmpty()
+    Box(
+        modifier.size(diameter).semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.size(diameter)) {
             val w = this.size.width
             val h = this.size.height
@@ -56,18 +66,33 @@ fun FruitVisual(
                 )
             }
             // Inner disc the fruit sits on.
-            drawCircle(Color(0xFFF7EEE6), radius = ringR * 0.76f, center = centre)
+            drawCircle(Color(0xFFFFFFFF), radius = ringR * 0.76f, center = centre)
             drawCircle(
                 Color(0xFFE3D2D8), radius = ringR * 0.76f, center = centre,
                 style = Stroke(width = ringR * 0.02f),
             )
-
-            // Fruit scale: sqrt of length so early weeks stay visible.
-            val cm = size.lengthCm ?: 0.2
-            val scale = (sqrt(cm / 52.6)).toFloat().coerceIn(0.10f, 1f)
-            val fruitR = ringR * 0.62f * scale
-            drawFruit(size, centre, fruitR)
         }
+        val innerSize = diameter * 0.64f
+        BloomMediaImage(
+            relativePath = photoPath,
+            tier = MediaTier.Cdn,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            maxDimensionPx = 360,
+            modifier = Modifier.size(innerSize).clip(CircleShape).padding(4.dp),
+            fallback = {
+                Canvas(Modifier.size(diameter)) {
+                    val w = this.size.width
+                    val h = this.size.height
+                    val centre = Offset(w / 2f, h / 2f)
+                    val ringR = min(w, h) / 2f
+                    val cm = size.lengthCm ?: 0.2
+                    val scale = (sqrt(cm / 52.6)).toFloat().coerceIn(0.10f, 1f)
+                    val fruitR = ringR * 0.62f * scale
+                    drawFruit(size, centre, fruitR)
+                }
+            },
+        )
     }
 }
 

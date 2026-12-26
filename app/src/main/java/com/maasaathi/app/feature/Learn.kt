@@ -33,9 +33,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.maasaathi.app.content.RichResourceCatalogs
 import com.maasaathi.app.content.dailyFocusFor
 import com.maasaathi.app.content.fruitSizeForWeek
 import com.maasaathi.app.content.learnTopics
@@ -46,6 +50,7 @@ import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.BloomHeroVisual
+import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomRingMini
 import com.maasaathi.app.ui.components.BloomWordmark
@@ -56,6 +61,7 @@ import com.maasaathi.app.ui.components.MaaDestination
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaScaffold
+import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionHeader
 import com.maasaathi.app.ui.components.SectionRow
@@ -151,8 +157,8 @@ fun LearnScreen(env: AppEnv) {
                     Spacer(Modifier.width(12.dp))
                     Text(
                         env.primary(
-                            "सप्ताह, विषय, FAQ, व्यंजन या नाम खोजें…",
-                            "Search weeks, topics, FAQs, recipes, or 5,600+ names…",
+                            "सप्ताह, गाइड, FAQ, व्यंजन या 12,400+ नाम खोजें…",
+                            "Search weeks, guides, FAQs, recipes, or 12,400+ names…",
                         ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -234,41 +240,48 @@ fun LearnScreen(env: AppEnv) {
             Spacer(Modifier.height(10.dp))
             ExploreTileRow(
                 left = ExploreTileSpec(
+                    env.primary("व्यावहारिक गाइड", "Practical guides"),
+                    env.primary("51 रोज़मर्रा के लेख", "51 everyday articles"),
+                    MaaIcons.Leaf, PillTone.Sage,
+                ) { env.navigate(Route.PracticalGuides) },
+                right = ExploreTileSpec(
                     env.primary("मुद्रा गाइड", "Care guides"),
                     env.primary("प्रसव व स्तनपान", "Labour & feeding"),
                     MaaIcons.Care, PillTone.Blush,
                 ) { env.navigate(Route.IllustratedGuides) },
-                right = ExploreTileSpec(
+            )
+            Spacer(Modifier.height(10.dp))
+            ExploreTileRow(
+                left = ExploreTileSpec(
                     env.primary("सवाल-जवाब", "FAQs"),
                     env.primary("36 आम उत्तर", "36 plain answers"),
-                    MaaIcons.Learn, PillTone.Sage,
+                    MaaIcons.Learn, PillTone.Apricot,
                 ) { env.navigate(Route.FaqHub) },
-            )
-            Spacer(Modifier.height(10.dp))
-            ExploreTileRow(
-                left = ExploreTileSpec(
+                right = ExploreTileSpec(
                     env.primary("भोजन योजना", "Meal planner"),
-                    env.primary("58 व्यंजन + सूची", "58 recipes + list"),
+                    env.primary("183 व्यंजन + सूची", "183 recipes + list"),
                     MaaIcons.Meal, PillTone.Neutral,
                 ) { env.navigate(Route.MealPlans) },
-                right = ExploreTileSpec(
-                    env.primary("शिशु के नाम", "Baby names"),
-                    env.primary("5,600+ वैश्विक नाम", "5,600+ global"),
-                    MaaIcons.Names, PillTone.Blush,
-                ) { env.navigate(Route.BabyNames) },
             )
             Spacer(Modifier.height(10.dp))
             ExploreTileRow(
                 left = ExploreTileSpec(
+                    env.primary("शिशु के नाम", "Baby names"),
+                    env.primary("12,400+ वैश्विक नाम", "12,400+ global"),
+                    MaaIcons.Names, PillTone.Blush,
+                ) { env.navigate(Route.BabyNames) },
+                right = ExploreTileSpec(
+                    env.primary("साथी व कार्ड", "Partner & share"),
                     env.primary("साथी पन्ना", "Partner page"),
-                    env.primary("कैसे साथ दें", "How to support"),
                     MaaIcons.Partner, PillTone.Neutral,
                 ) { env.navigate(Route.Partner) },
-                right = ExploreTileSpec(
-                    env.primary("सप्ताह कार्ड", "Share card"),
-                    env.primary("परिवार के लिए", "For family"),
-                    MaaIcons.Share, PillTone.Apricot,
-                ) { env.navigate(Route.ShareWeek) },
+            )
+            Spacer(Modifier.height(10.dp))
+            BloomOutlinedButton(
+                text = env.primary("सप्ताह का कार्ड साझा करें", "Share this week's card"),
+                icon = MaaIcons.Share,
+                onClick = { env.navigate(Route.ShareWeek) },
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(24.dp))
 
@@ -426,6 +439,8 @@ private fun ExploreTileRow(left: ExploreTileSpec, right: ExploreTileSpec) {
 @Composable
 fun WeekGuideScreen(env: AppEnv, week: Int) {
     val guide = weekGuides.firstOrNull { it.week == week } ?: weekGuides.last()
+    val extras = RichResourceCatalogs.weekExtrasFor(env.context, guide.week)
+    val devMonthPath = RichResourceCatalogs.developmentMonthAsset(guide.week)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
@@ -453,12 +468,26 @@ fun WeekGuideScreen(env: AppEnv, week: Int) {
                 topStart = 160.dp, topEnd = 160.dp,
                 bottomStart = 24.dp, bottomEnd = 24.dp,
             ),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth(),
+            color = Color.White,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth().height(232.dp),
         ) {
-            BloomHeroVisual(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
-                variant = env.profile.heroSkinTone,
+            BloomMediaImage(
+                relativePath = extras?.fetalImage.orEmpty(),
+                tier = MediaTier.Core,
+                contentDescription = env.primary(
+                    "सप्ताह ${guide.week} का शिशु चित्र",
+                    "Baby illustration for week ${guide.week}",
+                ),
+                contentScale = ContentScale.Fit,
+                maxDimensionPx = 800,
+                modifier = Modifier.fillMaxSize().padding(18.dp),
+                fallback = {
+                    BloomHeroVisual(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 10.dp),
+                        variant = env.profile.heroSkinTone,
+                    )
+                },
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -510,6 +539,55 @@ fun WeekGuideScreen(env: AppEnv, week: Int) {
         GuideSection(env, "इस सप्ताह का काम", "Care action this week", guide.careActionHi, guide.careActionEn, PillTone.Apricot)
         GuideSection(env, "अपनी दाई या डॉक्टर से पूछें", "Ask your midwife or doctor", guide.questionHi, guide.questionEn, PillTone.Blush)
         GuideSection(env, "आपके साथी के लिए", "A note for your birth partner", guide.familyTaskHi, guide.familyTaskEn, PillTone.Neutral)
+        if (!extras?.twins.isNullOrBlank()) {
+            GuideSection(
+                env,
+                "जुड़वाँ गर्भावस्था",
+                "Expecting twins",
+                extras!!.twins,
+                extras.twins,
+                PillTone.Blush,
+            )
+        }
+        if (!extras?.analyses.isNullOrBlank()) {
+            GuideSection(
+                env,
+                "सुझाई गई जाँचें और स्कैन",
+                "Recommended tests & analyses",
+                extras!!.analyses,
+                extras.analyses,
+                PillTone.Sage,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 26) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BloomMediaImage(
+                    relativePath = devMonthPath,
+                    tier = MediaTier.Core,
+                    contentDescription = env.primary("मासिक विकास दृश्य", "Monthly development view"),
+                    contentScale = ContentScale.Fit,
+                    maxDimensionPx = 320,
+                    modifier = Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)),
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        env.primary("गर्भ में शिशु की स्थिति", "Womb stage overview"),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        env.primary(
+                            "2D/3D अल्ट्रासाउंड और पेट के बदलाव देखने के लिए शिशु स्टूडियो या अल्ट्रासाउंड खोलें।",
+                            "Open Baby studio for belly progression & anatomy pins, or Ultrasound for 2D/3D reference scans.",
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(20.dp))
         Text(
             env.primary("इस सप्ताह के कार्ड", "This week's cards"),

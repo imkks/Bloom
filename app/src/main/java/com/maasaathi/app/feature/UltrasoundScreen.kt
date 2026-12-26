@@ -1,12 +1,15 @@
 package com.maasaathi.app.feature
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,32 +22,43 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.maasaathi.app.content.RichResourceCatalogs
 import com.maasaathi.app.content.scanKindLabel
 import com.maasaathi.app.content.suggestedScanWindows
 import com.maasaathi.app.content.ultrasoundDisclaimer
 import com.maasaathi.app.content.ultrasoundSafetyNote
 import com.maasaathi.app.content.ultrasoundScanKinds
 import com.maasaathi.app.content.ultrasoundSchedule
+import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.data.UltrasoundRecord
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMediaImage
+import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.ListenButton
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaSecondaryButton
+import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.StatusPill
 import kotlinx.coroutines.launch
@@ -133,6 +147,10 @@ fun UltrasoundScreen(env: AppEnv) {
             }
             Spacer(Modifier.height(20.dp))
         }
+
+        // ---- Weekly 2D / 3D Ultrasound Reference Viewer --------------------
+        UltrasoundReferenceGallery(env, today)
+        Spacer(Modifier.height(20.dp))
 
         // ---- Add a record -------------------------------------------------
         Text(
@@ -590,6 +608,101 @@ private fun UltrasoundDatePickerDialog(
             }
         },
     ) { DatePicker(state = state) }
+}
+
+@Composable
+private fun UltrasoundReferenceGallery(env: AppEnv, today: LocalDate) {
+    val due = env.profile.dueDate
+    val initialWeek = due?.let { PregnancyMath.contentWeek(it, today).coerceIn(4, 40) } ?: 20
+    var refWeek by rememberSaveable { mutableIntStateOf(initialWeek) }
+    var show3d by rememberSaveable { mutableStateOf(false) }
+    val extras = RichResourceCatalogs.weekExtrasFor(env.context, refWeek)
+    val imagePath = if (show3d) extras?.us3dImage.orEmpty() else extras?.us2dImage.orEmpty()
+
+    BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
+        StatusPill(
+            text = env.primary("संदर्भ अल्ट्रासाउंड · सप्ताह $refWeek", "Reference ultrasound · Week $refWeek"),
+            tone = PillTone.Blush,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !show3d,
+                onClick = { show3d = false },
+                label = { Text(env.primary("2D स्कैन", "2D scan")) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            )
+            FilterChip(
+                selected = show3d,
+                onClick = { show3d = true },
+                label = { Text(env.primary("3D स्कैन", "3D scan")) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF0E0E10),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1.28f).clip(RoundedCornerShape(22.dp)),
+        ) {
+            BloomMediaImage(
+                relativePath = imagePath,
+                tier = MediaTier.Core,
+                contentDescription = env.primary(
+                    "सप्ताह $refWeek का ${if (show3d) "3D" else "2D"} संदर्भ अल्ट्रासाउंड",
+                    "Week $refWeek ${if (show3d) "3D" else "2D"} reference ultrasound",
+                ),
+                contentScale = ContentScale.Fit,
+                maxDimensionPx = 800,
+                modifier = Modifier.fillMaxSize(),
+                fallback = {
+                    Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            if (show3d) env.primary(
+                                "सप्ताह $refWeek के लिए 3D संदर्भ स्कैन उपलब्ध नहीं है। 2D देखें या सप्ताह 8+ चुनें।",
+                                "3D reference scan is not available for week $refWeek. Switch to 2D or browse week 8+.",
+                            ) else env.primary(
+                                "इस सप्ताह के लिए संदर्भ स्कैन उपलब्ध नहीं है।",
+                                "Reference scan is not available for this week.",
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.85f),
+                        )
+                    }
+                },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            BloomOutlinedButton(
+                text = env.primary("← पिछला", "← Prev"),
+                onClick = { if (refWeek > 4) refWeek -= 1 },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+            Text(
+                env.primary("सप्ताह $refWeek / 40", "Week $refWeek of 40"),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            BloomOutlinedButton(
+                text = env.primary("अगला →", "Next →"),
+                onClick = { if (refWeek < 40) refWeek += 1 },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            env.primary(
+                "ये केवल उदाहरण चित्र हैं — आपका वास्तविक स्कैन अलग दिख सकता है।",
+                "Illustrative reference scans only — your actual scan will look unique.",
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable

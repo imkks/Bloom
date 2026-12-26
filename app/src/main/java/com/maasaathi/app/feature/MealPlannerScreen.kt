@@ -1,11 +1,13 @@
 package com.maasaathi.app.feature
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -23,11 +26,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +44,7 @@ import com.maasaathi.app.content.DietFilter
 import com.maasaathi.app.content.DietKind
 import com.maasaathi.app.content.MealKind
 import com.maasaathi.app.content.Recipe
+import com.maasaathi.app.content.RichResourceCatalogs
 import com.maasaathi.app.content.groceryItemId
 import com.maasaathi.app.content.groceryList
 import com.maasaathi.app.content.metaFor
@@ -49,6 +57,7 @@ import com.maasaathi.app.data.ChecklistState
 import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.ChecklistRow
@@ -56,9 +65,11 @@ import com.maasaathi.app.ui.components.IconBadge
 import com.maasaathi.app.ui.components.ListenButton
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaSecondaryButton
+import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.RowListenButton
 import com.maasaathi.app.ui.components.SectionRow
+import com.maasaathi.app.ui.components.StatusPill
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -72,7 +83,7 @@ import java.time.LocalDate
  * the older MealPlanScreen and replaces it at Route.MealPlans.
  */
 
-private enum class PlannerTab { Today17, Week, All, Grocery }
+private enum class PlannerTab { Plan25, Today17, Week, All, Grocery }
 
 @Composable
 fun MealPlannerScreen(env: AppEnv) {
@@ -114,14 +125,24 @@ fun MealPlannerScreen(env: AppEnv) {
         }
     }
 
+    var plan25Day by rememberSaveable {
+        mutableIntStateOf(((LocalDate.now().toEpochDay().toInt() % 25) + 25) % 25 + 1)
+    }
+    var plan25OpenId by rememberSaveable { mutableStateOf("") }
+    val meals25 = remember { RichResourceCatalogs.mealPlan25(env.context) }
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
     ) {
         PlannerHeader(env)
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             listOf(
+                PlannerTab.Plan25 to env.primary("25-दिन मेनू", "25-day photo plan"),
                 PlannerTab.Today17 to env.primary("आज का मेनू", "Today's menu"),
                 PlannerTab.Week to env.primary("इस सप्ताह", "This week"),
                 PlannerTab.All to env.primary("सभी भोजन", "All meals"),
@@ -131,13 +152,141 @@ fun MealPlannerScreen(env: AppEnv) {
                     selected = tab == kind,
                     onClick = { tabName = kind.name },
                     label = { Text(label) },
-                    modifier = Modifier.weight(1f).height(56.dp),
+                    modifier = Modifier.height(52.dp),
                 )
             }
         }
         Spacer(Modifier.height(16.dp))
 
         when (tab) {
+            PlannerTab.Plan25 -> {
+                val dayMeals = meals25.filter { it.day == plan25Day }.sortedBy { it.slot }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    BloomOutlinedButton(
+                        text = env.primary("← पिछला दिन", "← Prev"),
+                        onClick = { if (plan25Day > 1) { plan25Day -= 1; plan25OpenId = "" } },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                    Text(
+                        env.primary("दिन $plan25Day / 25", "Day $plan25Day of 25"),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    BloomOutlinedButton(
+                        text = env.primary("अगला दिन →", "Next →"),
+                        onClick = { if (plan25Day < 25) { plan25Day += 1; plan25OpenId = "" } },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    (1..25).forEach { d ->
+                        FilterChip(
+                            selected = d == plan25Day,
+                            onClick = { plan25Day = d; plan25OpenId = "" },
+                            label = { Text("$d") },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                dayMeals.forEach { item ->
+                    val open = plan25OpenId == item.id
+                    val saveId = "recipe:${item.id}"
+                    val isFav = saveId in savedIds
+                    BloomCard(
+                        color = if (open) MaterialTheme.colorScheme.surfaceContainerLow
+                        else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        corner = 26,
+                        onClick = { plan25OpenId = if (open) "" else item.id },
+                    ) {
+                        if (item.image.isNotBlank()) {
+                            BloomMediaImage(
+                                relativePath = item.image,
+                                tier = MediaTier.Cdn,
+                                contentDescription = item.title,
+                                contentScale = ContentScale.Crop,
+                                maxDimensionPx = 800,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(if (open) 1.55f else 2.1f)
+                                    .clip(RoundedCornerShape(18.dp)),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StatusPill(item.meal, tone = PillTone.Apricot)
+                            Text(
+                                "${item.minutes} min · serves ${item.servings}" + if (isFav) " · ♥" else "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(item.title, style = MaterialTheme.typography.titleLarge)
+                        if (open) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                env.primary("सामग्री", "Ingredients"),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            item.ingredients.forEach { ing ->
+                                Text("•  $ing", style = MaterialTheme.typography.bodyLarge)
+                            }
+                            if (item.steps.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    env.primary("बनाने की विधि", "Method"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                item.steps.forEachIndexed { idx, step ->
+                                    Text(
+                                        "${idx + 1}. $step",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BloomOutlinedButton(
+                                    text = if (isFav) env.primary("सहेजा गया ♥", "Saved ♥")
+                                    else env.primary("पसंदीदा बनाएँ", "Save"),
+                                    icon = MaaIcons.Bookmark,
+                                    onClick = {
+                                        env.scope.launch {
+                                            if (isFav) env.dao.unsaveTopic(saveId)
+                                            else env.dao.saveTopic(SavedTopic(saveId, System.currentTimeMillis()))
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                ListenButton(
+                                    onClick = {
+                                        val spoken = item.title + ". " + item.steps.joinToString(" ")
+                                        env.speak(spoken, spoken)
+                                    },
+                                    labelHindi = env.primary("सुनें", "Listen"),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
             PlannerTab.Today17 -> {
                 // Lane D: 17-day x 5-slot rotation (epochDay % 17).
                 val rotation = rotationDayForEpochDay(LocalDate.now().toEpochDay())

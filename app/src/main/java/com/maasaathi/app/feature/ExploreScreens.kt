@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,11 +33,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.BabyNamesCatalog
 import com.maasaathi.app.content.FaqCategory
 import com.maasaathi.app.content.GuideDeckKind
 import com.maasaathi.app.content.QuickTipTheme
+import com.maasaathi.app.content.RichResourceCatalogs
 import com.maasaathi.app.content.guideStepsFor
 import com.maasaathi.app.content.learnTopics
 import com.maasaathi.app.content.pregnancyFaqs
@@ -44,17 +49,21 @@ import com.maasaathi.app.content.quickTipsForWeek
 import com.maasaathi.app.content.allRecipes58
 import com.maasaathi.app.content.weekGuides
 import com.maasaathi.app.data.PregnancyMath
+import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.EmptyState
 import com.maasaathi.app.ui.components.ListenButton
 import com.maasaathi.app.ui.components.MaaIcons
+import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /**
@@ -376,6 +385,162 @@ fun IllustratedGuidesScreen(env: AppEnv) {
     }
 }
 
+// ------------------------------------------------------------------ Practical Guides (7 categories, 51 articles)
+
+@Composable
+fun PracticalGuidesScreen(env: AppEnv) {
+    val categories = remember { RichResourceCatalogs.practicalGuides(env.context) }
+    val saved by env.dao.savedTopics().collectAsState(initial = emptyList())
+    val savedIds = saved.map { it.topicId }.toSet()
+
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedCat by rememberSaveable { mutableStateOf("all") }
+    var openArticleId by rememberSaveable { mutableStateOf("") }
+
+    val allArticles = remember(categories) {
+        categories.flatMap { cat -> cat.articles.map { cat to it } }
+    }
+    val filtered = remember(allArticles, query, selectedCat) {
+        val q = query.trim()
+        allArticles.filter { (cat, art) ->
+            (selectedCat == "all" || cat.key == selectedCat) &&
+                (q.isEmpty() ||
+                    art.title.contains(q, true) ||
+                    art.body.contains(q, true) ||
+                    cat.title.contains(q, true))
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp)
+    ) {
+        ExploreSubHeader(
+            env,
+            "व्यावहारिक गाइड (${allArticles.size})", "Practical pregnancy guides (${allArticles.size})",
+            "खान-पान, व्यायाम, यात्रा, आराम, सुरक्षा और प्रसव पर रोज़मर्रा के सवालों के विस्तृत उत्तर।",
+            "Everyday guidance across nutrition, sport, rest, environment, intimacy, problems, and childbirth.",
+        )
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text(env.primary("गाइड खोजें (जैसे: योग, कॉफ़ी, यात्रा)", "Search guides (e.g. yoga, caffeine, travel)")) },
+            leadingIcon = { Icon(MaaIcons.Search, contentDescription = null) },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = selectedCat == "all",
+                onClick = { selectedCat = "all" },
+                label = { Text(env.primary("सभी (${allArticles.size})", "All (${allArticles.size})")) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+            categories.forEach { cat ->
+                FilterChip(
+                    selected = selectedCat == cat.key,
+                    onClick = { selectedCat = cat.key },
+                    label = { Text("${cat.title} (${cat.articles.size})") },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (filtered.isEmpty()) {
+            EmptyState(
+                titleHindi = env.primary("कोई गाइड नहीं मिला", "No matching guide"),
+                messageHindi = env.primary("दूसरा शब्द आज़माएँ।", "Try a different keyword."),
+                actionHindi = env.primary("खोज साफ़ करें", "Clear filter"),
+                onAction = { query = ""; selectedCat = "all" },
+                icon = MaaIcons.Search,
+            )
+        }
+        filtered.forEach { (cat, art) ->
+            val open = openArticleId == art.id
+            val saveId = "guide:${art.id}"
+            val isSaved = saveId in savedIds
+            BloomCard(
+                color = if (open) MaterialTheme.colorScheme.surfaceContainerLow
+                else MaterialTheme.colorScheme.surfaceContainerLowest,
+                corner = 26,
+                onClick = { openArticleId = if (open) "" else art.id },
+            ) {
+                if (art.image.isNotBlank()) {
+                    BloomMediaImage(
+                        relativePath = art.image,
+                        tier = MediaTier.Cdn,
+                        contentDescription = art.title,
+                        contentScale = ContentScale.Crop,
+                        maxDimensionPx = 800,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(if (open) 1.55f else 2.2f)
+                            .clip(RoundedCornerShape(18.dp)),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StatusPill(cat.title, tone = PillTone.Neutral)
+                    if (isSaved) {
+                        StatusPill(env.primary("सहेजा गया ♥", "Saved ♥"), tone = PillTone.Sage)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(art.title, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(6.dp))
+                if (open) {
+                    art.body.split("\n\n").forEach { para ->
+                        Text(
+                            para,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(bottom = 10.dp),
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BloomOutlinedButton(
+                            text = if (isSaved) env.primary("सहेजा गया", "Saved")
+                            else env.primary("सहेजें", "Save"),
+                            icon = MaaIcons.Bookmark,
+                            onClick = {
+                                env.scope.launch {
+                                    if (isSaved) env.dao.unsaveTopic(saveId)
+                                    else env.dao.saveTopic(SavedTopic(saveId, System.currentTimeMillis()))
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        ListenButton(
+                            onClick = { env.speak("${art.title}। ${art.body}", "${art.title}. ${art.body}") },
+                            labelHindi = env.primary("सुनें", "Listen"),
+                            durationText = env.listenDuration(art.body, art.body),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                } else {
+                    Text(
+                        art.body.take(140).trimEnd() + if (art.body.length > 140) "…" else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        OfflineLine()
+        Spacer(Modifier.height(28.dp))
+    }
+}
+
 // ------------------------------------------------------------------ Universal Offline Search
 
 @Composable
@@ -383,6 +548,14 @@ fun UniversalSearchScreen(env: AppEnv) {
     var query by rememberSaveable { mutableStateOf("") }
     val q = query.trim()
     val allNames = remember { BabyNamesCatalog.load(env.context) }
+    val allGuides = remember { RichResourceCatalogs.practicalGuides(env.context).flatMap { it.articles } }
+
+    val matchingGuides = remember(q, allGuides) {
+        if (q.length < 2) emptyList()
+        else allGuides.filter {
+            it.title.contains(q, true) || it.body.contains(q, true)
+        }.take(6)
+    }
 
     val matchingTopics = remember(q) {
         if (q.length < 2) emptyList()
@@ -424,7 +597,7 @@ fun UniversalSearchScreen(env: AppEnv) {
         if (q.length < 2) emptyList()
         else BabyNamesCatalog.filter(allNames, query = q).take(8)
     }
-    val totalMatches = matchingTopics.size + matchingFaqs.size + matchingWeeks.size +
+    val totalMatches = matchingTopics.size + matchingGuides.size + matchingFaqs.size + matchingWeeks.size +
         matchingRecipes.size + matchingQuestions.size + matchingNames.size
 
     Column(
@@ -482,6 +655,20 @@ fun UniversalSearchScreen(env: AppEnv) {
                         subtitle = env.primary(t.summaryHi, t.summaryEn),
                         icon = MaaIcons.Learn,
                         onClick = { env.openTopic(t.id) },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            if (matchingGuides.isNotEmpty()) {
+                Text(env.primary("व्यावहारिक गाइड", "Practical guides"), style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(8.dp))
+                matchingGuides.forEach { g ->
+                    SectionRow(
+                        titleHindi = g.title,
+                        subtitle = g.body.take(100),
+                        icon = MaaIcons.Care,
+                        tone = PillTone.Sage,
+                        onClick = { env.navigate(Route.PracticalGuides) },
                     )
                 }
                 Spacer(Modifier.height(12.dp))
