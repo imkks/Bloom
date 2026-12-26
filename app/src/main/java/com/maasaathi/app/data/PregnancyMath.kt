@@ -10,8 +10,23 @@ import java.time.temporal.ChronoUnit
 object PregnancyMath {
 
     const val FULL_TERM_DAYS = 280L
+    const val CONCEPTION_TERM_DAYS = 266L
+    const val DEFAULT_CYCLE_DAYS = 28
 
     fun dueDateFromLmp(lmp: LocalDate): LocalDate = lmp.plusDays(FULL_TERM_DAYS)
+
+    /** Adjusted Naegele's rule for cycle lengths between 21 and 35 days. */
+    fun dueDateFromLmp(lmp: LocalDate, cycleLengthDays: Int): LocalDate {
+        val delta = cycleLengthDays.coerceIn(21, 35) - DEFAULT_CYCLE_DAYS
+        return lmp.plusDays(FULL_TERM_DAYS + delta)
+    }
+
+    /** Estimated due date from known conception / ovulation date (+266 days). */
+    fun dueDateFromConception(conceptionDate: LocalDate): LocalDate =
+        conceptionDate.plusDays(CONCEPTION_TERM_DAYS)
+
+    fun isPlausibleConception(conceptionDate: LocalDate, today: LocalDate): Boolean =
+        !conceptionDate.isAfter(today) && ChronoUnit.DAYS.between(conceptionDate, today) <= 43 * 7
 
     fun lmpFromDueDate(dueDate: LocalDate): LocalDate = dueDate.minusDays(FULL_TERM_DAYS)
 

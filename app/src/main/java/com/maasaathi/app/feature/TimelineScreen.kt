@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.scanKindLabel
 import com.maasaathi.app.data.TimelineItem
 import com.maasaathi.app.data.TimelineKind
+import com.maasaathi.app.data.buildNamedMilestonesForTimeline
 import com.maasaathi.app.data.buildTimeline
 import com.maasaathi.app.data.past
 import com.maasaathi.app.data.upcoming
@@ -71,6 +72,7 @@ fun TimelineScreen(env: AppEnv) {
     var calendarFailed by rememberSaveable { mutableStateOf(false) }
 
     val scans by env.ultrasoundDao.records().collectAsState(initial = emptyList())
+    val userAppointments by env.appointmentDao.appointments().collectAsState(initial = emptyList())
     val scanItems = scans.flatMap { record ->
         val (labelHi, labelEn) = scanKindLabel(record.scanKind)
         listOfNotNull(
@@ -96,10 +98,22 @@ fun TimelineScreen(env: AppEnv) {
             }
         )
     }
+    val appointmentItems = userAppointments.map { apt ->
+        TimelineItem(
+            date = apt.date,
+            kind = TimelineKind.NextVisit,
+            titleHi = apt.title,
+            titleEn = apt.title,
+            detailHi = listOf(apt.place, apt.notes).filter { it.isNotBlank() }.joinToString(" · "),
+            detailEn = listOf(apt.place, apt.notes).filter { it.isNotBlank() }.joinToString(" · "),
+            sourceId = "apt:${apt.id}",
+        )
+    }
+    val namedMilestones = buildNamedMilestonesForTimeline(env.profile.dueDate)
     val items = buildTimeline(
         dueDate = env.profile.dueDate,
         visits = visits,
-        extraItems = scanItems
+        extraItems = scanItems + appointmentItems + namedMilestones
     )
     val visible = items.filter { item ->
         when (filter) {

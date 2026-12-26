@@ -165,8 +165,9 @@ fun OnboardingDateScreen(env: AppEnv) {
     // Reminders default on: ask for notification permission as onboarding
     // finishes (denial is graceful; Settings can re-ask / deep-link).
     val requestNotifications = rememberNotificationPermissionRequester { }
-    var method by rememberSaveable { mutableStateOf("lmp") } // lmp | due | estimate
+    var method by rememberSaveable { mutableStateOf("lmp") } // lmp | conception | due | estimate
     var pickedDate by rememberSaveable { mutableStateOf("") } // ISO
+    var cycleLength by rememberSaveable { mutableIntStateOf(env.profile.cycleLengthDays.coerceIn(21, 35)) }
     var months by rememberSaveable { mutableIntStateOf(5) }
     var name by rememberSaveable { mutableStateOf(env.profile.name) }
     var showPicker by remember { mutableStateOf(false) }
@@ -223,10 +224,45 @@ fun OnboardingDateScreen(env: AppEnv) {
 
         ChoiceRow(
             title = env.primary("आख़िरी माहवारी का पहला दिन", "First day of my last period"),
-            subtitle = "",
+            subtitle = env.primary("चक्र की लंबाई के अनुसार समायोजित", "Adjusted for your cycle length"),
             selected = method == "lmp", onClick = { method = "lmp"; error = "" },
         ) {
             if (method == "lmp") {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(14.dp))
+                DateField(
+                    env = env, pickedDate = pickedDate,
+                    onClick = { showPicker = true },
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        env.primary("चक्र लंबाई: $cycleLength दिन", "Cycle length: $cycleLength days"),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(
+                            onClick = { if (cycleLength > 21) cycleLength -= 1 },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("−") }
+                        TextButton(
+                            onClick = { if (cycleLength < 35) cycleLength += 1 },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("+") }
+                    }
+                }
+            }
+        }
+        ChoiceRow(
+            title = env.primary("गर्भधारण (कन्सेप्शन) की तारीख़", "Date of conception"),
+            subtitle = env.primary("यदि आपको गर्भधारण या ओव्यूलेशन का दिन पता हो", "If you know your conception or ovulation date"),
+            selected = method == "conception", onClick = { method = "conception"; error = "" },
+        ) {
+            if (method == "conception") {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(Modifier.height(14.dp))
                 DateField(
@@ -292,6 +328,16 @@ fun OnboardingDateScreen(env: AppEnv) {
             }
         }
 
+        ChoiceRow(
+            title = env.primary("अभी गर्भवती नहीं / तैयारी कर रही हूँ", "Planning / not pregnant yet"),
+            subtitle = env.primary(
+                "सप्ताह 4 से शुरू करके Bloom को आराम से देखें — बाद में कभी भी तारीख़ बदलें।",
+                "Start gently at Week 4 to explore Bloom — update your date whenever ready.",
+            ),
+            selected = method == "planning",
+            onClick = { method = "planning"; error = "" },
+        )
+
         if (error.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(error, color = MaterialTheme.colorScheme.error,
@@ -327,10 +373,16 @@ fun OnboardingDateScreen(env: AppEnv) {
             onClick = {
                 val due: LocalDate? = when (method) {
                     "estimate" -> PregnancyMath.dueDateFromMonthsPregnant(months, today)
+                    "planning" -> PregnancyMath.dueDateFromLmp(today.minusWeeks(3))
+                    "conception" -> pickedDate.takeIf { it.isNotEmpty() }?.let {
+                        val c = LocalDate.parse(it)
+                        if (PregnancyMath.isPlausibleConception(c, today))
+                            PregnancyMath.dueDateFromConception(c) else null
+                    }
                     "lmp" -> pickedDate.takeIf { it.isNotEmpty() }?.let {
                         val lmp = LocalDate.parse(it)
                         if (PregnancyMath.isPlausibleLmp(lmp, today))
-                            PregnancyMath.dueDateFromLmp(lmp) else null
+                            PregnancyMath.dueDateFromLmp(lmp, cycleLength) else null
                     }
                     else -> pickedDate.takeIf { it.isNotEmpty() }?.let {
                         val d = LocalDate.parse(it)
@@ -348,6 +400,7 @@ fun OnboardingDateScreen(env: AppEnv) {
                         it.copy(
                             onboarded = true, name = name.trim(), demoMode = false,
                             dueDateEpochDay = due.toEpochDay(), dateMethod = method,
+                            cycleLengthDays = cycleLength,
                         )
                     }
                     // Lane D: notification step on first run only;

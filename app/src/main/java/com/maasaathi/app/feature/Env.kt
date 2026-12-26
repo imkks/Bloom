@@ -3,6 +3,8 @@ package com.maasaathi.app.feature
 import android.content.Context
 import android.content.Intent
 import com.maasaathi.app.data.AppointmentDao
+import com.maasaathi.app.data.BirthPlanDao
+import com.maasaathi.app.data.HospitalBagDao
 import com.maasaathi.app.data.JournalDao
 import com.maasaathi.app.data.ListsDao
 import com.maasaathi.app.data.MaaDao
@@ -25,7 +27,8 @@ enum class Route {
     MealPlans, BabyNames, DayByDay, Lists, Ultrasound, Timeline,
     OnboardingConsent, OnboardingNotify, Partner, ShareWeek,
     DoctorSummary, RecipeDetail, AboutDisclaimer,
-    Journal, Bump, Lifecycle, Appointments, Kegel, Weight
+    Journal, Bump, Lifecycle, Appointments, Kegel, Weight,
+    BabyStudio, BirthPlan, FaqHub, IllustratedGuides, UniversalSearch, QuickTips
 }
 
 /**
@@ -46,6 +49,8 @@ class AppEnv(
     val ultrasoundDao: UltrasoundDao,
     val journalDao: JournalDao,
     val appointmentDao: AppointmentDao,
+    val birthPlanDao: BirthPlanDao,
+    val hospitalBagDao: HospitalBagDao,
     val profileStore: ProfileStore,
     val speaker: Speaker,
     val scope: CoroutineScope,

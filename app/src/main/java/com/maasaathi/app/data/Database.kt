@@ -159,12 +159,15 @@ interface MaaDao {
     @Query("DELETE FROM kegel_trainings") suspend fun clearKegelTrainings()
     @Query("DELETE FROM kegel_statistics") suspend fun clearKegelStatistics()
     @Query("DELETE FROM bump_photos") suspend fun clearBumpPhotos()
+    @Query("DELETE FROM birth_plan_selections") suspend fun clearBirthPlanSelections()
+    @Query("DELETE FROM hospital_bag_items") suspend fun clearHospitalBagItems()
 
     suspend fun clearAll() {
         clearVisits(); clearChecklist(); clearSupplements(); clearMovement()
         clearContractionSessions(); clearContractionEvents(); clearHealth()
         clearSymptoms(); clearContacts(); clearSaved(); clearQuestions(); clearPlan()
         clearJournal(); clearKegelTrainings(); clearKegelStatistics(); clearBumpPhotos()
+        clearBirthPlanSelections(); clearHospitalBagItems()
     }
 }
 
@@ -176,9 +179,10 @@ interface MaaDao {
         Question::class, PlanField::class,
         UserListItem::class, UltrasoundRecord::class,
         JournalEntry::class, KegelTraining::class,
-        KegelStatistics::class, BumpPhoto::class, UserAppointment::class
+        KegelStatistics::class, BumpPhoto::class, UserAppointment::class,
+        BirthPlanSelection::class, HospitalBagItem::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class MaaDatabase : RoomDatabase() {
@@ -189,6 +193,8 @@ abstract class MaaDatabase : RoomDatabase() {
     abstract fun kegelDao(): KegelDao
     abstract fun bumpDao(): BumpDao
     abstract fun appointmentDao(): AppointmentDao
+    abstract fun birthPlanDao(): BirthPlanDao
+    abstract fun hospitalBagDao(): HospitalBagDao
 
     companion object {
         /** Phase 1: to-do/shopping lists + ultrasound records. */
@@ -227,12 +233,36 @@ abstract class MaaDatabase : RoomDatabase() {
             }
         }
 
+        /** v4: structured birth plan, multi-bag hospital packing, question categories/answers, visit fetal heart rate. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `birth_plan_selections` (`itemKey` TEXT NOT NULL, `category` TEXT NOT NULL, `customText` TEXT NOT NULL, `status` TEXT NOT NULL, `note` TEXT NOT NULL, `updatedEpochMs` INTEGER NOT NULL, PRIMARY KEY(`itemKey`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `hospital_bag_items` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `bag` TEXT NOT NULL, `templateKey` TEXT, `label` TEXT NOT NULL, `packed` INTEGER NOT NULL, `optional` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, `createdEpochMs` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "ALTER TABLE `visit_records` ADD COLUMN `babyHeartRateBpm` INTEGER"
+                )
+                db.execSQL(
+                    "ALTER TABLE `questions` ADD COLUMN `category` TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE `questions` ADD COLUMN `templateKey` TEXT"
+                )
+                db.execSQL(
+                    "ALTER TABLE `questions` ADD COLUMN `answer` TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
         @Volatile private var instance: MaaDatabase? = null
         fun get(context: Context): MaaDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, MaaDatabase::class.java, "maasaathi.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
             }
     }
 }

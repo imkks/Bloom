@@ -880,6 +880,8 @@ internal suspend fun wipePregnancyData(env: AppEnv, keepJournalAndPhotos: Boolea
     env.listsDao.clearAllItems()
     env.ultrasoundDao.clearAllRecords()
     env.appointmentDao.clearAllAppointments()
+    env.birthPlanDao.clearAll()
+    env.hospitalBagDao.clearAll()
     if (!keepJournalAndPhotos) {
         env.journalDao.clearAllEntries()
         BumpFiles.clearAll(env.context)

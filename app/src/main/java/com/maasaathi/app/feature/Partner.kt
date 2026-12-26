@@ -30,6 +30,8 @@ import com.maasaathi.app.content.fruitSizeForWeek
 import com.maasaathi.app.content.weekCardsFor
 import com.maasaathi.app.content.weekGuideFor
 import com.maasaathi.app.content.CardCategory
+import com.maasaathi.app.content.birthPlanItemByKey
+import com.maasaathi.app.data.BirthPlanStatus
 import com.maasaathi.app.data.PregnancyCalendar
 import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.ui.components.BloomBackButton
@@ -67,6 +69,8 @@ data class DoctorSummaryInput(
     val nextAppointmentText: String?,
     val questions: List<String>,
     val hindi: Boolean,
+    val recentBabyHeartRates: List<String> = emptyList(),
+    val birthPlanWishes: List<String> = emptyList(),
 )
 
 /** Build the shareable summary text. Pure; sections with no data are omitted. */
@@ -90,11 +94,13 @@ fun doctorSummaryText(input: DoctorSummaryInput): String {
     }
     section("हाल का रक्तचाप", "Recent blood pressure", input.recentBp)
     section("हाल का वज़न", "Recent weight", input.recentWeights)
+    section("शिशु की धड़कन", "Recent baby heart rate", input.recentBabyHeartRates)
     section("हाल के लक्षण", "Recent symptoms", input.recentSymptoms)
     if (input.nextAppointmentText != null) {
         lines += ""
         lines += (if (hi) "अगली जाँच: " else "Next appointment: ") + input.nextAppointmentText
     }
+    section("जन्म योजना की प्रमुख इच्छाएँ", "Birth plan preferences", input.birthPlanWishes)
     section("पूछने वाले सवाल", "Questions to ask", input.questions)
     lines += ""
     lines += if (hi)
@@ -270,6 +276,7 @@ fun DoctorSummaryScreen(env: AppEnv) {
     val symptoms by env.dao.symptomLogs().collectAsState(initial = emptyList())
     val visits by env.dao.visits().collectAsState(initial = emptyList())
     val questions by env.dao.questions().collectAsState(initial = emptyList())
+    val birthPlanSelections by env.birthPlanDao.selections().collectAsState(initial = emptyList())
     var showWarning by remember { mutableStateOf(false) }
 
     fun dateText(epochDay: Long): String = env.fmtDateShort(LocalDate.ofEpochDay(epochDay))
@@ -296,6 +303,20 @@ fun DoctorSummaryScreen(env: AppEnv) {
         ?.let { dateText(it) }
         ?: PregnancyMath.nextAncContact(due, today)?.let { env.fmtDate(it) }
 
+    val recentBabyHr = visits.filter { it.babyHeartRateBpm != null }.take(3).map {
+        "${dateText(it.dateEpochDay)}: ${it.babyHeartRateBpm} bpm"
+    }
+    val birthPlanWishes = birthPlanSelections
+        .filter { it.status == BirthPlanStatus.PREFER || it.status == BirthPlanStatus.DISCUSS }
+        .mapNotNull { sel ->
+            val t = birthPlanItemByKey(sel.itemKey)
+            val label = if (t != null) env.primary(t.labelHi, t.labelEn) else sel.customText
+            if (label.isBlank()) null
+            else if (sel.status == BirthPlanStatus.DISCUSS) {
+                label + " (" + env.primary("चर्चा करें", "discuss") + ")"
+            } else label
+        }
+
     val summary = doctorSummaryText(
         DoctorSummaryInput(
             name = env.profile.name,
@@ -310,6 +331,8 @@ fun DoctorSummaryScreen(env: AppEnv) {
             nextAppointmentText = nextVisit,
             questions = questions.filter { !it.asked }.map { it.text },
             hindi = env.hindi,
+            recentBabyHeartRates = recentBabyHr,
+            birthPlanWishes = birthPlanWishes,
         )
     )
 

@@ -62,7 +62,9 @@ data class BloomSnapshot(
     val kegelTrainings: List<KegelTrainingRecord> = emptyList(),
     val kegelStatistics: List<KegelStatRecord> = emptyList(),
     val bumpPhotos: List<BumpPhoto> = emptyList(),
-    val appointments: List<UserAppointment> = emptyList()
+    val appointments: List<UserAppointment> = emptyList(),
+    val birthPlanSelections: List<BirthPlanSelection> = emptyList(),
+    val hospitalBagItems: List<HospitalBagItem> = emptyList()
 ) {
     fun counts(): Map<String, Int> = linkedMapOf(
         "visits" to visits.size,
@@ -83,7 +85,9 @@ data class BloomSnapshot(
         "kegelTrainings" to kegelTrainings.size,
         "kegelStatistics" to kegelStatistics.size,
         "bumpPhotos" to bumpPhotos.size,
-        "appointments" to appointments.size
+        "appointments" to appointments.size,
+        "birthPlanSelections" to birthPlanSelections.size,
+        "hospitalBagItems" to hospitalBagItems.size
     )
     val totalRows: Int get() = counts().values.sum()
 }
@@ -113,6 +117,8 @@ data class ImportPlan(
     val kegelStatUpserts: List<KegelStatRecord> = emptyList(),
     val bumpIndexUpserts: List<BumpPhoto> = emptyList(),
     val appointmentsToInsert: List<UserAppointment> = emptyList(),
+    val birthPlanUpserts: List<BirthPlanSelection> = emptyList(),
+    val hospitalBagToInsert: List<HospitalBagItem> = emptyList(),
     /** Rows in the file that already existed (skipped as duplicates). */
     val skippedDuplicates: Int = 0
 ) {
@@ -124,7 +130,7 @@ data class ImportPlan(
             savedTopicUpserts.size + questionsToInsert.size + planFieldUpserts.size +
             listItemsToInsert.size + ultrasoundsToInsert.size + journalToInsert.size +
             kegelTrainingsToInsert.size + kegelStatUpserts.size + bumpIndexUpserts.size +
-            appointmentsToInsert.size
+            appointmentsToInsert.size + birthPlanUpserts.size + hospitalBagToInsert.size
 
     /** Per-table added counts for the result summary UI. */
     fun addedCounts(): Map<String, Int> = linkedMapOf(
@@ -146,7 +152,9 @@ data class ImportPlan(
         "kegelTrainings" to kegelTrainingsToInsert.size,
         "kegelStatistics" to kegelStatUpserts.size,
         "bumpPhotos" to bumpIndexUpserts.size,
-        "appointments" to appointmentsToInsert.size
+        "appointments" to appointmentsToInsert.size,
+        "birthPlanSelections" to birthPlanUpserts.size,
+        "hospitalBagItems" to hospitalBagToInsert.size
     ).filterValues { it > 0 }
 }
 
@@ -200,7 +208,8 @@ fun planImport(existing: BloomSnapshot, incoming: BloomSnapshot): ImportPlan {
 
     val visits = excess(existing.visits, incoming.visits) {
         listOf(it.dateEpochDay, it.place, it.weightKg, it.bpSystolic,
-            it.bpDiastolic, it.haemoglobin, it.notes, it.nextDateEpochDay)
+            it.bpDiastolic, it.haemoglobin, it.notes, it.nextDateEpochDay,
+            it.babyHeartRateBpm)
     }
     val movement = excess(existing.movement, incoming.movement) {
         Triple(it.startEpochMs, it.endEpochMs, it.count)
@@ -212,7 +221,7 @@ fun planImport(existing: BloomSnapshot, incoming: BloomSnapshot): ImportPlan {
         listOf(it.dateEpochDay, it.symptom, it.mood, it.sleep, it.note)
     }
     val questions = excess(existing.questions, incoming.questions) {
-        Triple(it.text, it.asked, it.createdEpochMs)
+        listOf(it.text, it.asked, it.createdEpochMs, it.category, it.templateKey, it.answer)
     }
     val listItems = excess(existing.listItems, incoming.listItems) {
         listOf(it.kind, it.templateKey, it.title, it.done, it.createdEpochMs, it.sortOrder)
@@ -231,6 +240,10 @@ fun planImport(existing: BloomSnapshot, incoming: BloomSnapshot): ImportPlan {
     val appointments = excess(existing.appointments, incoming.appointments) {
         listOf(it.title, it.dateEpochDay, it.timeMinutes, it.place, it.notes,
             it.reminderMinutesBefore, it.done, it.createdEpochMs)
+    }
+    val hospitalBag = excess(existing.hospitalBagItems, incoming.hospitalBagItems) {
+        listOf(it.bag, it.templateKey, it.label, it.packed, it.optional,
+            it.sortOrder, it.createdEpochMs)
     }
 
     // Contraction sessions are identified by start; a matched session
@@ -292,6 +305,8 @@ fun planImport(existing: BloomSnapshot, incoming: BloomSnapshot): ImportPlan {
         kegelStatUpserts = statUpserts,
         bumpIndexUpserts = upserts(existing.bumpPhotos, incoming.bumpPhotos) { it.slot },
         appointmentsToInsert = appointments,
+        birthPlanUpserts = upserts(existing.birthPlanSelections, incoming.birthPlanSelections) { it.itemKey },
+        hospitalBagToInsert = hospitalBag,
         skippedDuplicates = skipped
     )
 }
@@ -329,6 +344,8 @@ fun applyPlan(existing: BloomSnapshot, plan: ImportPlan): BloomSnapshot {
         kegelTrainings = existing.kegelTrainings + plan.kegelTrainingsToInsert,
         kegelStatistics = mergeKeyed(existing.kegelStatistics, plan.kegelStatUpserts) { it.dateEpochDay },
         bumpPhotos = mergeKeyed(existing.bumpPhotos, plan.bumpIndexUpserts) { it.slot },
-        appointments = existing.appointments + plan.appointmentsToInsert
+        appointments = existing.appointments + plan.appointmentsToInsert,
+        birthPlanSelections = mergeKeyed(existing.birthPlanSelections, plan.birthPlanUpserts) { it.itemKey },
+        hospitalBagItems = existing.hospitalBagItems + plan.hospitalBagToInsert
     )
 }

@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,12 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.maasaathi.app.content.FruitSize
+import com.maasaathi.app.content.SizeLens
 import com.maasaathi.app.content.fruitPhraseEn
 import com.maasaathi.app.content.fruitPhraseHi
 import com.maasaathi.app.content.fruitSizeForWeek
 import com.maasaathi.app.content.lengthKindEn
 import com.maasaathi.app.content.lengthKindHi
 import com.maasaathi.app.content.lengthLabel
+import com.maasaathi.app.content.sizeComparisonPhraseEn
+import com.maasaathi.app.content.sizeComparisonPhraseHi
 import com.maasaathi.app.content.weightLabel
 import com.maasaathi.app.data.PregnancyCalendar
 import com.maasaathi.app.data.PregnancyMath
@@ -55,11 +60,12 @@ import java.time.LocalDate
 fun weekShareText(
     week: Int, size: FruitSize?, daysLeft: Long, hindi: Boolean,
     imperialLength: Boolean = false, imperialWeight: Boolean = false,
+    lens: SizeLens = SizeLens.Fruit,
 ): String {
     val lines = mutableListOf<String>()
     lines += if (hindi) "सप्ताह $week 🌸" else "Week $week 🌸"
     if (size != null) {
-        lines += if (hindi) fruitPhraseHi(size) else fruitPhraseEn(size)
+        lines += if (hindi) sizeComparisonPhraseHi(size, lens) else sizeComparisonPhraseEn(size, lens)
         val dims = listOfNotNull(
             lengthLabel(size, imperialLength)?.let {
                 it + " " + if (hindi) lengthKindHi(size) else lengthKindEn(size)
@@ -196,8 +202,9 @@ fun ShareWeekScreen(env: AppEnv) {
     val daysLeft = PregnancyCalendar.daysLeft(lmp, today)
     val imperialLength = env.profile.lengthUnit == "in"
     val imperialWeight = env.profile.weightUnit == "lb"
-    val caption = weekShareText(week, size, daysLeft, env.hindi, imperialLength, imperialWeight)
-    val phrase = size?.let { if (env.hindi) fruitPhraseHi(it) else fruitPhraseEn(it) } ?: ""
+    val lens = SizeLens.fromKey(env.profile.sizeGuideLens)
+    val caption = weekShareText(week, size, daysLeft, env.hindi, imperialLength, imperialWeight, lens)
+    val phrase = size?.let { if (env.hindi) sizeComparisonPhraseHi(it, lens) else sizeComparisonPhraseEn(it, lens) } ?: ""
     val dimensions = size?.let {
         listOfNotNull(
             lengthLabel(it, imperialLength)?.let { l ->
@@ -239,7 +246,18 @@ fun ShareWeekScreen(env: AppEnv) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SizeLens.entries.forEach { option ->
+                FilterChip(
+                    selected = lens == option,
+                    onClick = { env.updateProfile { it.copy(sizeGuideLens = option.key) } },
+                    label = { Text(env.primary(option.labelHi, option.labelEn)) },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
         BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 36) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (size != null) {

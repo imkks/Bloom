@@ -25,3 +25,7 @@ keystore.properties
 .DS_Store
 *.swp
 *~
+
+# Local research & decompiled artifacts
+pregnancy-tracker-entire-research/
+

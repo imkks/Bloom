@@ -1,5 +1,6 @@
 package com.maasaathi.app.feature
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,11 +36,17 @@ import com.maasaathi.app.content.LIST_KIND_TODO
 import com.maasaathi.app.content.ListTemplate
 import com.maasaathi.app.content.listProgress
 import com.maasaathi.app.content.missingTemplateItems
+import com.maasaathi.app.content.shoppingCategories
+import com.maasaathi.app.content.shoppingCategoryItemByKey
 import com.maasaathi.app.content.templateItemFor
 import com.maasaathi.app.content.templatesForKind
+import com.maasaathi.app.content.weeklyTodoItems
+import com.maasaathi.app.content.weeklyTodosForWeek
+import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.data.UserListItem
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomProgressDots
 import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.ChecklistRow
@@ -49,6 +57,7 @@ import com.maasaathi.app.ui.components.MaaSecondaryButton
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.StatusPill
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /**
  * To-do + shopping lists: the user's own persistent lists, with
@@ -213,17 +222,22 @@ fun ListsScreen(env: AppEnv) {
         } else {
             items.forEach { item ->
                 val templateItem = templateItemFor(item.templateKey)
-                val label = if (templateItem != null) {
-                    env.primary(templateItem.labelHi, templateItem.labelEn)
-                } else {
-                    // Custom item (or a template key this version no
-                    // longer ships): show the user's own words.
-                    item.title.ifBlank { env.primary("बिना नाम का सामान", "Unnamed item") }
+                    ?: shoppingCategoryItemByKey(item.templateKey)
+                val weeklyTodo = item.templateKey?.let { key ->
+                    weeklyTodoItems.firstOrNull { it.key == key }
+                }
+                val label = when {
+                    templateItem != null -> env.primary(templateItem.labelHi, templateItem.labelEn)
+                    weeklyTodo != null -> env.primary(weeklyTodo.labelHi, weeklyTodo.labelEn)
+                    else -> item.title.ifBlank { env.primary("बिना नाम का सामान", "Unnamed item") }
                 }
                 ChecklistRow(
                     labelHindi = label,
-                    labelEnglish = if (templateItem != null)
-                        env.secondary(templateItem.labelHi, templateItem.labelEn) else "",
+                    labelEnglish = when {
+                        templateItem != null -> env.secondary(templateItem.labelHi, templateItem.labelEn)
+                        weeklyTodo != null -> env.secondary(weeklyTodo.labelHi, weeklyTodo.labelEn)
+                        else -> ""
+                    },
                     checked = item.done,
                     onCheckedChange = { checked ->
                         env.scope.launch {
@@ -231,10 +245,10 @@ fun ListsScreen(env: AppEnv) {
                         }
                     },
                     onListen = {
-                        if (templateItem != null) {
-                            env.speak(templateItem.labelHi, templateItem.labelEn)
-                        } else {
-                            env.speak(item.title, item.title)
+                        when {
+                            templateItem != null -> env.speak(templateItem.labelHi, templateItem.labelEn)
+                            weeklyTodo != null -> env.speak(weeklyTodo.labelHi, weeklyTodo.labelEn)
+                            else -> env.speak(item.title, item.title)
                         }
                     },
                     showDivider = false,
@@ -275,6 +289,160 @@ fun ListsScreen(env: AppEnv) {
         Spacer(Modifier.height(14.dp))
 
         val existingKeys = items.mapNotNull { it.templateKey }
+        val existingSet = existingKeys.toSet()
+
+        // Week-by-week guided To-Dos (for To-Do tab) or 10-category Shopping catalog (for Shopping tab)
+        if (!shopping) {
+            val due = env.profile.dueDate ?: LocalDate.now().plusWeeks(16)
+            val currentWeek = PregnancyMath.contentWeek(due, LocalDate.now()).coerceIn(4, 40)
+            var todoWeek by rememberSaveable { mutableIntStateOf(currentWeek) }
+            val weekItems = weeklyTodosForWeek(todoWeek)
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 26) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        env.primary("सप्ताह $todoWeek के सुझाए काम", "Week $todoWeek suggested tasks"),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = { if (todoWeek > 4) todoWeek -= 1 },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("←") }
+                    TextButton(
+                        onClick = { if (todoWeek < 40) todoWeek += 1 },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("→") }
+                }
+                Spacer(Modifier.height(8.dp))
+                weekItems.forEach { wt ->
+                    val added = wt.key in existingSet
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "• " + env.primary(wt.labelHi, wt.labelEn),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (added) {
+                            StatusPill(env.primary("जुड़ा ✓", "Added"), tone = PillTone.Sage)
+                        } else {
+                            TextButton(
+                                onClick = {
+                                    env.scope.launch {
+                                        env.listsDao.insert(
+                                            UserListItem(
+                                                kind = LIST_KIND_TODO,
+                                                templateKey = wt.key,
+                                                title = "",
+                                                done = false,
+                                                createdEpochMs = System.currentTimeMillis(),
+                                                sortOrder = nextSortOrder(),
+                                            )
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text(env.primary("+ जोड़ें", "+ Add")) }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        } else {
+            var shopCatKey by rememberSaveable { mutableStateOf(shoppingCategories.first().key) }
+            Text(
+                env.primary("10 श्रेणियों में शिशु सामान", "10-category baby essentials"),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                shoppingCategories.forEach { cat ->
+                    FilterChip(
+                        selected = shopCatKey == cat.key,
+                        onClick = { shopCatKey = cat.key },
+                        label = { Text(env.primary(cat.titleHi, cat.titleEn)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            val activeCat = shoppingCategories.firstOrNull { it.key == shopCatKey } ?: shoppingCategories.first()
+            val missingCatItems = activeCat.items.filter { it.key !in existingSet }
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        env.primary(activeCat.titleHi, activeCat.titleEn),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (missingCatItems.isNotEmpty()) {
+                        BloomOutlinedButton(
+                            text = env.primary("सब जोड़ें (${missingCatItems.size})", "Add all (${missingCatItems.size})"),
+                            onClick = {
+                                val base = nextSortOrder()
+                                val now = System.currentTimeMillis()
+                                env.scope.launch {
+                                    env.listsDao.insertAll(
+                                        missingCatItems.mapIndexed { i, it ->
+                                            UserListItem(
+                                                kind = LIST_KIND_SHOP,
+                                                templateKey = it.key,
+                                                title = "",
+                                                done = false,
+                                                createdEpochMs = now,
+                                                sortOrder = base + i,
+                                            )
+                                        }
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                activeCat.items.forEach { item ->
+                    val added = item.key in existingSet
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "• " + env.primary(item.labelHi, item.labelEn),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (added) {
+                            StatusPill(env.primary("जुड़ा ✓", "Added"), tone = PillTone.Sage)
+                        } else {
+                            TextButton(
+                                onClick = {
+                                    env.scope.launch {
+                                        env.listsDao.insert(
+                                            UserListItem(
+                                                kind = LIST_KIND_SHOP,
+                                                templateKey = item.key,
+                                                title = "",
+                                                done = false,
+                                                createdEpochMs = System.currentTimeMillis(),
+                                                sortOrder = nextSortOrder(),
+                                            )
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("+") }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+
         templatesForKind(kind).forEachIndexed { index, template ->
             TemplateCard(
                 env = env,

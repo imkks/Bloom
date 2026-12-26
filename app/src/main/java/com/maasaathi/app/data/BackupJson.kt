@@ -8,7 +8,7 @@ package com.maasaathi.app.data
  * but a newer format version is rejected rather than half-read.
  */
 object BackupJson {
-    const val CURRENT_VERSION = 4
+    const val CURRENT_VERSION = 5
     const val MAX_FILE_BYTES = 25 * 1024 * 1024
     const val MAX_ROWS_PER_TABLE = 20_000
     const val MAX_TOTAL_ROWS = 100_000
@@ -64,9 +64,12 @@ object BackupJson {
                 "lifecycle" to jStr(p.lifecycle),
                 "babyName" to jStr(p.babyName),
                 "pausedReason" to jStr(p.pausedReason),
-                "pausedEpochDay" to jNumOrNull(p.pausedEpochDay)
-                // lastAnniversary/firstSeen are device-local notification
-                // state and deliberately not backed up.
+                "pausedEpochDay" to jNumOrNull(p.pausedEpochDay),
+                "cycleLengthDays" to jNum(p.cycleLengthDays),
+                "sizeGuideLens" to jStr(p.sizeGuideLens),
+                "heroSkinTone" to jNum(p.heroSkinTone)
+                // lastAnniversary/firstSeen and appLock PIN are device-local
+                // and deliberately not backed up.
             ),
             "visits" to jArr(snapshot.visits.map { v ->
                 jObj(
@@ -76,7 +79,8 @@ object BackupJson {
                     "bpDia" to jNumOrNull(v.bpDiastolic),
                     "hb" to jNumOrNull(v.haemoglobin),
                     "notes" to jStr(v.notes),
-                    "nextDate" to jNumOrNull(v.nextDateEpochDay)
+                    "nextDate" to jNumOrNull(v.nextDateEpochDay),
+                    "babyHeartRateBpm" to jNumOrNull(v.babyHeartRateBpm)
                 )
             }),
             "checklist" to jArr(snapshot.checklist.map { c ->
@@ -124,7 +128,10 @@ object BackupJson {
             }),
             "questions" to jArr(snapshot.questions.map { q ->
                 jObj("text" to jStr(q.text), "asked" to jBool(q.asked),
-                    "createdEpochMs" to jNum(q.createdEpochMs))
+                    "createdEpochMs" to jNum(q.createdEpochMs),
+                    "category" to jStr(q.category),
+                    "templateKey" to (q.templateKey?.let { jStr(it) } ?: JsonValue.Null),
+                    "answer" to jStr(q.answer))
             }),
             "plan" to jArr(snapshot.planFields.map { f ->
                 jObj("key" to jStr(f.key), "value" to jStr(f.value))
@@ -172,6 +179,18 @@ object BackupJson {
                     "reminderMinutesBefore" to jNumOrNull(a.reminderMinutesBefore),
                     "done" to jBool(a.done),
                     "createdEpochMs" to jNum(a.createdEpochMs))
+            }),
+            "birthPlanSelections" to jArr(snapshot.birthPlanSelections.map { b ->
+                jObj("itemKey" to jStr(b.itemKey), "category" to jStr(b.category),
+                    "customText" to jStr(b.customText), "status" to jStr(b.status),
+                    "note" to jStr(b.note), "updatedEpochMs" to jNum(b.updatedEpochMs))
+            }),
+            "hospitalBagItems" to jArr(snapshot.hospitalBagItems.map { item ->
+                jObj("bag" to jStr(item.bag),
+                    "templateKey" to (item.templateKey?.let { jStr(it) } ?: JsonValue.Null),
+                    "label" to jStr(item.label), "packed" to jBool(item.packed),
+                    "optional" to jBool(item.optional), "sortOrder" to jNum(item.sortOrder),
+                    "createdEpochMs" to jNum(item.createdEpochMs))
             })
         )
         return JsonMini.stringify(root)
@@ -216,7 +235,8 @@ object BackupJson {
                 bpDiastolic = o.optInt("bpDia", 20..200),
                 haemoglobin = o.optDouble("hb", 2.0..25.0),
                 notes = o.str("notes", 20_000),
-                nextDateEpochDay = o.optEpochDay("nextDate")
+                nextDateEpochDay = o.optEpochDay("nextDate"),
+                babyHeartRateBpm = o.optInt("babyHeartRateBpm", 40..240)
             )
         }
         val checklist = r.rows("checklist") { o ->
@@ -282,8 +302,14 @@ object BackupJson {
         }
         val savedTopics = readSavedTopics(obj["savedTopics"], version)
         val questions = r.rows("questions") { o ->
-            Question(text = o.str("text", 20_000), asked = o.bool("asked"),
-                createdEpochMs = o.optEpochMs("createdEpochMs") ?: 0)
+            Question(
+                text = o.str("text", 20_000),
+                asked = o.bool("asked"),
+                createdEpochMs = o.optEpochMs("createdEpochMs") ?: 0,
+                category = o.str("category", 100),
+                templateKey = o.optStr("templateKey", 200),
+                answer = o.str("answer", 20_000)
+            )
         }
         val plan = r.rows("plan") { o ->
             PlanField(o.str("key", 200).nonBlank("plan key"),
@@ -358,6 +384,33 @@ object BackupJson {
             )
         } else emptyList()
 
+        val birthPlanSelections = if (version >= 5) r.rows("birthPlanSelections") { o ->
+            BirthPlanSelection(
+                itemKey = o.str("itemKey", 200).nonBlank("birth plan key"),
+                category = o.str("category", 100),
+                customText = o.str("customText", 2_000),
+                status = o.str("status", 30).let {
+                    if (it in BirthPlanStatus.ALL) it else BirthPlanStatus.PREFER
+                },
+                note = o.str("note", 5_000),
+                updatedEpochMs = o.optEpochMs("updatedEpochMs") ?: 0
+            )
+        } else emptyList()
+
+        val hospitalBagItems = if (version >= 5) r.rows("hospitalBagItems") { o ->
+            HospitalBagItem(
+                bag = o.str("bag", 30).let {
+                    if (it in HospitalBagKind.SET) it else HospitalBagKind.MUM
+                },
+                templateKey = o.optStr("templateKey", 200),
+                label = o.str("label", 2_000),
+                packed = o.bool("packed"),
+                optional = o.bool("optional"),
+                sortOrder = o.optInt("sortOrder", -100_000..100_000) ?: 0,
+                createdEpochMs = o.optEpochMs("createdEpochMs") ?: 0
+            )
+        } else emptyList()
+
         val snapshot = BloomSnapshot(
             profile = profile, visits = visits, checklist = checklist,
             supplements = supplements, movement = movement,
@@ -367,7 +420,9 @@ object BackupJson {
             planFields = plan, listItems = listItems,
             ultrasounds = ultrasounds, journal = journal,
             kegelTrainings = kegelTrainings, kegelStatistics = kegelStats,
-            bumpPhotos = bump, appointments = appointments
+            bumpPhotos = bump, appointments = appointments,
+            birthPlanSelections = birthPlanSelections,
+            hospitalBagItems = hospitalBagItems
         )
         if (snapshot.totalRows > MAX_TOTAL_ROWS) {
             throw TransferException("Backup has too many records")
@@ -493,6 +548,12 @@ object BackupJson {
             },
             pausedEpochDay = if (o.has("pausedEpochDay"))
                 o.optEpochDay("pausedEpochDay") else current.pausedEpochDay,
+            cycleLengthDays = o.optInt("cycleLengthDays", 21..35)
+                ?: current.cycleLengthDays,
+            sizeGuideLens = (o.optStr("sizeGuideLens", 20) ?: current.sizeGuideLens).let {
+                if (it in setOf("fruit", "sweet", "animal")) it else "fruit"
+            },
+            heroSkinTone = o.optInt("heroSkinTone", 0..2) ?: current.heroSkinTone,
             demoMode = false
         )
     }

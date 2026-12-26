@@ -128,7 +128,9 @@ class TransferTest {
         assertEquals(original.kegelTrainings, restored.kegelTrainings)
         assertEquals(original.kegelStatistics, restored.kegelStatistics)
         assertEquals(original.bumpPhotos, restored.bumpPhotos)
-        assertTrue(json.contains("\"version\": 4"))
+        assertEquals(original.birthPlanSelections, restored.birthPlanSelections)
+        assertEquals(original.hospitalBagItems, restored.hospitalBagItems)
+        assertTrue(json.contains("\"version\": 5"))
         assertTrue(json.contains("\"manifest\""))
     }
 

@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.maasaathi.app.content.SizeLens
 import com.maasaathi.app.content.supportedLanguages
 import com.maasaathi.app.data.AppointmentReminderWorker
 import com.maasaathi.app.data.BumpFiles
@@ -60,6 +61,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(env: AppEnv) {
     var showDelete by rememberSaveable { mutableStateOf(false) }
+    var showSetPin by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
     var bloodGroup by rememberSaveable { mutableStateOf(env.profile.bloodGroup) }
     var facility by rememberSaveable { mutableStateOf(env.profile.facilityName) }
@@ -100,7 +102,10 @@ fun SettingsScreen(env: AppEnv) {
             "journal" to ("डायरी" to "journal entries"),
             "kegelTrainings" to ("केगल अभ्यास" to "kegel trainings"),
             "kegelStatistics" to ("केगल दिन" to "kegel days"),
-            "bumpPhotos" to ("फ़ोटो" to "photos")
+            "bumpPhotos" to ("फ़ोटो" to "photos"),
+            "appointments" to ("मुलाक़ातें" to "appointments"),
+            "birthPlanSelections" to ("जन्म योजना" to "birth plan wishes"),
+            "hospitalBagItems" to ("अस्पताल बैग" to "hospital bag items")
         )
         val detail = result.plan.addedCounts().entries.joinToString(", ") { (k, n) ->
             val label = labels[k]?.let { if (env.hindi) it.first else it.second } ?: k
@@ -296,6 +301,21 @@ fun SettingsScreen(env: AppEnv) {
                                 modifier = Modifier.height(20.dp))
                         },
                         modifier = Modifier.weight(1f).height(56.dp).padding(end = 8.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                env.primary("शिशु आकार तुलना", "Baby size comparison lens"),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                SizeLens.entries.forEach { option ->
+                    FilterChip(
+                        selected = env.profile.sizeGuideLens == option.key,
+                        onClick = { env.updateProfile { it.copy(sizeGuideLens = option.key) } },
+                        label = { Text(env.primary(option.labelHi, option.labelEn)) },
+                        modifier = Modifier.weight(1f).height(52.dp).padding(end = 8.dp),
                     )
                 }
             }
@@ -610,6 +630,29 @@ fun SettingsScreen(env: AppEnv) {
         }
         Spacer(Modifier.height(16.dp))
         BloomGroupCard(env.primary("गोपनीयता", "Privacy")) {
+        SettingSwitch(
+            env,
+            hi = "ऐप लॉक (4-अंक पिन)", en = "Privacy PIN lock",
+            subHi = "साझा फ़ोन पर Bloom खोलने के लिए 4-अंकों का पिन माँगेगा",
+            subEn = "Ask for a 4-digit PIN when opening Bloom on a shared phone",
+            checked = env.profile.appLockEnabled && env.profile.appLockPinHash.isNotBlank(),
+            onChange = { on ->
+                if (on) {
+                    showSetPin = true
+                } else {
+                    env.updateProfile { it.copy(appLockEnabled = false, appLockPinHash = "") }
+                    message = env.primary("ऐप लॉक बंद कर दिया गया।", "Privacy PIN lock turned off.")
+                }
+            },
+        )
+        if (env.profile.appLockEnabled && env.profile.appLockPinHash.isNotBlank()) {
+            MaaSecondaryButton(
+                textHindi = env.primary("पिन बदलें", "Change PIN"),
+                onClick = { showSetPin = true },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         Text(
             env.primary(
                 "Bloom मुफ़्त है — कोई खाता नहीं, कोई विज्ञापन नहीं, कोई पेवॉल नहीं, इंटरनेट की अनुमति भी नहीं। आप कहीं भी रहती हों, सारी जानकारी इसी फ़ोन में रहती है और ऐप ऑफ़लाइन चलता है। फ़ोन साझा हो तो गोपनीय सूचना चालू रखें।",
@@ -626,6 +669,18 @@ fun SettingsScreen(env: AppEnv) {
         )
         }
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (showSetPin) {
+        SetPinDialog(
+            hindi = env.hindi,
+            onDismiss = { showSetPin = false },
+            onConfirmHash = { hash ->
+                showSetPin = false
+                env.updateProfile { it.copy(appLockEnabled = true, appLockPinHash = hash) }
+                message = env.primary("गोपनीयता पिन चालू हो गया ✓", "Privacy PIN lock enabled ✓")
+            },
+        )
     }
 
     if (showDelete) {
@@ -649,6 +704,8 @@ fun SettingsScreen(env: AppEnv) {
                         TransferStore.clearBumpAndExportFiles(env.context)
                         env.journalDao.clearAllEntries()
                         env.appointmentDao.clearAllAppointments()
+                        env.birthPlanDao.clearAll()
+                        env.hospitalBagDao.clearAll()
                         BumpFiles.clearAll(env.context)
                         env.profileStore.clear()
                         env.navigate(Route.OnboardingLanguage)

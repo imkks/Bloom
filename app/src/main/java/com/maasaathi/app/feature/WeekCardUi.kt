@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,14 +18,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.FruitSize
+import com.maasaathi.app.content.SizeLens
 import com.maasaathi.app.content.WeekCard
 import com.maasaathi.app.content.cardSaveId
 import com.maasaathi.app.content.cardShareText
-import com.maasaathi.app.content.fruitPhraseEn
-import com.maasaathi.app.content.fruitPhraseHi
 import com.maasaathi.app.content.lengthKindEn
 import com.maasaathi.app.content.lengthKindHi
 import com.maasaathi.app.content.lengthLabel
+import com.maasaathi.app.content.sizeComparisonPhraseEn
+import com.maasaathi.app.content.sizeComparisonPhraseHi
 import com.maasaathi.app.content.weightLabel
 import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomCard
@@ -43,7 +45,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun FruitSizeCard(env: AppEnv, size: FruitSize, showShare: Boolean = true) {
-    val phrase = if (env.hindi) fruitPhraseHi(size) else fruitPhraseEn(size)
+    val lens = SizeLens.fromKey(env.profile.sizeGuideLens)
+    val phrase = if (env.hindi) sizeComparisonPhraseHi(size, lens) else sizeComparisonPhraseEn(size, lens)
     val dimensions = listOfNotNull(
         lengthLabel(size, env.profile.lengthUnit == "in")?.let {
             it + " " + if (env.hindi) lengthKindHi(size) else lengthKindEn(size)
@@ -52,7 +55,7 @@ fun FruitSizeCard(env: AppEnv, size: FruitSize, showShare: Boolean = true) {
     ).joinToString(" · ")
     BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 32) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FruitVisual(size = size, contentDescription = phrase, diameter = 128.dp)
+            FruitVisual(size = size, contentDescription = phrase, diameter = 120.dp)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -80,8 +83,19 @@ fun FruitSizeCard(env: AppEnv, size: FruitSize, showShare: Boolean = true) {
                 )
             }
         }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SizeLens.entries.forEach { option ->
+                FilterChip(
+                    selected = lens == option,
+                    onClick = { env.updateProfile { it.copy(sizeGuideLens = option.key) } },
+                    label = { Text(env.primary(option.labelHi, option.labelEn)) },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                )
+            }
+        }
         if (showShare) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             BloomOutlinedButton(
                 text = env.primary("सप्ताह का कार्ड साझा करें", "Share week card"),
                 icon = MaaIcons.Care,

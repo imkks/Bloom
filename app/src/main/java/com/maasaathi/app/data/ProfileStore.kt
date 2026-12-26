@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -77,7 +76,17 @@ data class Profile(
     /** Why tracking is paused: "" | loss | other. Kept private on-device,
      *  only used to choose gentle copy when she returns. */
     val pausedReason: String = "",
-    val pausedEpochDay: Long? = null
+    val pausedEpochDay: Long? = null,
+    // --- Parity v3 preferences ---
+    /** Cycle length in days for LMP due-date adjustment (21..35, default 28). */
+    val cycleLengthDays: Int = 28,
+    /** Size guide comparison lens: fruit | sweet | animal. */
+    val sizeGuideLens: String = "fruit",
+    /** User-chosen skin-tone variant for hero/studio placeholders (0..2). */
+    val heroSkinTone: Int = 0,
+    /** Optional on-device PIN privacy lock (never exported in plain JSON). */
+    val appLockEnabled: Boolean = false,
+    val appLockPinHash: String = ""
 ) {
     val dueDate: LocalDate? get() = dueDateEpochDay?.let { LocalDate.ofEpochDay(it) }
     /** Derived views of the canonical transfer fields (lane B/C unified). */
@@ -127,6 +136,11 @@ class ProfileStore(private val context: Context) {
         val babyName = stringPreferencesKey("baby_name")
         val pausedReason = stringPreferencesKey("paused_reason")
         val pausedDay = longPreferencesKey("paused_epoch_day")
+        val cycleLengthDays = intPreferencesKey("cycle_length_days")
+        val sizeGuideLens = stringPreferencesKey("size_guide_lens")
+        val heroSkinTone = intPreferencesKey("hero_skin_tone")
+        val appLockEnabled = booleanPreferencesKey("app_lock_enabled")
+        val appLockPinHash = stringPreferencesKey("app_lock_pin_hash")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -168,7 +182,15 @@ class ProfileStore(private val context: Context) {
             lifecycle = p[Keys.lifecycle] ?: "active",
             babyName = p[Keys.babyName] ?: "",
             pausedReason = p[Keys.pausedReason] ?: "",
-            pausedEpochDay = p[Keys.pausedDay]
+            pausedEpochDay = p[Keys.pausedDay],
+            cycleLengthDays = (p[Keys.cycleLengthDays] ?: 28).coerceIn(21, 35),
+            sizeGuideLens = when (p[Keys.sizeGuideLens]) {
+                "sweet", "animal" -> p[Keys.sizeGuideLens]!!
+                else -> "fruit"
+            },
+            heroSkinTone = (p[Keys.heroSkinTone] ?: 0).coerceIn(0, 2),
+            appLockEnabled = p[Keys.appLockEnabled] ?: false,
+            appLockPinHash = p[Keys.appLockPinHash] ?: ""
         )
     }
 
@@ -218,6 +240,14 @@ class ProfileStore(private val context: Context) {
             p[Keys.pausedReason] = next.pausedReason
             if (next.pausedEpochDay != null) p[Keys.pausedDay] = next.pausedEpochDay
             else p.remove(Keys.pausedDay)
+            p[Keys.cycleLengthDays] = next.cycleLengthDays.coerceIn(21, 35)
+            p[Keys.sizeGuideLens] = when (next.sizeGuideLens) {
+                "sweet", "animal" -> next.sizeGuideLens
+                else -> "fruit"
+            }
+            p[Keys.heroSkinTone] = next.heroSkinTone.coerceIn(0, 2)
+            p[Keys.appLockEnabled] = next.appLockEnabled
+            p[Keys.appLockPinHash] = next.appLockPinHash
         }
     }
 

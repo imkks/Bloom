@@ -88,6 +88,13 @@ import com.maasaathi.app.feature.LifecycleScreen
 import com.maasaathi.app.feature.KegelScreen
 import com.maasaathi.app.feature.WeightScreen
 import com.maasaathi.app.feature.TrackerNotifications
+import com.maasaathi.app.feature.BabyStudioScreen
+import com.maasaathi.app.feature.BirthPlanScreen
+import com.maasaathi.app.feature.FaqHubScreen
+import com.maasaathi.app.feature.IllustratedGuidesScreen
+import com.maasaathi.app.feature.UniversalSearchScreen
+import com.maasaathi.app.feature.QuickTipsScreen
+import com.maasaathi.app.feature.AppLockScreen
 
 class MainActivity : ComponentActivity() {
     private val routeRequest = androidx.compose.runtime.mutableStateOf<String?>(null)
@@ -119,6 +126,8 @@ fun MaaApp(routeRequest: String? = null) {
     val ultrasoundDao = remember { db.ultrasoundDao() }
     val journalDao = remember { db.journalDao() }
     val appointmentDao = remember { db.appointmentDao() }
+    val birthPlanDao = remember { db.birthPlanDao() }
+    val hospitalBagDao = remember { db.hospitalBagDao() }
     val profileStore = remember { ProfileStore(context) }
     val speaker = remember { Speaker(context) }
     DisposableEffect(Unit) { onDispose { speaker.shutdown() } }
@@ -136,6 +145,7 @@ fun MaaApp(routeRequest: String? = null) {
     var selectedTopic by rememberSaveable { mutableStateOf("") }
     var lastWasBack by remember { mutableStateOf(false) }
     var selectedRecipe by rememberSaveable { mutableStateOf("") }
+    var appUnlocked by rememberSaveable { mutableStateOf(false) }
 
     if (profile == null) {
         // Branded opening: the ring at rest, no bare spinner on ivory.
@@ -206,7 +216,8 @@ fun MaaApp(routeRequest: String? = null) {
     val env = AppEnv(
         context = context, dao = dao, listsDao = listsDao,
         ultrasoundDao = ultrasoundDao, journalDao = journalDao,
-        appointmentDao = appointmentDao, profileStore = profileStore,
+        appointmentDao = appointmentDao, birthPlanDao = birthPlanDao,
+        hospitalBagDao = hospitalBagDao, profileStore = profileStore,
         speaker = speaker, scope = scope, profile = profile,
         navigate = ::navigate, goBack = ::goBack,
         openWeek = { week -> selectedWeek = week; navigate(Route.WeekGuide) },
@@ -225,6 +236,14 @@ fun MaaApp(routeRequest: String? = null) {
         BloomThemeMode.Dark -> true
     }
     BloomTheme(darkTheme = darkTheme, reducedMotion = profile.reducedMotion) {
+      if (profile.appLockEnabled && profile.appLockPinHash.isNotBlank() && !appUnlocked) {
+          AppLockScreen(
+              storedHash = profile.appLockPinHash,
+              hindi = profile.hindi,
+              onUnlocked = { appUnlocked = true },
+          )
+          return@BloomTheme
+      }
       Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -276,6 +295,12 @@ fun MaaApp(routeRequest: String? = null) {
             Route.DoctorSummary -> DoctorSummaryScreen(env)
             Route.RecipeDetail -> RecipeDetailScreen(env, selectedRecipe)
             Route.AboutDisclaimer -> AboutDisclaimerScreen(env)
+            Route.BabyStudio -> BabyStudioScreen(env)
+            Route.BirthPlan -> BirthPlanScreen(env)
+            Route.FaqHub -> FaqHubScreen(env)
+            Route.IllustratedGuides -> IllustratedGuidesScreen(env)
+            Route.UniversalSearch -> UniversalSearchScreen(env)
+            Route.QuickTips -> QuickTipsScreen(env)
             }
           }
         }
