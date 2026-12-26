@@ -17,6 +17,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,7 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.supportedLanguages
+import com.maasaathi.app.data.AppointmentReminderWorker
+import com.maasaathi.app.data.BumpFiles
 import com.maasaathi.app.data.ChecklistState
+import com.maasaathi.app.data.JournalEntry
+import com.maasaathi.app.data.UserAppointment
 import com.maasaathi.app.data.Contact
 import com.maasaathi.app.data.PlanField
 import com.maasaathi.app.data.Question
@@ -38,13 +43,19 @@ import com.maasaathi.app.data.SupplementLog
 import com.maasaathi.app.data.UltrasoundRecord
 import com.maasaathi.app.data.UserListItem
 import com.maasaathi.app.data.VisitRecord
+import com.maasaathi.app.ui.components.BloomBackButton
+import com.maasaathi.app.ui.components.BloomGroupCard
+import com.maasaathi.app.data.BackupJson
+import com.maasaathi.app.data.AptTransfer
+import com.maasaathi.app.data.BloomNotifications
+import com.maasaathi.app.data.TransferException
+import com.maasaathi.app.data.TransferStore
+import com.maasaathi.app.data.rememberNotificationPermissionRequester
 import com.maasaathi.app.ui.components.LanguageRow
+import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaSecondaryButton
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
 
 @Composable
 fun SettingsScreen(env: AppEnv) {
@@ -56,13 +67,90 @@ fun SettingsScreen(env: AppEnv) {
     var country by rememberSaveable { mutableStateOf(env.profile.country) }
     var emergencyNumber by rememberSaveable { mutableStateOf(env.profile.emergencyNumber) }
 
+    var notifGranted by remember {
+        mutableStateOf(BloomNotifications.hasPermission(env.context))
+    }
+    val requestNotifications = rememberNotificationPermissionRequester { granted ->
+        notifGranted = granted
+        if (!granted) {
+            message = env.primary(
+                "सूचना बंद है, इसलिए याद दिलाने वाले संदेश नहीं दिखेंगे। आप बाद में सिस्टम सेटिंग से चालू कर सकती हैं।",
+                "Notifications are off, so reminders will not appear. You can turn them on later in system settings."
+            )
+        }
+    }
+
+    fun importSummary(result: TransferStore.ImportResult): String {
+        val added = result.plan.addedRows
+        val skipped = result.plan.skippedDuplicates
+        val labels = mapOf(
+            "visits" to ("जाँच" to "visits"), "checklist" to ("चेकलिस्ट" to "checklist"),
+            "supplements" to ("गोली रिकॉर्ड" to "supplement days"),
+            "movement" to ("हलचल सत्र" to "movement sessions"),
+            "contractionSessions" to ("संकुचन सत्र" to "contraction sessions"),
+            "contractionEvents" to ("संकुचन" to "contractions"),
+            "health" to ("स्वास्थ्य रिकॉर्ड" to "health records"),
+            "symptoms" to ("लक्षण रिकॉर्ड" to "symptom records"),
+            "contacts" to ("संपर्क" to "contacts"),
+            "savedTopics" to ("सहेजे विषय" to "saved topics"),
+            "questions" to ("प्रश्न" to "questions"),
+            "planFields" to ("योजना" to "plan fields"),
+            "listItems" to ("सूची आइटम" to "list items"),
+            "ultrasounds" to ("अल्ट्रासाउंड" to "ultrasounds"),
+            "journal" to ("डायरी" to "journal entries"),
+            "kegelTrainings" to ("केगल अभ्यास" to "kegel trainings"),
+            "kegelStatistics" to ("केगल दिन" to "kegel days"),
+            "bumpPhotos" to ("फ़ोटो" to "photos")
+        )
+        val detail = result.plan.addedCounts().entries.joinToString(", ") { (k, n) ->
+            val label = labels[k]?.let { if (env.hindi) it.first else it.second } ?: k
+            "$n $label"
+        }
+        return when {
+            added == 0 && result.bumpPhotosWritten == 0 -> env.primary(
+                "सब कुछ पहले से मौजूद था — कुछ नया नहीं जोड़ा गया ($skipped दोहराए रिकॉर्ड छोड़े गए)।",
+                "Everything was already here — nothing new was added ($skipped duplicates skipped)."
+            )
+            env.hindi -> "जानकारी वापस आ गई ✓ $added रिकॉर्ड जोड़े गए" +
+                (if (detail.isNotEmpty()) " ($detail)" else "") +
+                (if (result.bumpPhotosWritten > 0)
+                    ", ${result.bumpPhotosWritten} फ़ोटो" else "") +
+                (if (skipped > 0) "; $skipped दोहराए रिकॉर्ड छोड़े गए" else "") +
+                "। आयात से पहले की जानकारी का बैकअप अपने आप सहेज लिया गया है।"
+            else -> "Data restored ✓ $added records added" +
+                (if (detail.isNotEmpty()) " ($detail)" else "") +
+                (if (result.bumpPhotosWritten > 0)
+                    ", ${result.bumpPhotosWritten} photos" else "") +
+                (if (skipped > 0) "; $skipped duplicates skipped" else "") +
+                ". A backup of your previous data was saved automatically."
+        }
+    }
+
+    fun readCapped(uri: android.net.Uri, cap: Int): ByteArray {
+        val input = env.context.contentResolver.openInputStream(uri)
+            ?: throw TransferException("Could not open this file")
+        return input.use { stream ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            var total = 0
+            while (true) {
+                val n = stream.read(buffer)
+                if (n < 0) break
+                total += n
+                if (total > cap) throw TransferException("This file is too large")
+                out.write(buffer, 0, n)
+            }
+            out.toByteArray()
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
             env.scope.launch {
                 try {
-                    val json = buildExportJson(env)
+                    val json = TransferStore.exportBackupJson(env.context)
                     env.context.contentResolver.openOutputStream(uri)?.use {
                         it.write(json.toByteArray(Charsets.UTF_8))
                     }
@@ -80,27 +168,58 @@ fun SettingsScreen(env: AppEnv) {
         if (uri != null) {
             env.scope.launch {
                 try {
-                    val text = env.context.contentResolver.openInputStream(uri)
-                        ?.bufferedReader()?.readText() ?: throw IllegalStateException("empty")
-                    importJson(env, text)
-                    message = env.primary("जानकारी वापस आ गई ✓", "Data restored ✓")
+                    val text = readCapped(uri, BackupJson.MAX_FILE_BYTES)
+                        .toString(Charsets.UTF_8)
+                    val result = TransferStore.importBackup(env.context, text)
+                    message = importSummary(result)
+                } catch (e: TransferException) {
+                    message = env.primary(
+                        "यह फ़ाइल पढ़ नहीं पाए। सही बैकअप फ़ाइल चुनें। आपकी जानकारी नहीं बदली है।",
+                        e.message ?: "Could not read this file."
+                    )
                 } catch (e: Exception) {
-                    message = env.primary("यह फ़ाइल पढ़ नहीं पाए। सही बैकअप फ़ाइल चुनें।",
-                        "Could not read this file. Choose a valid backup file.")
+                    message = env.primary(
+                        "यह फ़ाइल पढ़ नहीं पाए। सही बैकअप फ़ाइल चुनें। आपकी जानकारी नहीं बदली है।",
+                        "Could not read this file. Choose a valid backup file. Your data was not changed."
+                    )
+                }
+            }
+        }
+    }
+    val aptImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            env.scope.launch {
+                try {
+                    val bytes = readCapped(uri, AptTransfer.MAX_ZIP_BYTES)
+                    val result = TransferStore.importApt(env.context, bytes)
+                    message = importSummary(result)
+                } catch (e: TransferException) {
+                    message = env.primary(
+                        "यह ट्रांसफ़र फ़ाइल पढ़ नहीं पाए। आपकी जानकारी नहीं बदली है।",
+                        e.message ?: "Could not read this transfer file."
+                    )
+                } catch (e: Exception) {
+                    message = env.primary(
+                        "यह ट्रांसफ़र फ़ाइल पढ़ नहीं पाए। आपकी जानकारी नहीं बदली है।",
+                        "Could not read this transfer file. Your data was not changed."
+                    )
                 }
             }
         }
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp)
     ) {
-        TextButton(onClick = { env.goBack() }) {
-            Text(env.primary("← पीछे", "← Back"), style = MaterialTheme.typography.titleMedium)
-        }
-        Text(env.primary("सेटिंग", "Settings"), style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(16.dp))
-        Text(env.primary("भाषा", "Language"), style = MaterialTheme.typography.titleLarge)
+        BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
+        Text(env.primary("सेटिंग", "Settings"),
+            style = MaterialTheme.typography.displaySmall)
+        Spacer(Modifier.height(20.dp))
+        BloomGroupCard(env.primary("भाषा और अक्षर", "Language & text")) {
+        Text(env.primary("भाषा", "Language"), style = MaterialTheme.typography.titleMedium)
         Text(
             env.primary(
                 "Bloom अंग्रेज़ी और हिन्दी में उपलब्ध है। अन्य भाषाएँ जल्द आ रही हैं।",
@@ -151,8 +270,39 @@ fun SettingsScreen(env: AppEnv) {
                 )
             }
         }
+        }
         Spacer(Modifier.height(16.dp))
-        Text(env.primary("इकाइयाँ", "Units"), style = MaterialTheme.typography.titleLarge)
+        BloomGroupCard(env.primary("दिखावट", "Appearance")) {
+            Text(
+                env.primary(
+                    "रात में आँखों के लिए नरम गहरा रंग। सिस्टम चुनने पर फ़ोन की सेटिंग चलेगी।",
+                    "A soft plum-night for night use. System follows your phone.",
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                listOf(
+                    Triple("system", env.primary("सिस्टम", "System"), MaaIcons.Settings),
+                    Triple("light", env.primary("दिन", "Light"), MaaIcons.Sun),
+                    Triple("dark", env.primary("रात", "Dark"), MaaIcons.Moon),
+                ).forEach { (mode, label, icon) ->
+                    FilterChip(
+                        selected = env.profile.themeMode == mode,
+                        onClick = { env.updateProfile { it.copy(themeMode = mode) } },
+                        label = { Text(label) },
+                        leadingIcon = {
+                            Icon(icon, contentDescription = null,
+                                modifier = Modifier.height(20.dp))
+                        },
+                        modifier = Modifier.weight(1f).height(56.dp).padding(end = 8.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        BloomGroupCard(env.primary("इकाइयाँ और याद", "Units & reminders")) {
+        Text(env.primary("इकाइयाँ", "Units"), style = MaterialTheme.typography.titleMedium)
         Text(env.primary("वज़न", "Weight"), style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             listOf("kg", "lb").forEach { unit ->
@@ -190,8 +340,51 @@ fun SettingsScreen(env: AppEnv) {
             subHi = "रोज़ एक छोटा याद दिलाने वाला संदेश",
             subEn = "One gentle reminder each day",
             checked = env.profile.remindersEnabled,
-            onChange = { on -> env.updateProfile { it.copy(remindersEnabled = on) } }
+            onChange = { on ->
+                env.updateProfile { it.copy(remindersEnabled = on) }
+                // Ask for POST_NOTIFICATIONS at the moment reminders are
+                // turned on; denial is explained, never punished.
+                if (on && !notifGranted) requestNotifications()
+            }
         )
+        SettingSwitch(
+            env,
+            hi = "हफ़्ते की सूचना", en = "Weekly update",
+            subHi = "हर नए हफ़्ते के पहले दिन एक सूचना",
+            subEn = "One notification on the first day of each new week",
+            checked = env.profile.anniversaryEnabled,
+            onChange = { on ->
+                env.updateProfile { it.copy(anniversaryEnabled = on) }
+                if (on && env.profile.remindersEnabled && !notifGranted) {
+                    requestNotifications()
+                }
+            }
+        )
+        if (env.profile.remindersEnabled && !notifGranted) {
+            Text(
+                env.primary(
+                    "सूचनाएँ सिस्टम में बंद हैं, इसलिए याद दिलाने वाले संदेश नहीं दिखेंगे।",
+                    "Notifications are off in system settings, so reminders will not appear."
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
+            Spacer(Modifier.height(8.dp))
+            MaaSecondaryButton(
+                textHindi = env.primary("सूचना की अनुमति दें", "Allow notifications"),
+                textEnglish = env.secondary("सूचना की अनुमति दें", "Allow notifications"),
+                onClick = { requestNotifications() },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+            MaaSecondaryButton(
+                textHindi = env.primary("सिस्टम सेटिंग खोलें", "Open system settings"),
+                textEnglish = env.secondary("सिस्टम सेटिंग खोलें", "Open system settings"),
+                onClick = { BloomNotifications.openNotificationSettings(env.context) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         SettingSwitch(
             env,
             hi = "गोपनीय सूचना", en = "Discreet notifications",
@@ -200,9 +393,9 @@ fun SettingsScreen(env: AppEnv) {
             checked = env.profile.discreetNotifications,
             onChange = { on -> env.updateProfile { it.copy(discreetNotifications = on) } }
         )
+        }
         Spacer(Modifier.height(16.dp))
-        Text(env.primary("आपकी जानकारी", "Your information"),
-            style = MaterialTheme.typography.titleLarge)
+        BloomGroupCard(env.primary("आपकी जानकारी", "Your information")) {
         FormField(env, "रक्त समूह (अगर पता हो)", "Blood group (if known)", bloodGroup) { bloodGroup = it }
         FormField(env, "क्लिनिक, अस्पताल या जन्म केंद्र का नाम",
             "Clinic, hospital or birth centre name", facility) { facility = it }
@@ -240,14 +433,40 @@ fun SettingsScreen(env: AppEnv) {
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(20.dp))
-        Text(env.primary("बैकअप", "Backup"), style = MaterialTheme.typography.titleLarge)
+        Text(env.primary("आपकी यात्रा", "Your journey"), style = MaterialTheme.typography.titleLarge)
         Text(
             env.primary(
-                "बैकअप फ़ाइल आपके पास रहेगी। ऐप खुद कुछ नहीं भेजता।",
-                "The backup file stays with you. The app sends nothing by itself."
+                "शिशु आ गया हो, विराम चाहिए हो, या ट्रैकिंग बंद करनी हो — हर कदम आपके नियंत्रण में।",
+                "If your baby has arrived, you need a pause, or you want to stop tracking — every step is in your control."
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary("यात्रा के विकल्प खोलें", "Open journey options"),
+            textEnglish = env.secondary("यात्रा के विकल्प खोलें", "Open journey options"),
+            onClick = { env.navigate(Route.Lifecycle) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        }
+        Spacer(Modifier.height(16.dp))
+        BloomGroupCard(env.primary("बैकअप और ट्रांसफ़र", "Backup & transfer")) {
+        Text(
+            env.primary(
+                "बैकअप में आपकी सारी जानकारी होती है — जाँच, हलचल, संकुचन, स्वास्थ्य, लक्षण, डायरी, केगल, सूचियाँ और अल्ट्रासाउंड। फ़ाइल आपके पास रहेगी; ऐप खुद कुछ नहीं भेजता।",
+                "A backup contains everything — visits, movement, contractions, health, symptoms, journal, kegel, lists and ultrasounds. The file stays with you; the app sends nothing by itself."
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            env.primary(
+                "⚠ बैकअप फ़ाइल में स्वास्थ्य जानकारी सादे पाठ में होती है (कोई पासवर्ड नहीं)। इसे सुरक्षित जगह रखें और केवल भरोसेमंद लोगों को भेजें।",
+                "⚠ The backup file contains your health information as plain text (no password). Keep it somewhere safe and only share it with people you trust."
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error
         )
         Spacer(Modifier.height(8.dp))
         MaaSecondaryButton(
@@ -260,7 +479,75 @@ fun SettingsScreen(env: AppEnv) {
         MaaSecondaryButton(
             textHindi = env.primary("बैकअप से जानकारी वापस लाएँ", "Restore from backup"),
             textEnglish = env.secondary("बैकअप से जानकारी वापस लाएँ", "Restore from backup"),
-            onClick = { importLauncher.launch(arrayOf("application/json")) },
+            onClick = {
+                importLauncher.launch(arrayOf("application/json", "text/plain"))
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            env.primary(
+                "वापस लाने पर नई जानकारी जुड़ती है, दोहराए रिकॉर्ड नहीं बनते, और आयात से पहले आपकी मौजूदा जानकारी का बैकअप अपने आप बन जाता है।",
+                "Restoring merges new records without duplicates, and a backup of your current data is saved automatically before anything changes."
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(env.primary("दूसरे ऐप से / दूसरे ऐप को", "Move between apps"),
+            style = MaterialTheme.typography.titleMedium)
+        Text(
+            env.primary(
+                "Pregnancy ऐप की .apt ट्रांसफ़र फ़ाइल यहाँ लाएँ, या Bloom की जानकारी .apt फ़ाइल के रूप में भेजें (फ़ोटो सहित)। CSV फ़ाइलें डॉक्टर या परिवार के साथ साझा करने के लिए हैं।",
+                "Bring in a .apt transfer file from the Pregnancy app, or send your Bloom data as a .apt file (photos included). CSV files are for sharing with your doctor or family."
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary(".apt फ़ाइल लाएँ", "Import .apt file"),
+            textEnglish = env.secondary(".apt फ़ाइल लाएँ", "Import .apt file"),
+            onClick = { aptImportLauncher.launch(arrayOf("*/*")) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary(".apt फ़ाइल भेजें", "Share .apt file"),
+            textEnglish = env.secondary(".apt फ़ाइल भेजें", "Share .apt file"),
+            onClick = {
+                env.scope.launch {
+                    try {
+                        val intent = TransferStore.aptShareIntent(env.context)
+                        env.context.startActivity(
+                            Intent.createChooser(intent, "pregnancy_data.apt")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (e: Exception) {
+                        message = env.primary("फ़ाइल नहीं बन पाई। फिर कोशिश करें।",
+                            "Could not create the file. Please try again.")
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary("CSV फ़ाइलें भेजें", "Share CSV files"),
+            textEnglish = env.secondary("CSV फ़ाइलें भेजें", "Share CSV files"),
+            onClick = {
+                env.scope.launch {
+                    try {
+                        val intent = TransferStore.csvShareIntent(env.context)
+                        env.context.startActivity(
+                            Intent.createChooser(intent, "CSV")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (e: Exception) {
+                        message = env.primary("फ़ाइलें नहीं बन पाईं। फिर कोशिश करें।",
+                            "Could not create the files. Please try again.")
+                    }
+                }
+            },
             modifier = Modifier.fillMaxWidth()
         )
         if (message.isNotEmpty()) {
@@ -269,7 +556,60 @@ fun SettingsScreen(env: AppEnv) {
                 modifier = Modifier.padding(top = 12.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text(env.primary("गोपनीयता", "Privacy"), style = MaterialTheme.typography.titleLarge)
+        // Lane D: partner page, doctor summary, about/disclaimer.
+        Text(env.primary("साझा करें", "Share"), style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary("साथी के लिए पन्ना", "Partner page"),
+            textEnglish = env.secondary("साथी के लिए पन्ना", "Partner page"),
+            onClick = { env.navigate(Route.Partner) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary("डॉक्टर / परिवार के लिए सारांश", "Summary for doctor / family"),
+            textEnglish = env.secondary("डॉक्टर / परिवार के लिए सारांश", "Summary for doctor / family"),
+            onClick = { env.navigate(Route.DoctorSummary) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary("Bloom के बारे में · गोपनीयता और चिकित्सा जानकारी", "About Bloom · privacy & medical information"),
+            textEnglish = env.secondary("Bloom के बारे में", "About Bloom"),
+            onClick = { env.navigate(Route.AboutDisclaimer) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary("Bloom को रेट करें · सुझाव भेजें", "Rate Bloom · send feedback"),
+            textEnglish = env.secondary("Bloom को रेट करें", "Rate Bloom"),
+            onClick = {
+                // User-initiated store link only; Bloom itself stays offline.
+                val pkg = env.context.packageName
+                val market = android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("market://details?id=$pkg")
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    env.context.startActivity(market)
+                } catch (_: Exception) {
+                    try {
+                        env.context.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(
+                                    "https://play.google.com/store/apps/details?id=$pkg"
+                                )
+                            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Exception) { }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        }
+        Spacer(Modifier.height(16.dp))
+        BloomGroupCard(env.primary("गोपनीयता", "Privacy")) {
         Text(
             env.primary(
                 "Bloom मुफ़्त है — कोई खाता नहीं, कोई विज्ञापन नहीं, कोई पेवॉल नहीं, इंटरनेट की अनुमति भी नहीं। आप कहीं भी रहती हों, सारी जानकारी इसी फ़ोन में रहती है और ऐप ऑफ़लाइन चलता है। फ़ोन साझा हो तो गोपनीय सूचना चालू रखें।",
@@ -284,6 +624,7 @@ fun SettingsScreen(env: AppEnv) {
             onClick = { showDelete = true },
             modifier = Modifier.fillMaxWidth()
         )
+        }
         Spacer(Modifier.height(24.dp))
     }
 
@@ -301,9 +642,14 @@ fun SettingsScreen(env: AppEnv) {
                 TextButton(onClick = {
                     showDelete = false
                     env.scope.launch {
+                        cancelAllReminders(env)
                         env.dao.clearAll()
                         env.listsDao.clearAllItems()
                         env.ultrasoundDao.clearAllRecords()
+                        TransferStore.clearBumpAndExportFiles(env.context)
+                        env.journalDao.clearAllEntries()
+                        env.appointmentDao.clearAllAppointments()
+                        BumpFiles.clearAll(env.context)
                         env.profileStore.clear()
                         env.navigate(Route.OnboardingLanguage)
                     }
@@ -337,208 +683,5 @@ private fun SettingSwitch(
             )
         }
         Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
-suspend fun buildExportJson(env: AppEnv): String {
-    val root = JSONObject()
-    root.put("app", "bloom")
-    root.put("version", 3)
-    val p = env.profile
-    root.put("profile", JSONObject().apply {
-        put("language", p.language); put("name", p.name)
-        put("dueDateEpochDay", p.dueDateEpochDay ?: JSONObject.NULL)
-        put("dateMethod", p.dateMethod); put("bloodGroup", p.bloodGroup)
-        put("facilityName", p.facilityName)
-        put("discreetNotifications", p.discreetNotifications)
-        put("remindersEnabled", p.remindersEnabled)
-        put("textScale", p.textScale.toDouble())
-        put("localHealthDay", p.localHealthDay)
-        put("weightUnit", p.weightUnit); put("lengthUnit", p.lengthUnit)
-        put("country", p.country); put("emergencyNumber", p.emergencyNumber)
-        put("reducedMotion", p.reducedMotion)
-    })
-    root.put("visits", JSONArray().apply {
-        env.dao.visits().first().forEach { v ->
-            put(JSONObject().apply {
-                put("date", v.dateEpochDay); put("place", v.place)
-                put("weightKg", v.weightKg ?: JSONObject.NULL)
-                put("bpSys", v.bpSystolic ?: JSONObject.NULL)
-                put("bpDia", v.bpDiastolic ?: JSONObject.NULL)
-                put("hb", v.haemoglobin ?: JSONObject.NULL)
-                put("notes", v.notes)
-            })
-        }
-    })
-    root.put("checklist", JSONArray().apply {
-        env.dao.checklist().first().forEach { c ->
-            put(JSONObject().apply { put("id", c.itemId); put("done", c.done) })
-        }
-    })
-    root.put("supplements", JSONArray().apply {
-        env.dao.supplements().first().forEach { s ->
-            put(JSONObject().apply { put("date", s.dateEpochDay); put("taken", s.taken) })
-        }
-    })
-    root.put("contacts", JSONArray().apply {
-        env.dao.contacts().first().forEach { c ->
-            put(JSONObject().apply {
-                put("role", c.role); put("name", c.name); put("phone", c.phone)
-            })
-        }
-    })
-    root.put("plan", JSONArray().apply {
-        env.dao.planFields().first().forEach { f ->
-            put(JSONObject().apply { put("key", f.key); put("value", f.value) })
-        }
-    })
-    root.put("questions", JSONArray().apply {
-        env.dao.questions().first().forEach { q ->
-            put(JSONObject().apply { put("text", q.text); put("asked", q.asked) })
-        }
-    })
-    root.put("savedTopics", JSONArray().apply {
-        env.dao.savedTopics().first().forEach { t -> put(t.topicId) }
-    })
-    root.put("listItems", JSONArray().apply {
-        (env.listsDao.items("todo").first() + env.listsDao.items("shop").first())
-            .forEach { item ->
-                put(JSONObject().apply {
-                    put("kind", item.kind)
-                    put("templateKey", item.templateKey ?: JSONObject.NULL)
-                    put("title", item.title); put("done", item.done)
-                    put("createdEpochMs", item.createdEpochMs)
-                    put("sortOrder", item.sortOrder)
-                })
-            }
-    })
-    root.put("ultrasounds", JSONArray().apply {
-        env.ultrasoundDao.records().first().forEach { r ->
-            put(JSONObject().apply {
-                put("date", r.dateEpochDay); put("scanKind", r.scanKind)
-                put("place", r.place)
-                put("gestationalWeeks", r.gestationalWeeks ?: JSONObject.NULL)
-                put("gestationalDays", r.gestationalDays ?: JSONObject.NULL)
-                put("measurements", r.measurements); put("notes", r.notes)
-                put("nextDate", r.nextDateEpochDay ?: JSONObject.NULL)
-                put("createdEpochMs", r.createdEpochMs)
-            })
-        }
-    })
-    return root.toString(2)
-}
-
-suspend fun importJson(env: AppEnv, text: String) {
-    val root = JSONObject(text)
-    require(root.optString("app") in setOf("bloom", "maasaathi")) { "not a Bloom backup" }
-    val p = root.optJSONObject("profile")
-    if (p != null) {
-        env.profileStore.update({ cur ->
-            cur.copy(
-                onboarded = true,
-                language = p.optString("language", cur.language),
-                name = p.optString("name", cur.name),
-                dueDateEpochDay = if (p.isNull("dueDateEpochDay")) cur.dueDateEpochDay
-                    else p.optLong("dueDateEpochDay"),
-                dateMethod = p.optString("dateMethod", cur.dateMethod),
-                bloodGroup = p.optString("bloodGroup", cur.bloodGroup),
-                facilityName = p.optString("facilityName", cur.facilityName),
-                discreetNotifications = p.optBoolean("discreetNotifications", true),
-                remindersEnabled = p.optBoolean("remindersEnabled", true),
-                textScale = p.optDouble("textScale", 1.0).toFloat(),
-                localHealthDay = p.optString("localHealthDay", cur.localHealthDay),
-                weightUnit = p.optString("weightUnit", cur.weightUnit),
-                lengthUnit = p.optString("lengthUnit", cur.lengthUnit),
-                country = p.optString("country", cur.country),
-                emergencyNumber = p.optString("emergencyNumber", cur.emergencyNumber),
-                reducedMotion = p.optBoolean("reducedMotion", cur.reducedMotion)
-            )
-        }, env.profile)
-    }
-    root.optJSONArray("visits")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val v = arr.getJSONObject(i)
-            env.dao.insertVisit(VisitRecord(
-                dateEpochDay = v.optLong("date"),
-                place = v.optString("place"),
-                weightKg = if (v.isNull("weightKg")) null else v.optDouble("weightKg"),
-                bpSystolic = if (v.isNull("bpSys")) null else v.optInt("bpSys"),
-                bpDiastolic = if (v.isNull("bpDia")) null else v.optInt("bpDia"),
-                haemoglobin = if (v.isNull("hb")) null else v.optDouble("hb"),
-                notes = v.optString("notes")
-            ))
-        }
-    }
-    root.optJSONArray("checklist")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val c = arr.getJSONObject(i)
-            env.dao.upsertChecklist(ChecklistState(
-                c.optString("id"), c.optBoolean("done"), System.currentTimeMillis()))
-        }
-    }
-    root.optJSONArray("supplements")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val s = arr.getJSONObject(i)
-            env.dao.upsertSupplement(SupplementLog(
-                s.optLong("date"), s.optBoolean("taken"), System.currentTimeMillis()))
-        }
-    }
-    root.optJSONArray("contacts")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val c = arr.getJSONObject(i)
-            env.dao.upsertContact(Contact(
-                c.optString("role"), c.optString("name"), c.optString("phone")))
-        }
-    }
-    root.optJSONArray("plan")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val f = arr.getJSONObject(i)
-            env.dao.upsertPlanField(PlanField(f.optString("key"), f.optString("value")))
-        }
-    }
-    root.optJSONArray("questions")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val q = arr.getJSONObject(i)
-            env.dao.insertQuestion(Question(
-                text = q.optString("text"), asked = q.optBoolean("asked"),
-                createdEpochMs = System.currentTimeMillis()))
-        }
-    }
-    root.optJSONArray("savedTopics")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            env.dao.saveTopic(SavedTopic(arr.optString(i), System.currentTimeMillis()))
-        }
-    }
-    root.optJSONArray("listItems")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val item = arr.getJSONObject(i)
-            env.listsDao.insert(UserListItem(
-                kind = item.optString("kind", "todo"),
-                templateKey = if (item.isNull("templateKey")) null
-                    else item.optString("templateKey"),
-                title = item.optString("title"),
-                done = item.optBoolean("done"),
-                createdEpochMs = item.optLong("createdEpochMs", System.currentTimeMillis()),
-                sortOrder = item.optInt("sortOrder")
-            ))
-        }
-    }
-    root.optJSONArray("ultrasounds")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val r = arr.getJSONObject(i)
-            env.ultrasoundDao.insert(UltrasoundRecord(
-                dateEpochDay = r.optLong("date"),
-                scanKind = r.optString("scanKind", "other"),
-                place = r.optString("place"),
-                gestationalWeeks = if (r.isNull("gestationalWeeks")) null
-                    else r.optInt("gestationalWeeks"),
-                gestationalDays = if (r.isNull("gestationalDays")) null
-                    else r.optInt("gestationalDays"),
-                measurements = r.optString("measurements"),
-                notes = r.optString("notes"),
-                nextDateEpochDay = if (r.isNull("nextDate")) null else r.optLong("nextDate"),
-                createdEpochMs = r.optLong("createdEpochMs", System.currentTimeMillis())
-            ))
-        }
     }
 }

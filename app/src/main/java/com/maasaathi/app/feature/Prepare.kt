@@ -30,6 +30,8 @@ import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.BloomProgressDots
+import com.maasaathi.app.ui.components.BloomReadinessRing
+import com.maasaathi.app.ui.components.SectionHeader
 import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.CallRow
 import com.maasaathi.app.ui.components.ChecklistRow
@@ -42,9 +44,6 @@ import com.maasaathi.app.ui.components.StatusPill
 import com.maasaathi.app.ui.components.MaaScaffold
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.theme.BloomSerifFamily
-import com.maasaathi.app.ui.theme.Rosewood
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -100,43 +99,54 @@ fun PrepareScreen(env: AppEnv) {
         ) {
             Spacer(Modifier.height(16.dp))
             BloomWordmark()
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 env.primary("अपने शिशु से मिलने की तैयारी", "Preparing to meet your baby"),
                 style = MaterialTheme.typography.displaySmall,
             )
             Spacer(Modifier.height(20.dp))
 
-            // Birth-readiness card with dots (Stitch 06).
-            BloomCard(color = SurfaceContainerLow, corner = 28) {
-                Row(verticalAlignment = Alignment.Top) {
+            // Readiness bloom: one petal per preparation item, sage when
+            // done, gold for the next — the signature ring, real data.
+            BloomCard(
+                color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 32,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BloomReadinessRing(
+                        done = readyDone, total = readyTotal, size = 132.dp,
+                        readyWord = env.primary("तैयार", "ready"),
+                        contentDescription = env.primary(
+                            "$readyTotal में से $readyDone तैयार",
+                            "$readyDone of $readyTotal ready",
+                        ),
+                    )
+                    Spacer(Modifier.width(20.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             env.primary("जन्म की तैयारी", "Birth readiness"),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
                         )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             env.primary(
                                 "$readyTotal में से $readyDone तैयार",
                                 "$readyDone of $readyTotal ready",
                             ),
                             fontFamily = BloomSerifFamily,
-                            style = MaterialTheme.typography.displaySmall,
-                            color = Rosewood,
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            env.primary(
+                                "हर पंखुड़ी एक तैयारी है। हरी = हो गई, सुनहरी = अगली।",
+                                "Each petal is one preparation. Green is done, gold is next.",
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconBadge(MaaIcons.Care, tone = PillTone.Blush)
                 }
-                Spacer(Modifier.height(16.dp))
-                BloomProgressDots(
-                    done = readyDone, total = readyTotal,
-                    modifier = Modifier.fillMaxWidth().height(24.dp),
-                    contentDescription = env.primary(
-                        "$readyTotal में से $readyDone तैयार",
-                        "$readyDone of $readyTotal ready",
-                    ),
-                )
             }
             Spacer(Modifier.height(24.dp))
 
@@ -144,15 +154,15 @@ fun PrepareScreen(env: AppEnv) {
             val groups = listOf(
                 Triple(
                     env.primary("कहाँ", "Where"),
-                    listOf("facility", "backup_facility"), PillTone.Sage,
+                    listOf("facility", "backup_facility"), PillTone.Neutral,
                 ),
                 Triple(
                     env.primary("कौन", "Who"),
-                    listOf("companion", "decision_maker", "blood_donor"), PillTone.Blush,
+                    listOf("companion", "decision_maker", "blood_donor"), PillTone.Neutral,
                 ),
                 Triple(
                     env.primary("वहाँ कैसे पहुँचें", "Getting there"),
-                    listOf("transport", "backup_transport", "money"), PillTone.Apricot,
+                    listOf("transport", "backup_transport", "money"), PillTone.Neutral,
                 ),
             )
             groups.forEach { (groupTitle, keys, tone) ->
@@ -172,8 +182,8 @@ fun PrepareScreen(env: AppEnv) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                BloomCard(color = SurfaceWhite, corner = 24) {
+                Spacer(Modifier.height(12.dp))
+                BloomCard(corner = 24) {
                     fields.forEachIndexed { index, (key, labels) ->
                         var value by rememberSaveable(key) {
                             mutableStateOf(planMap[key] ?: "")
@@ -209,14 +219,14 @@ fun PrepareScreen(env: AppEnv) {
                                     env.primary(labels.first, labels.second)
                             )
                         }
-                        if (index < fields.lastIndex) Spacer(Modifier.height(14.dp))
+                        if (index < fields.lastIndex) Spacer(Modifier.height(16.dp))
                     }
                 }
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(24.dp))
             }
 
             // Hospital bag progress card.
-            BloomCard(color = SurfaceContainerLow, corner = 28) {
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -232,9 +242,9 @@ fun PrepareScreen(env: AppEnv) {
                             style = MaterialTheme.typography.titleLarge,
                         )
                     }
-                    IconBadge(MaaIcons.Bag, tone = PillTone.Blush)
+                    IconBadge(MaaIcons.Bag, tone = PillTone.Neutral)
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 BloomProgressDots(
                     done = bagDone, total = bagTotal,
                     modifier = Modifier.fillMaxWidth().height(24.dp),
@@ -259,20 +269,44 @@ fun PrepareScreen(env: AppEnv) {
                     "अस्पताल, शिशु, जाँच और अपने कामों की तैयार सूचियाँ।",
                     "Ready-made lists for hospital, baby, tests and your own tasks.",
                 ),
-                icon = MaaIcons.Check, tone = PillTone.Sage,
-                cardColor = SurfaceWhite,
+                icon = MaaIcons.Prepare, tone = PillTone.Neutral,
                 onClick = { env.navigate(Route.Lists) },
             )
             Spacer(Modifier.height(16.dp))
 
+            SectionRow(
+                titleHindi = env.primary("बढ़ता पेट, हर सप्ताह", "Your bump, week by week"),
+                subtitle = env.primary(
+                    "सप्ताह 5 से शिशु के आने तक — एक फ़ोटो हर सप्ताह।",
+                    "From week 5 until your baby arrives — one photo each week.",
+                ),
+                icon = MaaIcons.Care, tone = PillTone.Blush,
+                cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                onClick = { env.navigate(Route.Bump) },
+            )
+            Spacer(Modifier.height(16.dp))
+
+            SectionRow(
+                titleHindi = env.primary("आपकी यात्रा", "Your journey"),
+                subtitle = env.primary(
+                    "शिशु आ गया हो, विराम चाहिए हो, या कुछ बदल गया हो।",
+                    "If your baby has arrived, you need a pause, or things have changed.",
+                ),
+                icon = MaaIcons.Leaf, tone = PillTone.Sage,
+                cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                onClick = { env.navigate(Route.Lifecycle) },
+            )
+            Spacer(Modifier.height(16.dp))
+
             // Shared note for the birth partner (serif editorial card).
-            BloomCard(color = SurfaceWhite, corner = 28) {
+            BloomCard(corner = 28) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(MaaIcons.Care, tone = PillTone.Blush)
+                    IconBadge(MaaIcons.Partner, tone = PillTone.Neutral)
                     Spacer(Modifier.width(12.dp))
                     Text(
                         env.primary("साझा नोट", "Shared note"),
-                        style = MaterialTheme.typography.titleMedium, color = Rosewood,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -287,9 +321,7 @@ fun PrepareScreen(env: AppEnv) {
             }
             Spacer(Modifier.height(24.dp))
 
-            Text(env.primary("फ़ोन नंबर", "Phone numbers"),
-                style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(6.dp))
+            SectionHeader(env.primary("फ़ोन नंबर", "Phone numbers"))
             Text(
                 env.primary(
                     "नंबर सिर्फ़ इसी फ़ोन में रहते हैं। अपने इलाके का सही आपातकालीन नंबर अपनी दाई या डॉक्टर से पूछकर लिखें।",
@@ -308,7 +340,7 @@ fun PrepareScreen(env: AppEnv) {
                 }
                 if (name.isEmpty()) contactMap[role]?.name?.takeIf { it.isNotEmpty() }?.let { name = it }
                 if (phone.isEmpty()) contactMap[role]?.phone?.takeIf { it.isNotEmpty() }?.let { phone = it }
-                BloomCard(color = SurfaceWhite, corner = 24) {
+                BloomCard(corner = 24) {
                     Text(env.primary(labels.first, labels.second),
                         style = MaterialTheme.typography.titleMedium)
                     FormField(env, "नाम", "Name", name) { name = it }
@@ -344,7 +376,7 @@ fun PrepareScreen(env: AppEnv) {
                     "All important information in one place",
                 ),
                 icon = MaaIcons.Warning, tone = PillTone.Apricot,
-                cardColor = SurfaceContainerLow,
+                cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 onClick = { env.navigate(Route.EmergencyCard) },
             )
             Spacer(Modifier.height(16.dp))

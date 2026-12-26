@@ -40,6 +40,8 @@ import com.maasaathi.app.content.Recipe
 import com.maasaathi.app.content.groceryItemId
 import com.maasaathi.app.content.groceryList
 import com.maasaathi.app.content.metaFor
+import com.maasaathi.app.content.rotationDayForEpochDay
+import com.maasaathi.app.content.timingFor
 import com.maasaathi.app.content.recipesFor
 import com.maasaathi.app.content.trimesterForDueDate
 import com.maasaathi.app.content.weeklyPlan
@@ -57,10 +59,6 @@ import com.maasaathi.app.ui.components.MaaSecondaryButton
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.RowListenButton
 import com.maasaathi.app.ui.components.SectionRow
-import com.maasaathi.app.ui.theme.Blush
-import com.maasaathi.app.ui.theme.Rosewood
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -74,7 +72,7 @@ import java.time.LocalDate
  * the older MealPlanScreen and replaces it at Route.MealPlans.
  */
 
-private enum class PlannerTab { Week, All, Grocery }
+private enum class PlannerTab { Today17, Week, All, Grocery }
 
 @Composable
 fun MealPlannerScreen(env: AppEnv) {
@@ -124,6 +122,7 @@ fun MealPlannerScreen(env: AppEnv) {
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
+                PlannerTab.Today17 to env.primary("आज का मेनू", "Today's menu"),
                 PlannerTab.Week to env.primary("इस सप्ताह", "This week"),
                 PlannerTab.All to env.primary("सभी भोजन", "All meals"),
                 PlannerTab.Grocery to env.primary("किराना सूची", "Grocery list"),
@@ -139,6 +138,41 @@ fun MealPlannerScreen(env: AppEnv) {
         Spacer(Modifier.height(16.dp))
 
         when (tab) {
+            PlannerTab.Today17 -> {
+                // Lane D: 17-day x 5-slot rotation (epochDay % 17).
+                val rotation = rotationDayForEpochDay(LocalDate.now().toEpochDay())
+                Text(
+                    env.primary(
+                        "17 दिनों का घूमता मेनू — नाश्ता, हल्का नाश्ता, दोपहर, हल्का नाश्ता, रात। किसी भोजन पर दबाकर पूरी विधि देखें।",
+                        "A rotating 17-day menu — breakfast, snack, lunch, snack, dinner. Tap a meal for the full recipe.",
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                val slotLabels = listOf(
+                    env.primary("नाश्ता", "Breakfast"),
+                    env.primary("हल्का नाश्ता", "Morning snack"),
+                    env.primary("दोपहर का भोजन", "Lunch"),
+                    env.primary("हल्का नाश्ता", "Evening snack"),
+                    env.primary("रात का भोजन", "Dinner"),
+                )
+                rotation.recipes.forEachIndexed { index, recipe ->
+                    SectionRow(
+                        titleHindi = slotLabels[index] + ": " +
+                            env.primary(recipe.titleHi, recipe.titleEn),
+                        subtitle = mealMetaLine(
+                            env, recipe, ("recipe:" + recipe.id) in savedIds,
+                        ),
+                        icon = MaaIcons.Leaf,
+                        tone = listOf(PillTone.Apricot, PillTone.Blush, PillTone.Sage)[index % 3],
+                        cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        onClick = { env.openRecipe(recipe.id) },
+                        onListen = { speakRecipe(env, recipe) },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
             PlannerTab.Week -> {
                 ControlLabel(env, "तिमाही चुनें", "Choose trimester")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,7 +255,7 @@ fun MealPlannerScreen(env: AppEnv) {
 
                 plan.days.forEach { day ->
                     BloomCard(
-                        color = if (day.dayIndex % 2 == 0) SurfaceWhite else SurfaceContainerLow,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
                         corner = 28,
                     ) {
                         Text(
@@ -266,6 +300,7 @@ fun MealPlannerScreen(env: AppEnv) {
                         MealKind.Breakfast to env.primary("नाश्ता", "Breakfast"),
                         MealKind.Lunch to env.primary("दोपहर", "Lunch"),
                         MealKind.Dinner to env.primary("रात", "Dinner"),
+                        MealKind.Snack to env.primary("हल्का", "Snacks"),
                     ).forEach { (kind, label) ->
                         FilterChip(
                             selected = browseMeal == kind,
@@ -326,7 +361,7 @@ fun MealPlannerScreen(env: AppEnv) {
                             " · " + env.primary(recipe.noteHi, recipe.noteEn),
                         icon = MaaIcons.Leaf,
                         tone = if (index % 2 == 0) PillTone.Sage else PillTone.Apricot,
-                        cardColor = if (index % 2 == 0) SurfaceWhite else SurfaceContainerLow,
+                        cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         onClick = { allOpenId = if (open) "" else recipe.id },
                         onListen = { speakRecipe(env, recipe) },
                     )
@@ -451,6 +486,7 @@ private fun mealKindLabel(env: AppEnv, kind: MealKind): String = when (kind) {
     MealKind.Breakfast -> env.primary("नाश्ता", "Breakfast")
     MealKind.Lunch -> env.primary("दोपहर का भोजन", "Lunch")
     MealKind.Dinner -> env.primary("रात का भोजन", "Dinner")
+    MealKind.Snack -> env.primary("हल्का नाश्ता", "Snack")
 }
 
 /** "25 min · serves 2 · Veg · Low-cost · Favourite" in the chosen language. */
@@ -465,9 +501,10 @@ private fun mealMetaLine(env: AppEnv, recipe: Recipe, isFavourite: Boolean): Str
     )
     if (meta.lowCost) tags += env.primary("कम खर्च", "Low-cost")
     if (isFavourite) tags += env.primary("पसंदीदा", "Favourite")
+    val timing = timingFor(recipe)
     return env.primary(
-        "${recipe.minutes} मिनट · ${recipe.serves} लोगों के लिए",
-        "${recipe.minutes} min · serves ${recipe.serves}",
+        "तैयारी ${timing.prepMinutes} + पकाना ${timing.cookMinutes} मिनट · ${recipe.serves} लोगों के लिए",
+        "Prep ${timing.prepMinutes} + cook ${timing.cookMinutes} min · serves ${recipe.serves}",
     ) + " · " + tags.joinToString(" · ")
 }
 
@@ -506,6 +543,7 @@ private fun PlanMealRow(
                 MealKind.Breakfast -> PillTone.Apricot
                 MealKind.Lunch -> PillTone.Sage
                 MealKind.Dinner -> PillTone.Blush
+                MealKind.Snack -> PillTone.Apricot
             },
         )
         Spacer(Modifier.width(12.dp))
@@ -513,7 +551,7 @@ private fun PlanMealRow(
             Text(
                 mealKindLabel(env, kind),
                 style = MaterialTheme.typography.labelMedium,
-                color = Rosewood,
+                color = MaterialTheme.colorScheme.primary,
             )
             Text(
                 title,
@@ -547,7 +585,7 @@ private fun RecipeDetail(
     isFavourite: Boolean,
     onToggleFavourite: () -> Unit,
 ) {
-    BloomCard(color = Blush.copy(alpha = 0.35f), corner = 24, contentPadding = PaddingValues(16.dp)) {
+    BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 24, contentPadding = PaddingValues(16.dp)) {
         Text(
             env.primary("सामग्री", "Ingredients"),
             style = MaterialTheme.typography.titleMedium,
@@ -588,5 +626,12 @@ private fun RecipeDetail(
                 labelHindi = env.primary("सुनें", "Listen"),
             )
         }
+        Spacer(Modifier.height(8.dp))
+        BloomOutlinedButton(
+            text = env.primary("पूरी विधि खोलें", "Open full recipe"),
+            onClick = { env.openRecipe(recipe.id) },
+            modifier = Modifier.fillMaxWidth(),
+            icon = MaaIcons.ChevronRight,
+        )
     }
 }

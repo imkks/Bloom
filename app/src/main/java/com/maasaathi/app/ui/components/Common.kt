@@ -1,7 +1,8 @@
 package com.maasaathi.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,33 +31,25 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathData
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.maasaathi.app.ui.theme.Apricot
-import com.maasaathi.app.ui.theme.Blush
+import com.maasaathi.app.ui.theme.BloomElevation
+import com.maasaathi.app.ui.theme.BloomRadii
 import com.maasaathi.app.ui.theme.BloomSerifFamily
+import com.maasaathi.app.ui.theme.BloomSpacing
 import com.maasaathi.app.ui.theme.BloomTargets
-import com.maasaathi.app.ui.theme.Ivory
-import com.maasaathi.app.ui.theme.OnApricot
-import com.maasaathi.app.ui.theme.OnBlush
-import com.maasaathi.app.ui.theme.OnSageContainer
-import com.maasaathi.app.ui.theme.Rosewood
-import com.maasaathi.app.ui.theme.Sage
-import com.maasaathi.app.ui.theme.SageContainer
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
 import com.maasaathi.app.ui.theme.UrgentRed
 
 /**
@@ -64,144 +57,14 @@ import com.maasaathi.app.ui.theme.UrgentRed
  * English-first single labels by default (a secondary line renders only
  * when non-empty and different — Env suppresses it in the default locale),
  * icon+text always, 56dp primary / 48dp minimum targets, floating pill
- * navigation, refined red help pill, varied layered cards, no gradients.
- * Icons are hand-drawn [ImageVector]s: no material-icons dependency.
+ * navigation, refined red help pill, quiet chrome with one rich moment
+ * per screen, no gradients. All colours read from the Material scheme,
+ * so plum-night dark applies everywhere these components are used.
+ * Colour semantics: sage = done, gold = current/milestone, blush = baby,
+ * rosewood = action/selection, red = urgent. Never cycle by index.
+ * Icons live in Icons.kt ([BloomIcons]); [MaaIcons] is the legacy alias.
  */
-
-private fun bloomIcon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
-    ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp,
-        viewportWidth = 24f, viewportHeight = 24f).apply(block).build()
-
-private val ink = SolidColor(Color.Black)
-
-object MaaIcons {
-    /** Calendar — "Today". */
-    val Today: ImageVector = bloomIcon("bloom_today") {
-        addPath(PathData {
-            moveTo(4f, 6f); lineTo(20f, 6f); lineTo(20f, 20f); lineTo(4f, 20f); close()
-            moveTo(4f, 10.5f); lineTo(20f, 10.5f)
-            moveTo(8f, 3f); lineTo(8f, 7.5f); moveTo(16f, 3f); lineTo(16f, 7.5f)
-        }, stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round)
-        addPath(PathData {
-            moveTo(12f, 13.2f); arcTo(1.6f, 1.6f, 0f, false, true, 12f, 16.4f)
-            arcTo(1.6f, 1.6f, 0f, false, true, 12f, 13.2f); close()
-        }, fill = ink)
-    }
-    /** Open book — "Learn". */
-    val Learn: ImageVector = bloomIcon("bloom_learn") {
-        addPath(PathData {
-            moveTo(12f, 6f)
-            curveTo(10f, 4.5f, 7f, 4f, 4f, 4f); lineTo(4f, 19f)
-            curveTo(7f, 19f, 10f, 19.5f, 12f, 21f)
-            curveTo(14f, 19.5f, 17f, 19f, 20f, 19f); lineTo(20f, 4f)
-            curveTo(17f, 4f, 14f, 4.5f, 12f, 6f); close()
-            moveTo(12f, 6f); lineTo(12f, 21f)
-        }, stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round)
-    }
-    /** Heart outline — "Care". */
-    val Care: ImageVector = bloomIcon("bloom_care") {
-        addPath(PathData {
-            moveTo(12f, 20.5f)
-            curveTo(5f, 15.5f, 3f, 11.5f, 3f, 8.5f)
-            curveTo(3f, 5.5f, 5.2f, 3.5f, 8f, 3.5f)
-            curveTo(10f, 3.5f, 11.4f, 4.6f, 12f, 6f)
-            curveTo(12.6f, 4.6f, 14f, 3.5f, 16f, 3.5f)
-            curveTo(18.8f, 3.5f, 21f, 5.5f, 21f, 8.5f)
-            curveTo(21f, 11.5f, 19f, 15.5f, 12f, 20.5f); close()
-        }, stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round)
-    }
-    /** Checklist — "Prepare". */
-    val Prepare: ImageVector = bloomIcon("bloom_prepare") {
-        addPath(PathData {
-            moveTo(3.5f, 7f); lineTo(5.5f, 9f); lineTo(9f, 5f)
-            moveTo(3.5f, 14f); lineTo(5.5f, 16f); lineTo(9f, 12f)
-            moveTo(12.5f, 7f); lineTo(20.5f, 7f)
-            moveTo(12.5f, 14f); lineTo(20.5f, 14f)
-            moveTo(12.5f, 20f); lineTo(17f, 20f)
-        }, stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round)
-    }
-    val Call: ImageVector = bloomIcon("bloom_call") {
-        addPath(PathData {
-            moveTo(6.6f, 3f); lineTo(9.5f, 3f); lineTo(11f, 8f); lineTo(8.7f, 9.8f)
-            curveTo(10f, 12.6f, 11.4f, 14f, 14.2f, 15.3f)
-            lineTo(16f, 13f); lineTo(21f, 14.5f); lineTo(21f, 17.4f)
-            curveTo(21f, 18.6f, 20f, 19.6f, 18.8f, 19.4f)
-            curveTo(10.5f, 18.2f, 5.8f, 13.5f, 4.6f, 5.2f)
-            curveTo(4.4f, 4f, 5.4f, 3f, 6.6f, 3f); close()
-        }, fill = ink)
-    }
-    val Listen: ImageVector = bloomIcon("bloom_listen") {
-        addPath(PathData {
-            moveTo(4f, 9f); lineTo(8f, 9f); lineTo(14f, 4f); lineTo(14f, 20f)
-            lineTo(8f, 15f); lineTo(4f, 15f); close()
-        }, fill = ink)
-        addPath(PathData {
-            moveTo(16.5f, 8.5f); curveTo(18.5f, 10.5f, 18.5f, 13.5f, 16.5f, 15.5f)
-            moveTo(18.8f, 6f); curveTo(22f, 9.5f, 22f, 14.5f, 18.8f, 18f)
-        }, stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round)
-    }
-    val Check: ImageVector = bloomIcon("bloom_check") {
-        addPath(PathData { moveTo(4f, 12.5f); lineTo(9.5f, 18f); lineTo(20f, 6f) },
-            stroke = ink, strokeLineWidth = 2.6f, strokeLineCap = StrokeCap.Round)
-    }
-    val ChevronRight: ImageVector = bloomIcon("bloom_chevron") {
-        addPath(PathData { moveTo(9f, 4f); lineTo(17f, 12f); lineTo(9f, 20f) },
-            stroke = ink, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round)
-    }
-    val ArrowBack: ImageVector = bloomIcon("bloom_back") {
-        addPath(PathData {
-            moveTo(20f, 12f); lineTo(4f, 12f)
-            moveTo(10f, 5f); lineTo(3.5f, 12f); lineTo(10f, 19f)
-        }, stroke = ink, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round)
-    }
-    /** Asterisk — urgent help (refined, not an alarm triangle). */
-    val Warning: ImageVector = bloomIcon("bloom_help") {
-        addPath(PathData {
-            moveTo(12f, 3f); lineTo(12f, 21f)
-            moveTo(4.2f, 7.5f); lineTo(19.8f, 16.5f)
-            moveTo(19.8f, 7.5f); lineTo(4.2f, 16.5f)
-        }, stroke = ink, strokeLineWidth = 2.8f, strokeLineCap = StrokeCap.Round)
-    }
-    val Calendar: ImageVector = Today
-    val Lock: ImageVector = bloomIcon("bloom_lock") {
-        addPath(PathData {
-            moveTo(5f, 11f); lineTo(19f, 11f); lineTo(19f, 21f); lineTo(5f, 21f); close()
-            moveTo(8f, 11f); lineTo(8f, 7.5f)
-            curveTo(8f, 4.8f, 16f, 4.8f, 16f, 7.5f); lineTo(16f, 11f)
-        }, stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round)
-    }
-    val Settings: ImageVector = bloomIcon("bloom_settings") {
-        addPath(PathData {
-            moveTo(12f, 8.5f); arcTo(3.5f, 3.5f, 0f, false, true, 12f, 15.5f)
-            arcTo(3.5f, 3.5f, 0f, false, true, 12f, 8.5f); close()
-            moveTo(12f, 2.5f); lineTo(12f, 5.5f); moveTo(12f, 18.5f); lineTo(12f, 21.5f)
-            moveTo(2.5f, 12f); lineTo(5.5f, 12f); moveTo(18.5f, 12f); lineTo(21.5f, 12f)
-            moveTo(5.3f, 5.3f); lineTo(7.4f, 7.4f); moveTo(16.6f, 16.6f); lineTo(18.7f, 18.7f)
-            moveTo(18.7f, 5.3f); lineTo(16.6f, 7.4f); moveTo(7.4f, 16.6f); lineTo(5.3f, 18.7f)
-        }, stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round)
-    }
-    val Leaf: ImageVector = bloomIcon("bloom_leaf") {
-        addPath(PathData {
-            moveTo(5f, 19f)
-            curveTo(5f, 10f, 10f, 5f, 20f, 4f)
-            curveTo(19f, 14f, 14f, 19f, 5f, 19f); close()
-            moveTo(5f, 19f); curveTo(9f, 14f, 13f, 10f, 18f, 6f)
-        }, stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round)
-    }
-    val Bookmark: ImageVector = bloomIcon("bloom_bookmark") {
-        addPath(PathData {
-            moveTo(6f, 3.5f); lineTo(18f, 3.5f); lineTo(18f, 21f)
-            lineTo(12f, 16.5f); lineTo(6f, 21f); close()
-        }, stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round)
-    }
-    val Bag: ImageVector = bloomIcon("bloom_bag") {
-        addPath(PathData {
-            moveTo(5f, 8f); lineTo(19f, 8f); lineTo(20f, 21f); lineTo(4f, 21f); close()
-            moveTo(9f, 8f); curveTo(9f, 4f, 15f, 4f, 15f, 8f)
-        }, stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round)
-    }
-}
-val BloomIcons = MaaIcons
+val MaaIcons = BloomIcons
 
 // ---------------------------------------------------------------- text
 
@@ -239,84 +102,158 @@ fun OfflineLine(
     text: String = "Saved on this phone · Works without internet",
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(MaaIcons.Lock, contentDescription = null, tint = Sage,
+        Icon(BloomIcons.Lock, contentDescription = null,
+            tint = MaterialTheme.colorScheme.secondary,
             modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(BloomSpacing.xs))
         Text(text, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** Bloom wordmark: lotus mark + serif "Bloom". */
+/** Bloom wordmark: lotus mark + Playfair "Bloom". */
 @Composable
 fun BloomWordmark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        BloomMark(Modifier.size(30.dp))
-        Spacer(Modifier.width(8.dp))
+        BloomMark(Modifier.size(30.dp), colour = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(BloomSpacing.xs))
         Text(
             "Bloom", fontFamily = BloomSerifFamily,
-            style = MaterialTheme.typography.headlineSmall, color = Rosewood,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }
 
-/** Small status pill — state in words, never colour alone. */
+/**
+ * Section header with the Bloom rhythm: callers place it 32dp below the
+ * previous block; it owns the 12dp gap to its content. Optional quiet
+ * action on the right (48dp target, word always shown).
+ */
+@Composable
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String = "",
+    onAction: (() -> Unit)? = null,
+) {
+    Row(
+        modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f))
+        if (onAction != null && actionLabel.isNotEmpty()) {
+            Surface(
+                modifier = Modifier.heightIn(min = BloomTargets.minimum)
+                    .bloomClickable(onClick = onAction)
+                    .semantics { contentDescription = actionLabel },
+                shape = RoundedCornerShape(BloomRadii.pill),
+                color = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = BloomSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(actionLabel, style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.width(BloomSpacing.xxs))
+                    Icon(BloomIcons.ChevronRight, contentDescription = null,
+                        modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(BloomSpacing.sectionHeaderGap))
+}
+
+/**
+ * Small status pill — a real state word, never colour alone and never
+ * decoration. Tone meaning: Sage = done, Apricot = current/milestone,
+ * Blush = baby, Neutral = everything else.
+ */
 @Composable
 fun StatusPill(text: String, modifier: Modifier = Modifier, tone: PillTone = PillTone.Sage) {
+    val scheme = MaterialTheme.colorScheme
     val (bg, fg) = when (tone) {
-        PillTone.Sage -> SageContainer to OnSageContainer
-        PillTone.Blush -> Blush to OnBlush
-        PillTone.Apricot -> Apricot to OnApricot
-        PillTone.Neutral -> SurfaceContainerLow to MaterialTheme.colorScheme.onSurfaceVariant
+        PillTone.Sage -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        PillTone.Blush -> scheme.primaryContainer to scheme.onPrimaryContainer
+        PillTone.Apricot -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        PillTone.Neutral -> scheme.surfaceContainerLow to scheme.onSurfaceVariant
     }
-    Surface(modifier, shape = RoundedCornerShape(999.dp), color = bg) {
+    Surface(modifier, shape = RoundedCornerShape(BloomRadii.pill), color = bg) {
         Text(text, style = MaterialTheme.typography.labelMedium, color = fg,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
     }
 }
 enum class PillTone { Sage, Blush, Apricot, Neutral }
 
-/** Tinted circular icon badge used to vary card rhythm. */
+/**
+ * Tinted circular icon badge. Decorative — the row's words carry the
+ * meaning. Tone follows the same semantics as [StatusPill]; default
+ * Neutral so badges stop shouting on every row.
+ */
 @Composable
 fun IconBadge(
     icon: ImageVector, modifier: Modifier = Modifier,
-    tone: PillTone = PillTone.Blush,
+    tone: PillTone = PillTone.Neutral,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val (bg, fg) = when (tone) {
-        PillTone.Sage -> SageContainer to Sage
-        PillTone.Blush -> Blush to Rosewood
-        PillTone.Apricot -> Apricot to OnApricot
-        PillTone.Neutral -> SurfaceContainerLow to Rosewood
+        PillTone.Sage -> scheme.secondaryContainer to scheme.secondary
+        PillTone.Blush -> scheme.primaryContainer to scheme.primary
+        PillTone.Apricot -> scheme.tertiaryContainer to scheme.tertiary
+        PillTone.Neutral -> scheme.surfaceContainerLow to scheme.primary
     }
-    Box(
-        modifier.size(52.dp).semantics { },
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
         Surface(shape = CircleShape, color = bg, modifier = Modifier.fillMaxSize()) {}
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(26.dp))
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(24.dp))
     }
 }
 
-/** Layered editorial card. Vary [color]/radius across a screen. */
+/**
+ * Editorial card: flat, hairline border, 28dp radius (32 hero, 24 row).
+ * [color] defaults to the scheme's card surface so dark applies; pass a
+ * scheme container for a tinted moment, never a raw light hex.
+ */
 @Composable
 fun BloomCard(
     modifier: Modifier = Modifier,
-    color: Color = SurfaceWhite,
+    color: Color = Color.Unspecified,
     corner: Int = 28,
-    contentPadding: PaddingValues = PaddingValues(20.dp),
+    contentPadding: PaddingValues = PaddingValues(BloomSpacing.cardPadding),
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
+            .then(if (onClick != null) Modifier.bloomClickable(onClick = onClick)
             else Modifier),
         shape = RoundedCornerShape(corner.dp),
-        color = color,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 0.dp,
+        color = if (color == Color.Unspecified) scheme.surfaceContainerLowest else color,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        shadowElevation = BloomElevation.flat,
     ) {
         Column(Modifier.padding(contentPadding)) { content() }
+    }
+}
+
+/**
+ * Grouped surface for settings-style screens: one calm card, a title,
+ * then rows separated by hairlines. Keeps long forms from reading as
+ * a stack of equal cards.
+ */
+@Composable
+fun BloomGroupCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    BloomCard(modifier = modifier, corner = 24) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(BloomSpacing.sm))
+        content()
     }
 }
 
@@ -332,30 +269,34 @@ fun MaaPrimaryButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick, enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = BloomTargets.primary),
-        shape = RoundedCornerShape(999.dp),
+        interactionSource = interactionSource,
+        modifier = modifier.fillMaxWidth().heightIn(min = BloomTargets.primary)
+            .bloomPressScale(interactionSource),
+        shape = RoundedCornerShape(BloomRadii.pill),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Rosewood, contentColor = Color.White,
-            disabledContainerColor = MaterialTheme.colorScheme.outlineVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = scheme.primary, contentColor = scheme.onPrimary,
+            disabledContainerColor = scheme.outlineVariant,
+            disabledContentColor = scheme.onSurfaceVariant,
         ),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Text(textHindi, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         if (textEnglish.isNotEmpty() && textEnglish != textHindi) {
             Text("  ·  $textEnglish", style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.85f))
+                color = scheme.onPrimary.copy(alpha = 0.85f))
         }
     }
 }
 
-/** Secondary sage pill (Stitch "Later" / "Prepare" / "Questions to ask"). */
+/** Secondary sage-container pill ("Later" / "Prepare" / "Questions"). */
 @Composable
 fun MaaSecondaryButton(
     textHindi: String,
@@ -365,18 +306,23 @@ fun MaaSecondaryButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick, enabled = enabled,
-        modifier = modifier.heightIn(min = BloomTargets.primary),
-        shape = RoundedCornerShape(999.dp),
+        interactionSource = interactionSource,
+        modifier = modifier.heightIn(min = BloomTargets.primary)
+            .bloomPressScale(interactionSource),
+        shape = RoundedCornerShape(BloomRadii.pill),
         colors = ButtonDefaults.buttonColors(
-            containerColor = SageContainer, contentColor = OnSageContainer,
+            containerColor = scheme.secondaryContainer,
+            contentColor = scheme.onSecondaryContainer,
         ),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Text(textHindi, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         if (textEnglish.isNotEmpty() && textEnglish != textHindi) {
@@ -391,22 +337,24 @@ fun BloomOutlinedButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     icon: ImageVector? = null,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.heightIn(min = BloomTargets.primary)
-            .clickable(role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(999.dp), color = SurfaceWhite,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        contentColor = MaterialTheme.colorScheme.onSurface,
+            .bloomClickable(onClick = onClick),
+        shape = RoundedCornerShape(BloomRadii.pill),
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        contentColor = scheme.onSurface,
     ) {
         Row(
-            Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = Rosewood,
+                Icon(icon, contentDescription = null, tint = scheme.primary,
                     modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(BloomSpacing.xs))
             }
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
@@ -414,8 +362,8 @@ fun BloomOutlinedButton(
 }
 
 /**
- * Audio control for essential content: icon + word (+ duration), 56dp.
- * Defaults are English; pass localised labels for other languages.
+ * Audio control for essential content: icon + word (+ honest duration,
+ * computed by the caller from the actual text), 56dp.
  */
 @Composable
 fun ListenButton(
@@ -425,30 +373,32 @@ fun ListenButton(
     labelEnglish: String = "",
     durationText: String = "",
 ) {
+    val scheme = MaterialTheme.colorScheme
     val tail = listOf(labelEnglish, durationText)
         .filter { it.isNotEmpty() && it != labelHindi }.joinToString(" · ")
     Surface(
         modifier = modifier.heightIn(min = BloomTargets.primary)
-            .clickable(role = Role.Button, onClick = onClick)
+            .bloomClickable(onClick = onClick)
             .semantics {
                 contentDescription = listOf(labelHindi, tail)
                     .filter { it.isNotEmpty() }.joinToString(", ")
             },
-        shape = RoundedCornerShape(999.dp), color = SurfaceWhite,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        contentColor = Rosewood,
+        shape = RoundedCornerShape(BloomRadii.pill),
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        contentColor = scheme.primary,
     ) {
         Row(
-            Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(MaaIcons.Listen, contentDescription = null, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(10.dp))
+            Icon(BloomIcons.Listen, contentDescription = null, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
             Text(labelHindi, style = MaterialTheme.typography.labelLarge)
             if (tail.isNotEmpty()) {
                 Text("  ·  $tail", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = scheme.onSurfaceVariant)
             }
         }
     }
@@ -458,24 +408,25 @@ fun ListenButton(
 @Composable
 fun RowListenButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
     IconButton(onClick = onClick, modifier = modifier.size(BloomTargets.minimum)) {
-        Icon(MaaIcons.Listen, contentDescription = contentDescription,
-            tint = Rosewood, modifier = Modifier.size(24.dp))
+        Icon(BloomIcons.Listen, contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
     }
 }
 
-/** Circular listen button for headers (Stitch Today / due-date). */
+/** Circular listen button for headers. */
 @Composable
 fun ListenCircleButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.size(56.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .bloomClickable(onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
-        shape = CircleShape, color = SurfaceWhite,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        contentColor = Rosewood,
+        shape = CircleShape, color = scheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        contentColor = scheme.primary,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(MaaIcons.Listen, contentDescription = null, modifier = Modifier.size(26.dp))
+            Icon(BloomIcons.Listen, contentDescription = null, modifier = Modifier.size(26.dp))
         }
     }
 }
@@ -483,15 +434,16 @@ fun ListenCircleButton(onClick: () -> Unit, contentDescription: String, modifier
 // ---------------------------------------------------------------- scaffold
 
 enum class MaaDestination(val labelHindi: String, val labelEnglish: String, val icon: ImageVector) {
-    Today("आज", "Today", MaaIcons.Today),
-    Learn("सीखें", "Learn", MaaIcons.Learn),
-    Care("देखभाल", "Care", MaaIcons.Care),
-    Prepare("तैयारी", "Prepare", MaaIcons.Prepare),
+    Today("आज", "Today", BloomIcons.Today),
+    Learn("सीखें", "Learn", BloomIcons.Learn),
+    Care("देखभाल", "Care", BloomIcons.Care),
+    Prepare("तैयारी", "Prepare", BloomIcons.Prepare),
 }
 
 /**
  * Refined red help pill — distinct and reachable, never an alarm banner.
- * English by default; pass [label] for a chosen language.
+ * Red is urgent-only in both themes; the pill keeps the light-theme red
+ * with white text (7.31:1) even at night so it reads as the same door.
  */
 @Composable
 fun GetHelpBar(
@@ -500,28 +452,29 @@ fun GetHelpBar(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth().heightIn(min = BloomTargets.primary)
-            .clickable(role = Role.Button, onClick = onClick)
+            .bloomClickable(onClick = onClick)
             .semantics { contentDescription = label },
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(BloomRadii.pill),
         color = UrgentRed, contentColor = Color.White,
+        shadowElevation = BloomElevation.floating,
     ) {
         Row(
-            Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(MaaIcons.Warning, contentDescription = null, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
+            Icon(BloomIcons.Warning, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
             Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
 /**
- * App shell: ivory canvas, red help pill above a floating pill navigation
- * (icon + single label; selected destination is a filled rosewood pill).
- * [hindi] switches nav/help labels to Hindi when that language is chosen;
- * the default is English only.
+ * App shell: scheme canvas, red help pill above a floating pill
+ * navigation (icon + label; selected destination is a filled rosewood
+ * pill that crossfades in, bold label, never colour alone). Labels may
+ * wrap to two lines at large text instead of ellipsising.
  */
 @Composable
 fun MaaScaffold(
@@ -533,13 +486,15 @@ fun MaaScaffold(
     hindi: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val reduced = rememberReducedMotion()
     Scaffold(
-        modifier = modifier, containerColor = Ivory,
+        modifier = modifier, containerColor = scheme.background,
         bottomBar = {
             Column(
                 Modifier.fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = BloomSpacing.md, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (showGetHelp) {
                     GetHelpBar(
@@ -548,19 +503,29 @@ fun MaaScaffold(
                     )
                 }
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = SurfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    shadowElevation = 0.dp,
+                    shape = RoundedCornerShape(BloomRadii.pill),
+                    color = scheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, scheme.outlineVariant),
+                    shadowElevation = BloomElevation.floating,
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(6.dp),
+                        Modifier.fillMaxWidth().padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         MaaDestination.entries.forEach { destination ->
                             val isSelected = destination == selected
                             val label = if (hindi) destination.labelHindi
                             else destination.labelEnglish
+                            val pillColor by animateColorAsState(
+                                targetValue = if (isSelected) scheme.primary
+                                else Color.Transparent,
+                                animationSpec = if (reduced) {
+                                    androidx.compose.animation.core.tween(0)
+                                } else {
+                                    BloomMotion.spec(BloomMotion.enterMs)
+                                },
+                                label = "navPill",
+                            )
                             Surface(
                                 modifier = Modifier.weight(1f)
                                     .heightIn(min = 60.dp)
@@ -569,10 +534,10 @@ fun MaaScaffold(
                                         onClick = { onDestinationSelected(destination) },
                                     )
                                     .semantics { contentDescription = label },
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (isSelected) Rosewood else Color.Transparent,
-                                contentColor = if (isSelected) Color.White
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                shape = RoundedCornerShape(BloomRadii.pill),
+                                color = pillColor,
+                                contentColor = if (isSelected) scheme.onPrimary
+                                else scheme.onSurfaceVariant,
                             ) {
                                 Column(
                                     Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -584,7 +549,9 @@ fun MaaScaffold(
                                     Text(
                                         label,
                                         style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (isSelected) FontWeight.Bold
+                                        else FontWeight.Medium,
+                                        maxLines = 2, textAlign = TextAlign.Center,
                                     )
                                 }
                             }
@@ -600,8 +567,9 @@ fun MaaScaffold(
 // ---------------------------------------------------------------- rows
 
 /**
- * Supporting row as a soft layered card. Vary [tone] across a screen so
- * the feed never reads as equal cards. Whole row is the target (>=64dp).
+ * Supporting row as a soft layered card (24dp radius). Whole row is the
+ * target (>=64dp). Tone is semantic — pass Sage only for done, Apricot
+ * only for current/milestone; default Neutral.
  */
 @Composable
 fun SectionRow(
@@ -614,48 +582,100 @@ fun SectionRow(
     onListen: (() -> Unit)? = null,
     showDivider: Boolean = true,
     tone: PillTone = PillTone.Neutral,
-    cardColor: Color = SurfaceWhite,
+    cardColor: Color = Color.Unspecified,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
+            .then(if (onClick != null) Modifier.bloomClickable(onClick = onClick)
             else Modifier),
-        shape = RoundedCornerShape(24.dp), color = cardColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 0.dp,
+        shape = RoundedCornerShape(BloomRadii.row),
+        color = if (cardColor == Color.Unspecified) {
+            scheme.surfaceContainerLowest
+        } else cardColor,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        shadowElevation = BloomElevation.flat,
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = BloomTargets.row)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
                 IconBadge(icon, tone = tone)
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(16.dp))
             }
             Column(Modifier.weight(1f)) {
                 BilingualText(titleHindi, titleEnglish, bold = true)
                 if (subtitle.isNotEmpty()) {
                     Text(subtitle, style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = scheme.onSurfaceVariant)
                 }
             }
             if (onListen != null) {
                 RowListenButton(onListen, contentDescription = "Listen: $titleHindi")
             }
             if (onClick != null) {
-                Icon(MaaIcons.ChevronRight, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                Icon(BloomIcons.ChevronRight, contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp))
             }
         }
     }
-    if (showDivider) Spacer(Modifier.height(12.dp))
+    if (showDivider) Spacer(Modifier.height(BloomSpacing.siblingGap))
+}
+
+/**
+ * Quiet list row — no card, no badge, hairline divider. For the calm
+ * tail of a screen below its one rich moment (Today below the hero),
+ * so supporting links stop reading as equal cards.
+ */
+@Composable
+fun QuietRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String = "",
+    icon: ImageVector? = null,
+    onClick: (() -> Unit)? = null,
+    showDivider: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = BloomTargets.row)
+                .then(if (onClick != null) Modifier.bloomClickable(onClick = onClick)
+                else Modifier)
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = scheme.primary,
+                    modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold)
+                if (subtitle.isNotEmpty()) {
+                    Text(subtitle, style = MaterialTheme.typography.bodyLarge,
+                        color = scheme.onSurfaceVariant)
+                }
+            }
+            if (onClick != null) {
+                Icon(BloomIcons.ChevronRight, contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp))
+            }
+        }
+        if (showDivider) HorizontalDivider(color = scheme.outlineVariant)
+    }
 }
 
 /**
  * Checklist row: large checkbox, label, optional speaker, status word.
- * Done is tick + word, never colour alone. Speaker is a separate target.
+ * Done is tick + word, never colour alone. One merged semantics node
+ * (the checkbox itself is not separately focusable); a light haptic
+ * tick lands when an item is completed.
  */
 @Composable
 fun ChecklistRow(
@@ -669,33 +689,53 @@ fun ChecklistRow(
     doneWord: String = "Done",
     pendingWord: String = "Not yet",
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val reduced = rememberReducedMotion()
+    val containerColor by animateColorAsState(
+        targetValue = if (checked) scheme.surfaceContainerLow
+        else scheme.surfaceContainerLowest,
+        animationSpec = if (reduced) {
+            androidx.compose.animation.core.tween(0)
+        } else {
+            BloomMotion.spec(BloomMotion.feedbackMs)
+        },
+        label = "checklistRow",
+    )
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = if (checked) SurfaceContainerLow else SurfaceWhite,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 0.dp,
+        color = containerColor,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        shadowElevation = BloomElevation.flat,
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = BloomTargets.row)
-                .clickable(role = Role.Checkbox) { onCheckedChange(!checked) }
-                .semantics {
+                .bloomClickable(role = Role.Checkbox) {
+                    if (!checked) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onCheckedChange(!checked)
+                }
+                .semantics(mergeDescendants = true) {
                     contentDescription =
                         "$labelHindi, ${if (checked) doneWord else pendingWord}"
                 }
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(BloomTargets.minimum), contentAlignment = Alignment.Center) {
                 Checkbox(
-                    checked = checked, onCheckedChange = onCheckedChange,
+                    checked = checked, onCheckedChange = null,
                     colors = CheckboxDefaults.colors(
-                        checkedColor = Sage, uncheckedColor = MaterialTheme.colorScheme.outline,
+                        checkedColor = scheme.secondary,
+                        uncheckedColor = scheme.outline,
+                        checkmarkColor = scheme.onSecondary,
                     ),
                     modifier = Modifier.size(32.dp),
                 )
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(BloomSpacing.xxs))
             Column(Modifier.weight(1f)) {
                 BilingualText(labelHindi, labelEnglish)
             }
@@ -708,12 +748,13 @@ fun ChecklistRow(
             }
         }
     }
-    if (showDivider) Spacer(Modifier.height(10.dp))
+    if (showDivider) Spacer(Modifier.height(BloomSpacing.siblingGap))
 }
 
 /**
- * Appointment card (formerly the clinic-token card): blush-tinted layered
- * surface, serif date, quiet place/body lines, actions below.
+ * Appointment card: layered surface, serif date, quiet place/body
+ * lines, actions below. Calendar badge is apricot because an
+ * appointment is a milestone, not decoration.
  */
 @Composable
 fun ClinicTokenCard(
@@ -725,28 +766,29 @@ fun ClinicTokenCard(
     bodyText: String = "",
     actions: (@Composable () -> Unit)? = null,
 ) {
-    BloomCard(modifier = modifier, color = SurfaceContainerLow, corner = 28) {
+    val scheme = MaterialTheme.colorScheme
+    BloomCard(modifier = modifier, color = scheme.surfaceContainerLow, corner = 28) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(MaaIcons.Calendar, tone = PillTone.Apricot)
-            Spacer(Modifier.width(14.dp))
+            IconBadge(BloomIcons.Calendar, tone = PillTone.Apricot)
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 BilingualText(titleHindi, titleEnglish, bold = true)
                 if (placeText.isNotEmpty()) {
                     Text(placeText, style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = scheme.onSurfaceVariant)
                 }
             }
         }
         if (dateText.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(BloomSpacing.sm))
             Text(dateText, style = MaterialTheme.typography.headlineSmall)
         }
         if (bodyText.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(BloomSpacing.xs))
             Text(bodyText, style = MaterialTheme.typography.bodyLarge)
         }
         if (actions != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(BloomSpacing.md))
             actions()
         }
     }
@@ -755,7 +797,6 @@ fun ClinicTokenCard(
 /**
  * Language choice card (>=64dp): native name large, speaker at the right,
  * selected = rosewood outline + filled check (never colour alone).
- * The English gloss shows only when it differs from the native name.
  */
 @Composable
 fun LanguageRow(
@@ -767,6 +808,7 @@ fun LanguageRow(
     onListen: (() -> Unit)? = null,
     showDivider: Boolean = true,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth().heightIn(min = BloomTargets.row)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
@@ -774,40 +816,39 @@ fun LanguageRow(
                 contentDescription =
                     "$nativeName${if (selected) ", selected" else ""}"
             },
-        shape = RoundedCornerShape(16.dp), color = SurfaceWhite,
+        shape = RoundedCornerShape(BloomRadii.inner),
+        color = scheme.surfaceContainerLowest,
         border = BorderStroke(
             if (selected) 2.dp else 1.dp,
-            if (selected) Rosewood else MaterialTheme.colorScheme.outlineVariant,
+            if (selected) scheme.primary else scheme.outlineVariant,
         ),
-        shadowElevation = 0.dp,
+        shadowElevation = BloomElevation.flat,
     ) {
         Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selected) {
-                Box(
-                    Modifier.size(30.dp), contentAlignment = Alignment.Center,
-                ) {
-                    Surface(shape = CircleShape, color = Rosewood,
+                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                    Surface(shape = CircleShape, color = scheme.primary,
                         modifier = Modifier.fillMaxSize()) {}
-                    Icon(MaaIcons.Check, contentDescription = null, tint = Color.White,
-                        modifier = Modifier.size(18.dp))
+                    Icon(BloomIcons.Check, contentDescription = null,
+                        tint = scheme.onPrimary, modifier = Modifier.size(18.dp))
                 }
             } else {
                 Surface(
                     shape = CircleShape, color = Color.Transparent,
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(1.5.dp, scheme.outline),
                     modifier = Modifier.size(30.dp),
                 ) {}
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(nativeName, style = MaterialTheme.typography.titleLarge,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                 if (englishName.isNotEmpty() && englishName != nativeName) {
                     Text(englishName, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = scheme.onSurfaceVariant)
                 }
             }
             if (onListen != null) {
@@ -816,13 +857,13 @@ fun LanguageRow(
             }
         }
     }
-    if (showDivider) Spacer(Modifier.height(12.dp))
+    if (showDivider) Spacer(Modifier.height(BloomSpacing.siblingGap))
 }
 
 /**
  * One-tap call card for Get help. [urgent] is the refined red emergency
- * card; ordinary contacts are white cards with a rosewood/sage Call pill.
- * [callWord] localises the pill; the number shows as text when known.
+ * card; ordinary contacts are scheme cards with a rosewood/sage Call
+ * pill. The number shows as text when known.
  */
 @Composable
 fun CallRow(
@@ -836,78 +877,83 @@ fun CallRow(
     callWord: String = "Call",
     sagePill: Boolean = false,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val sub = listOf(labelEnglish, numberText)
         .filter { it.isNotEmpty() && it != labelHindi }.joinToString(" · ")
     Surface(
         modifier = modifier.fillMaxWidth().heightIn(min = 76.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .bloomClickable(onClick = onClick)
             .semantics {
                 contentDescription = listOf(callWord, labelHindi, sub)
                     .filter { it.isNotEmpty() }.joinToString(", ")
             },
-        shape = RoundedCornerShape(24.dp),
-        color = if (urgent) UrgentRed else SurfaceWhite,
+        shape = RoundedCornerShape(BloomRadii.row),
+        color = if (urgent) UrgentRed else scheme.surfaceContainerLowest,
         border = if (urgent) null
-        else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        contentColor = if (urgent) Color.White else MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 0.dp,
+        else BorderStroke(1.dp, scheme.outlineVariant),
+        contentColor = if (urgent) Color.White else scheme.onSurface,
+        shadowElevation = BloomElevation.flat,
     ) {
         Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (urgent) {
-                Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Surface(shape = CircleShape,
                         color = Color.White.copy(alpha = 0.18f),
                         modifier = Modifier.fillMaxSize()) {}
-                    Icon(MaaIcons.Warning, contentDescription = null,
+                    Icon(BloomIcons.Warning, contentDescription = null,
                         tint = Color.White, modifier = Modifier.size(24.dp))
                 }
             } else {
-                IconBadge(MaaIcons.Call, tone = if (sagePill) PillTone.Sage else PillTone.Blush)
+                IconBadge(BloomIcons.Call,
+                    tone = if (sagePill) PillTone.Sage else PillTone.Blush)
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(labelHindi, style = MaterialTheme.typography.titleLarge,
-                    color = if (urgent) Color.White
-                    else MaterialTheme.colorScheme.onSurface)
+                    color = if (urgent) Color.White else scheme.onSurface)
                 if (sub.isNotEmpty()) {
                     Text(sub, style = MaterialTheme.typography.bodyLarge,
                         color = if (urgent) Color.White.copy(alpha = 0.9f)
-                        else MaterialTheme.colorScheme.onSurfaceVariant)
+                        else scheme.onSurfaceVariant)
                 }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(BloomRadii.pill),
                 color = when {
                     urgent -> Color.White
-                    sagePill -> SageContainer
-                    else -> Rosewood
+                    sagePill -> scheme.secondaryContainer
+                    else -> scheme.primary
                 },
                 contentColor = when {
                     urgent -> UrgentRed
-                    sagePill -> OnSageContainer
-                    else -> Color.White
+                    sagePill -> scheme.onSecondaryContainer
+                    else -> scheme.onPrimary
                 },
             ) {
                 Row(
-                    Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(MaaIcons.Call, contentDescription = null,
+                    Icon(BloomIcons.Call, contentDescription = null,
                         modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(BloomSpacing.xs))
                     Text(callWord, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
     }
-    if (showDivider) Spacer(Modifier.height(12.dp))
+    if (showDivider) Spacer(Modifier.height(BloomSpacing.siblingGap))
 }
 
-/** Calm empty state: Bloom ring, plain words, one optional next action. */
+/**
+ * Calm empty state: Bloom ring (or a context [icon] at 72dp), plain
+ * words, one optional next action. Use wherever data can be empty —
+ * search with no results, no records yet, an unpacked bag.
+ */
 @Composable
 fun EmptyState(
     titleHindi: String,
@@ -918,57 +964,65 @@ fun EmptyState(
     actionHindi: String = "",
     actionEnglish: String = "",
     onAction: (() -> Unit)? = null,
+    icon: ImageVector? = null,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Column(
         modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BloomRing(currentWeek = 0, size = 120.dp, showWeekLabel = false,
-            contentDescription = "")
-        Spacer(Modifier.height(20.dp))
+        if (icon != null) {
+            Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                Surface(shape = CircleShape, color = scheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxSize()) {}
+                Icon(icon, contentDescription = null, tint = scheme.primary,
+                    modifier = Modifier.size(44.dp))
+            }
+        } else {
+            BloomRing(currentWeek = 0, size = 120.dp, showWeekLabel = false,
+                contentDescription = "")
+        }
+        Spacer(Modifier.height(BloomSpacing.lg))
         Text(titleHindi, style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center)
         if (titleEnglish.isNotEmpty() && titleEnglish != titleHindi) {
             Text(titleEnglish, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center)
+                color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (messageHindi.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(BloomSpacing.sm))
             Text(messageHindi, style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center)
+                color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (messageEnglish.isNotEmpty() && messageEnglish != messageHindi) {
             Text(messageEnglish, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center)
+                color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (onAction != null && actionHindi.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(BloomSpacing.lg))
             MaaPrimaryButton(textHindi = actionHindi, textEnglish = actionEnglish,
                 onClick = onAction)
         }
     }
 }
 
-/** Back row: arrow + word, 56dp target. */
+/** Back row: arrow + word, 56dp target. The one shared back affordance. */
 @Composable
 fun BloomBackButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         modifier = modifier.heightIn(min = BloomTargets.primary)
-            .clickable(role = Role.Button, onClick = onClick)
+            .bloomClickable(onClick = onClick)
             .semantics { contentDescription = label },
-        shape = RoundedCornerShape(999.dp), color = Color.Transparent,
-        contentColor = Rosewood,
+        shape = RoundedCornerShape(BloomRadii.pill), color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.primary,
     ) {
         Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = BloomSpacing.xs, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(MaaIcons.ArrowBack, contentDescription = null,
+            Icon(BloomIcons.ArrowBack, contentDescription = null,
                 modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(BloomSpacing.xs))
             Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }

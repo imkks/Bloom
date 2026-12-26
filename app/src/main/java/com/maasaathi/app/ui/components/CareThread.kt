@@ -31,14 +31,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.maasaathi.app.ui.theme.Blush
-import com.maasaathi.app.ui.theme.OnBlush
-import com.maasaathi.app.ui.theme.OnSageContainer
-import com.maasaathi.app.ui.theme.OutlineVariant
-import com.maasaathi.app.ui.theme.Rosewood
-import com.maasaathi.app.ui.theme.Sage
-import com.maasaathi.app.ui.theme.SageContainer
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
 
 /**
  * Bloom timelines (formerly the V1 "care thread"). State is never colour
@@ -76,7 +68,7 @@ fun HorizontalCareThread(
     }
     Column(modifier.clearAndSetSemantics { this.contentDescription = description }) {
         BloomMark(Modifier.size(28.dp).align(Alignment.CenterHorizontally))
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -86,7 +78,8 @@ fun HorizontalCareThread(
                     Modifier.width(34.dp).height(6.dp)
                         .background(
                             color = if (step.state == KnotState.Upcoming)
-                                OutlineVariant else Rosewood,
+                                MaterialTheme.colorScheme.outlineVariant
+                                else MaterialTheme.colorScheme.primary,
                             shape = RoundedCornerShape(999.dp),
                         )
                 )
@@ -121,28 +114,32 @@ fun HorizontalCareThread(
     }
 }
 
-private fun DrawScope.drawStateMark(centre: Offset, radius: Float, state: KnotState) {
+private fun DrawScope.drawStateMark(
+    centre: Offset, radius: Float, state: KnotState,
+    doneContainer: Color, done: Color, current: Color, onCurrent: Color,
+    upcoming: Color,
+) {
     when (state) {
         KnotState.Done -> {
-            drawCircle(color = SageContainer, radius = radius, center = centre)
+            drawCircle(color = doneContainer, radius = radius, center = centre)
             val tick = Path().apply {
                 moveTo(centre.x - radius * 0.42f, centre.y)
                 lineTo(centre.x - radius * 0.12f, centre.y + radius * 0.36f)
                 lineTo(centre.x + radius * 0.46f, centre.y - radius * 0.38f)
             }
-            drawPath(tick, color = Sage, style = Stroke(radius * 0.24f, cap = StrokeCap.Round))
+            drawPath(tick, color = done, style = Stroke(radius * 0.24f, cap = StrokeCap.Round))
         }
         KnotState.Current -> {
-            drawCircle(color = Rosewood, radius = radius, center = centre)
+            drawCircle(color = current, radius = radius, center = centre)
             // Tiny lotus: three petal arcs in ivory.
             for (dx in listOf(-0.34f, 0f, 0.34f)) {
                 drawCircle(
-                    color = Color(0xFFFBF6EF), radius = radius * 0.20f,
+                    color = onCurrent, radius = radius * 0.20f,
                     center = Offset(centre.x + dx * radius, centre.y - radius * 0.08f),
                 )
             }
             drawLine(
-                color = Color(0xFFFBF6EF),
+                color = onCurrent,
                 start = Offset(centre.x - radius * 0.42f, centre.y + radius * 0.34f),
                 end = Offset(centre.x + radius * 0.42f, centre.y + radius * 0.34f),
                 strokeWidth = radius * 0.16f, cap = StrokeCap.Round,
@@ -150,10 +147,10 @@ private fun DrawScope.drawStateMark(centre: Offset, radius: Float, state: KnotSt
         }
         KnotState.Upcoming -> {
             drawCircle(
-                color = OutlineVariant, radius = radius * 0.82f, center = centre,
+                color = upcoming, radius = radius * 0.82f, center = centre,
                 style = Stroke(width = radius * 0.16f),
             )
-            drawCircle(color = Sage, radius = radius * 0.16f, center = centre)
+            drawCircle(color = done, radius = radius * 0.16f, center = centre)
         }
     }
 }
@@ -176,6 +173,7 @@ fun VerticalCareThread(
     val description = contentDescription ?: steps.joinToString(", ") {
         "${it.labelHindi} ${word(it.state)}"
     }
+    val scheme = MaterialTheme.colorScheme
     Column(modifier.clearAndSetSemantics { this.contentDescription = description }) {
         steps.forEachIndexed { index, step ->
             Row(
@@ -187,20 +185,26 @@ fun VerticalCareThread(
                     val top = if (index == 0) cy else 0f
                     val bottom = if (index == steps.lastIndex) cy else size.height
                     drawLine(
-                        color = OutlineVariant, start = Offset(cx, top),
+                        color = scheme.outlineVariant, start = Offset(cx, top),
                         end = Offset(cx, bottom), strokeWidth = 2.dp.toPx(),
                         cap = StrokeCap.Round,
                     )
-                    drawStateMark(Offset(cx, cy), 14.dp.toPx(), step.state)
+                    drawStateMark(
+                        Offset(cx, cy), 14.dp.toPx(), step.state,
+                        doneContainer = scheme.secondaryContainer,
+                        done = scheme.secondary, current = scheme.primary,
+                        onCurrent = scheme.onPrimary,
+                        upcoming = scheme.outlineVariant,
+                    )
                 }
                 val rowModifier = Modifier.weight(1f).padding(vertical = 4.dp)
                 if (step.state == KnotState.Current) {
                     Surface(
                         modifier = rowModifier,
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFFFFFDF9),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Rosewood),
-                    ) { TimelineStepText(step, word(step.state), Modifier.padding(14.dp)) }
+                        color = scheme.surfaceContainerLowest,
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.primary),
+                    ) { TimelineStepText(step, word(step.state), Modifier.padding(16.dp)) }
                 } else {
                     TimelineStepText(step, word(step.state), rowModifier.padding(start = 4.dp))
                 }
@@ -215,7 +219,8 @@ private fun TimelineStepText(step: CareThreadStep, stateWord: String, modifier: 
         Column(Modifier.weight(1f)) {
             Text(
                 step.labelHindi, style = MaterialTheme.typography.titleMedium,
-                color = if (step.state == KnotState.Current) Rosewood
+                color = if (step.state == KnotState.Current)
+                    MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurface,
             )
             val sub = listOf(step.detail, step.labelEnglish)
@@ -229,11 +234,12 @@ private fun TimelineStepText(step: CareThreadStep, stateWord: String, modifier: 
             }
         }
         Spacer(Modifier.width(8.dp))
+        val scheme = MaterialTheme.colorScheme
         val (bg, fg) = when (step.state) {
-            KnotState.Done -> SageContainer to OnSageContainer
-            KnotState.Current -> Blush to OnBlush
-            KnotState.Upcoming -> SurfaceContainerLow to
-                MaterialTheme.colorScheme.onSurfaceVariant
+            KnotState.Done -> scheme.secondaryContainer to scheme.onSecondaryContainer
+            KnotState.Current -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+            KnotState.Upcoming -> scheme.surfaceContainerLow to
+                scheme.onSurfaceVariant
         }
         Surface(shape = RoundedCornerShape(999.dp), color = bg) {
             Text(
@@ -263,14 +269,23 @@ fun CareThreadProgress(
 /** Small lotus bead marking a selected row. Decorative. */
 @Composable
 fun CareThreadBead(modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
     Canvas(modifier.size(26.dp).clearAndSetSemantics { }) {
-        drawStateMark(center, size.minDimension / 2f, KnotState.Current)
+        drawStateMark(
+            center, size.minDimension / 2f, KnotState.Current,
+            doneContainer = scheme.secondaryContainer, done = scheme.secondary,
+            current = scheme.primary, onCurrent = scheme.onPrimary,
+            upcoming = scheme.outlineVariant,
+        )
     }
 }
 
 /** Bloom lotus mark — wordmark companion and launcher motif. Decorative. */
 @Composable
-fun BloomMark(modifier: Modifier = Modifier, colour: Color = Rosewood) {
+fun BloomMark(modifier: Modifier = Modifier, colour: Color = Color.Unspecified) {
+    val markColour = if (colour == Color.Unspecified) {
+        MaterialTheme.colorScheme.primary
+    } else colour
     Canvas(modifier.size(28.dp).clearAndSetSemantics { }) {
         val cx = size.width / 2f; val cy = size.height * 0.62f
         val r = size.minDimension * 0.30f
@@ -280,13 +295,13 @@ fun BloomMark(modifier: Modifier = Modifier, colour: Color = Rosewood) {
             Triple(0.52f, -0.05f, 0.8f),
         )) {
             drawCircle(
-                color = colour, radius = r * rad,
+                color = markColour, radius = r * rad,
                 center = Offset(cx + dx * size.width * 0.5f, cy + dy * size.height),
                 style = Stroke(width = size.minDimension * 0.09f),
             )
         }
         drawArc(
-            color = colour, startAngle = 15f, sweepAngle = 150f, useCenter = false,
+            color = markColour, startAngle = 15f, sweepAngle = 150f, useCenter = false,
             topLeft = Offset(cx - r * 1.5f, cy - r * 0.4f),
             size = androidx.compose.ui.geometry.Size(r * 3f, r * 2f),
             style = Stroke(width = size.minDimension * 0.09f, cap = StrokeCap.Round),

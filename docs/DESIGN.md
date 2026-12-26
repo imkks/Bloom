@@ -148,3 +148,66 @@ pictograms with plain labels, emergency summary last. Never diagnose, score
 risk, or imply guaranteed safety. Notifications are discreet by default.
 Generic international terms only: midwife, doctor, clinic, hospital, birth
 partner, emergency services.
+
+---
+
+## Lane E elevation (2026-12-26) — implemented tokens
+
+The audit (`bloom-analysis/03-ux-redesign-audit.md`) found the system
+designed but unfinished. This pass implemented it; the rules below are
+now enforced in code, not just claimed here.
+
+### Typography — bundled
+Playfair Display (Medium/SemiBold) + Plus Jakarta Sans
+(Regular/Medium/Bold) ship in `res/font/` as static instances cut from
+the Google Fonts variable TTFs, SIL OFL 1.1 (licences in
+`assets/licenses/`). Neither carries Devanagari; Compose falls back
+per-glyph for Hindi. Body 17sp, labels 15–17sp, display 32–44sp serif.
+
+### Colour semantics — enforced
+Rosewood = action/selection/elapsed. **Sage = done only. Gold =
+current week/milestone only.** Blush = baby. Red = urgent only.
+Tint-cycling by list index is deleted. Components read
+`MaterialTheme.colorScheme` roles, never raw light hexes, so dark
+applies. Interactive outline darkened to #96707F (3.97:1).
+
+### Plum-night dark theme
+Background #1E1219, surface steps #2A1A24→#483140, ink #F7EAF0,
+rosewood lightened #E8A0B4, sage #A9BFA6, gold #E3C078. Every text
+pair ≥4.5:1 in both schemes (locked by `DesignTokensTest`). Follows
+the system by default; Settings → Appearance pins System/Light/Dark
+(profile `themeMode`). The red help pill stays red with white text at
+night — same door, always.
+
+### Spacing, radius, elevation
+4dp grid (`BloomSpacing`): section header 32 above / 12 below, sibling
+rows 12, card padding 20, unlike blocks 24; 22dp screen margin is the
+one deliberate exception. Radius hierarchy (`BloomRadii`): hero 32,
+card 28, row 24, inner/chip 16, control 12, pill only for buttons,
+nav, and real state words; nested radius = outer − padding. Cards
+flat with hairline borders; one 8dp shadow token for floating chrome
+(nav + help pill) only.
+
+### Motion language
+One easing `CubicBezier(0.2, 0, 0, 1)`; 150ms feedback / 250ms enter /
+400ms hero. Route crossfade + 8dp rise (tabs fade only, back
+reverses), press scale 0.98 + ripple on every custom surface
+(`Modifier.bloomClickable`), Bloom ring petals open in sequence on
+Today, nav pill crossfades, checklist completion haptic tick. No
+loops, no bounce. **All gated by the profile reduced-motion
+preference** via `LocalReducedMotion` — the Settings toggle is real.
+
+### Icons
+34 hand-drawn outline icons (`ui/components/Icons.kt`), 24dp grid,
+1.9 stroke (2.0 check/warning), round caps. Today = sunrise (Calendar
+is its own glyph again); kick, contraction, weight, heart-pulse,
+drop, symptom, ultrasound, meal, names, transport, partner, share,
+moon/sun, search, camera, kegel, pill, journal, widget, clock, water
+each have their own. Leaf means body/nature only.
+
+### Signature reuse
+The ring's petal language carries progress everywhere: Learn's
+trimester journey (sage = weeks lived, gold = this week, state in
+words), Prepare's readiness bloom (one petal per preparation item),
+Care's vertical thread as hero, empty states. Richness lives in one
+moment per screen; below it, quiet rows and hairlines.

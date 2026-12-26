@@ -43,10 +43,8 @@ import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.RowListenButton
+import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
-import com.maasaathi.app.ui.theme.Blush
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -147,6 +145,18 @@ fun TimelineScreen(env: AppEnv) {
         )
         Spacer(Modifier.height(16.dp))
 
+        SectionRow(
+            titleHindi = env.primary("मेरी डायरी", "My journal"),
+            subtitle = env.primary(
+                "नोट, मनोदशा और लक्षण — खोज और कैलेंडर के साथ।",
+                "Notes, moods and symptoms — with search and a calendar."
+            ),
+            icon = MaaIcons.Learn, tone = PillTone.Sage,
+            cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            onClick = { env.navigate(Route.Journal) }
+        )
+        Spacer(Modifier.height(4.dp))
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 TimelineFilter.All to env.primary("सभी", "All"),
@@ -164,7 +174,7 @@ fun TimelineScreen(env: AppEnv) {
         Spacer(Modifier.height(16.dp))
 
         if (env.profile.dueDate == null) {
-            BloomCard(color = SurfaceContainerLow, corner = 24) {
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
                 Text(
                     env.primary(
                         "अभी आपकी संभावित प्रसव तारीख़ दर्ज नहीं है",
@@ -286,7 +296,7 @@ private fun TimelineItemCard(
     val title = env.primary(item.titleHi, item.titleEn)
     val detail = env.primary(item.detailHi, item.detailEn)
     BloomCard(
-        color = if (highlighted) Blush.copy(alpha = 0.45f) else SurfaceWhite,
+        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
         corner = if (highlighted) 28 else 24
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

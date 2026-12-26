@@ -47,10 +47,6 @@ import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaSecondaryButton
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.StatusPill
-import com.maasaathi.app.ui.theme.Blush
-import com.maasaathi.app.ui.theme.SageContainer
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -115,7 +111,7 @@ fun UltrasoundScreen(env: AppEnv) {
         Spacer(Modifier.height(16.dp))
 
         if (upcomingNext != null) {
-            BloomCard(color = SageContainer.copy(alpha = 0.55f), corner = 28) {
+            BloomCard(color = MaterialTheme.colorScheme.secondaryContainer, corner = 28) {
                 StatusPill(
                     env.primary("अगला स्कैन", "Next scan"),
                     tone = PillTone.Apricot,
@@ -153,7 +149,7 @@ fun UltrasoundScreen(env: AppEnv) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(12.dp))
-        BloomCard(color = SurfaceWhite, corner = 28) {
+        BloomCard( corner = 28) {
             UltrasoundDateField(
                 env = env,
                 labelHi = "स्कैन की तारीख़",
@@ -331,7 +327,7 @@ fun UltrasoundScreen(env: AppEnv) {
         records.forEachIndexed { index, record ->
             val (kindHi, kindEn) = scanKindLabel(record.scanKind)
             BloomCard(
-                color = if (index % 2 == 0) SurfaceWhite else SurfaceContainerLow,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 corner = 24,
             ) {
                 Text(
@@ -400,7 +396,7 @@ fun UltrasoundScreen(env: AppEnv) {
         ultrasoundSchedule.forEachIndexed { index, info ->
             val window = windows?.getOrNull(index)
             BloomCard(
-                color = if (index % 2 == 0) SurfaceWhite else Blush.copy(alpha = 0.35f),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 corner = 24,
             ) {
                 StatusPill(

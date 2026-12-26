@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.data.ChecklistState
 import com.maasaathi.app.data.PregnancyMath
+import com.maasaathi.app.data.isOverdue
+import com.maasaathi.app.data.upcomingAppointments
 import com.maasaathi.app.data.Question
 import com.maasaathi.app.data.VisitRecord
 import com.maasaathi.app.ui.components.BloomBackButton
@@ -45,11 +47,9 @@ import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaSecondaryButton
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.MaaScaffold
+import com.maasaathi.app.ui.components.SectionHeader
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.VerticalCareThread
-import com.maasaathi.app.ui.theme.SageContainer
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -59,6 +59,16 @@ fun CareScreen(env: AppEnv) {
     val due = env.profile.dueDate ?: today.plusWeeks(16)
     val displayWeek = PregnancyMath.weekForDisplay(due, today)
     val nextAnc = PregnancyMath.nextAncContact(due, today)
+    val healthLogs by env.dao.healthLogs().collectAsState(initial = emptyList())
+    val movements by env.dao.movementSessions().collectAsState(initial = emptyList())
+    val contractions by env.dao.contractionSessions().collectAsState(initial = emptyList())
+    val lastWeight = healthLogs.firstOrNull { it.kind == "weight" }
+    val lastBp = healthLogs.firstOrNull { it.kind == "bp" }
+    val lastMovement = movements.firstOrNull()
+    val lastContraction = contractions.firstOrNull()
+    val myAppointments by env.appointmentDao.appointments()
+        .collectAsState(initial = emptyList())
+    val upcomingMine = upcomingAppointments(myAppointments, today)
     MaaScaffold(
         selected = MaaDestination.Care,
         onDestinationSelected = { dest ->
@@ -78,7 +88,7 @@ fun CareScreen(env: AppEnv) {
         ) {
             Spacer(Modifier.height(16.dp))
             BloomWordmark()
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Text(
                     env.primary("आपकी देखभाल,\nनरमी से", "Your care,\nheld gently"),
@@ -87,7 +97,7 @@ fun CareScreen(env: AppEnv) {
                 )
                 BloomCard(
                     modifier = Modifier.width(128.dp),
-                    color = SurfaceContainerLow, corner = 24,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -97,7 +107,7 @@ fun CareScreen(env: AppEnv) {
                                 "सप्ताह $displayWeek, कुल 40", "Week $displayWeek of 40",
                             ),
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             env.primary("सप्ताह $displayWeek / 40", "Week $displayWeek of 40"),
                             style = MaterialTheme.typography.labelMedium,
@@ -105,9 +115,56 @@ fun CareScreen(env: AppEnv) {
                     }
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
+            // The care thread is Care's signature: where she has been,
+            // where she is, what comes next — real schedule, in words.
+            BloomCard(
+                color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 32,
+            ) {
+                Text(
+                    env.primary("आपकी देखभाल का धागा", "Your care thread"),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    env.primary(
+                        "हर जाँच इस धागे में एक गाँठ है।",
+                        "Each appointment is a knot on this thread.",
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(16.dp))
+                val schedule = PregnancyMath.ancSchedule(due)
+                val nextIndex = schedule.indexOfFirst { it == nextAnc }
+                    .takeIf { it >= 0 } ?: schedule.lastIndex
+                val window = (nextIndex - 1..nextIndex + 2)
+                    .filter { it in schedule.indices }
+                VerticalCareThread(
+                    steps = window.map { i ->
+                        val date = schedule[i]
+                        val week = PregnancyMath.ANC_CONTACT_WEEKS[i]
+                        CareThreadStep(
+                            labelHindi = env.primary(
+                                "सप्ताह $week की जाँच", "Week $week appointment",
+                            ),
+                            state = when {
+                                date.isBefore(today) -> KnotState.Done
+                                date == nextAnc -> KnotState.Current
+                                else -> KnotState.Upcoming
+                            },
+                            detail = env.fmtDateShort(date),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    doneWord = env.primary("हो गई", "Done"),
+                    nextWord = env.primary("अगली", "Next"),
+                    upcomingWord = env.primary("आने वाली", "Upcoming"),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
             // Next appointment card.
-            BloomCard(color = SurfaceWhite, corner = 28) {
+            BloomCard(corner = 28) {
                 com.maasaathi.app.ui.components.StatusPill(
                     env.primary("अगली जाँच", "Next appointment"), tone = PillTone.Apricot,
                 )
@@ -134,7 +191,7 @@ fun CareScreen(env: AppEnv) {
                     onClick = { env.navigate(Route.AncPlanner) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 MaaSecondaryButton(
                     textHindi = env.primary("पूछने के लिए सवाल", "Questions to ask"),
                     icon = MaaIcons.Learn,
@@ -142,14 +199,17 @@ fun CareScreen(env: AppEnv) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Spacer(Modifier.height(24.dp))
-            Text(env.primary("हल्की ट्रैकिंग", "Gentle tracking"),
-                style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(20.dp))
+            SectionHeader(env.primary("हल्की ट्रैकिंग", "Gentle tracking"))
             SectionRow(
                 titleHindi = env.primary("शिशु की हलचल", "Baby movements"),
-                subtitle = env.primary("हलचल गिनें और पैटर्न देखें", "Log movements and patterns"),
-                icon = MaaIcons.Care, tone = PillTone.Blush,
+                subtitle = lastMovement?.let {
+                    env.primary(
+                        "आख़िरी बार ${it.count} हलचल · ${env.fmtDateShort(java.time.LocalDate.ofEpochDay(it.startEpochMs / 86_400_000))}",
+                        "Last session ${it.count} movements · ${env.fmtDateShort(java.time.LocalDate.ofEpochDay(it.startEpochMs / 86_400_000))}",
+                    )
+                } ?: env.primary("हलचल गिनें और पैटर्न देखें", "Log movements and patterns"),
+                icon = MaaIcons.Kick, tone = PillTone.Blush,
                 onClick = { env.navigate(Route.Trackers) },
             )
             Row(
@@ -157,26 +217,41 @@ fun CareScreen(env: AppEnv) {
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
             ) {
                 BloomCard(
-                    modifier = Modifier.weight(1f), color = SurfaceWhite, corner = 24,
+                    modifier = Modifier.weight(1f), corner = 24,
                     onClick = { env.navigate(Route.Contractions) },
                 ) {
-                    IconBadge(MaaIcons.Calendar, tone = PillTone.Sage)
+                    IconBadge(MaaIcons.Contraction, tone = PillTone.Neutral)
                     Spacer(Modifier.height(12.dp))
                     Text(env.primary("प्रसव दर्द", "Contractions"),
                         style = MaterialTheme.typography.titleMedium)
-                    Text(env.primary("समय नोट करें", "Timer"),
+                    Text(
+                        lastContraction?.let {
+                            env.primary(
+                                "आख़िरी ${env.fmtDateShort(java.time.LocalDate.ofEpochDay(it.startEpochMs / 86_400_000))}",
+                                "Last ${env.fmtDateShort(java.time.LocalDate.ofEpochDay(it.startEpochMs / 86_400_000))}",
+                            )
+                        } ?: env.primary("समय नोट करें", "Timer"),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 BloomCard(
-                    modifier = Modifier.weight(1f), color = SurfaceContainerLow, corner = 24,
+                    modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24,
                     onClick = { env.navigate(Route.HealthLogs) },
                 ) {
-                    IconBadge(MaaIcons.Leaf, tone = PillTone.Apricot)
+                    IconBadge(MaaIcons.Weight, tone = PillTone.Neutral)
                     Spacer(Modifier.height(12.dp))
                     Text(env.primary("वज़न और BP", "Weight & BP"),
                         style = MaterialTheme.typography.titleMedium)
-                    Text(env.primary("नंबर लिखें", "Add entry"),
+                    Text(
+                        listOfNotNull(
+                            lastWeight?.let {
+                                env.primary("वज़न ${trimNum(it.value1)} किग्रा",
+                                    "Weight ${trimNum(it.value1)} kg")
+                            },
+                            lastBp?.let { "BP ${it.value1.toInt()}/${it.value2?.toInt() ?: "—"}" },
+                        ).joinToString(" · ").ifBlank {
+                            env.primary("नंबर लिखें", "Add entry")
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -185,8 +260,8 @@ fun CareScreen(env: AppEnv) {
             SectionRow(
                 titleHindi = env.primary("जाँच का रिकॉर्ड जोड़ें", "Add a check-up record"),
                 subtitle = env.primary("यह भरना ज़रूरी नहीं है।", "Filling this in is optional."),
-                icon = MaaIcons.Prepare, tone = PillTone.Sage,
-                cardColor = SageContainer.copy(alpha = 0.45f),
+                icon = MaaIcons.Journal, tone = PillTone.Neutral,
+                cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 onClick = { env.navigate(Route.VisitForm) },
             )
             Spacer(Modifier.height(12.dp))
@@ -196,8 +271,7 @@ fun CareScreen(env: AppEnv) {
                     "कौन-सा स्कैन कब होता है, और अपने स्कैन का रिकॉर्ड रखें।",
                     "Which scan happens when, and keep a record of your scans.",
                 ),
-                icon = MaaIcons.Care, tone = PillTone.Blush,
-                cardColor = SurfaceWhite,
+                icon = MaaIcons.Ultrasound, tone = PillTone.Blush,
                 onClick = { env.navigate(Route.Ultrasound) },
             )
             Spacer(Modifier.height(12.dp))
@@ -208,8 +282,67 @@ fun CareScreen(env: AppEnv) {
                     "Check-ups, scans and milestones in one place; add to your phone calendar if you like.",
                 ),
                 icon = MaaIcons.Calendar, tone = PillTone.Apricot,
-                cardColor = SurfaceContainerLow,
+                cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 onClick = { env.navigate(Route.Timeline) },
+            )
+            if (isOverdue(env.profile, today)) {
+                Spacer(Modifier.height(16.dp))
+                OverdueCard(env)
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(env.primary("मेरी मुलाक़ातें", "My appointments"),
+                style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(12.dp))
+            if (upcomingMine.isEmpty()) {
+                SectionRow(
+                    titleHindi = env.primary("अपनी मुलाक़ात जोड़ें", "Add your own appointment"),
+                    subtitle = env.primary(
+                        "जाँच, स्कैन या क्लास — चाहें तो याद भी दिलाएँगे।",
+                        "A check-up, scan or class — with a reminder if you like.",
+                    ),
+                    icon = MaaIcons.Calendar, tone = PillTone.Apricot,
+                    cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    onClick = { env.navigate(Route.Appointments) },
+                )
+            } else {
+                upcomingMine.take(3).forEach { appointment ->
+                    AppointmentCard(env, appointment, today) {
+                        env.navigate(Route.Appointments)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                SectionRow(
+                    titleHindi = env.primary("सभी मुलाक़ातें देखें", "See all appointments"),
+                    subtitle = env.primary(
+                        "जोड़ें, बदलें या याद का समय चुनें।",
+                        "Add, edit, or choose a reminder time.",
+                    ),
+                    icon = MaaIcons.Calendar, tone = PillTone.Apricot,
+                    cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    onClick = { env.navigate(Route.Appointments) },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            SectionRow(
+                titleHindi = env.primary("मेरी डायरी", "My journal"),
+                subtitle = env.primary(
+                    "नोट, मनोदशा और लक्षण — सिर्फ़ इस फ़ोन में।",
+                    "Notes, moods and symptoms — only on this phone.",
+                ),
+                icon = MaaIcons.Learn, tone = PillTone.Sage,
+                cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                onClick = { env.navigate(Route.Journal) },
+            )
+            Spacer(Modifier.height(12.dp))
+            SectionRow(
+                titleHindi = env.primary("बढ़ता पेट, हर सप्ताह", "Your bump, week by week"),
+                subtitle = env.primary(
+                    "हर सप्ताह एक फ़ोटो, आपकी अपनी गैलरी में।",
+                    "One photo each week, in your own gallery.",
+                ),
+                icon = MaaIcons.Care, tone = PillTone.Blush,
+                cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                onClick = { env.navigate(Route.Bump) },
             )
             Spacer(Modifier.height(16.dp))
         }
@@ -572,3 +705,8 @@ fun QuestionsScreen(env: AppEnv) {
         Spacer(Modifier.height(24.dp))
     }
 }
+
+/** 62.0 -> "62", 62.5 -> "62.5" for tracker tile values. */
+private fun trimNum(value: Double): String =
+    if (value == value.toLong().toDouble()) value.toLong().toString()
+    else value.toString()

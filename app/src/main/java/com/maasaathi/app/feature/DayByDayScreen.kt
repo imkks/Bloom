@@ -45,9 +45,6 @@ import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
-import com.maasaathi.app.ui.theme.Blush
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -169,7 +166,7 @@ fun DayByDayScreen(env: AppEnv) {
         DayByDayHeader(env)
 
         if (dueDate == null) {
-            BloomCard(color = SurfaceContainerLow, corner = 24) {
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
                 Text(
                     env.primary(
                         "आपकी संभावित प्रसव तारीख़ अभी नहीं दी गई है, इसलिए हम सप्ताह 12 से शुरू कर रहे हैं। तारीख़ देने पर यह पृष्ठ आज के दिन से खुलेगा। तब तक दिन या सप्ताह चुनकर देखें।",
@@ -182,7 +179,7 @@ fun DayByDayScreen(env: AppEnv) {
         }
 
         // Day / week headline with approximate size for the week.
-        BloomCard(color = Blush.copy(alpha = 0.35f), corner = 28) {
+        BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 28) {
             Column {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -381,7 +378,7 @@ fun DayByDayScreen(env: AppEnv) {
             subtitle = env.primary(weekGuide.babyHi, weekGuide.babyEn),
             icon = MaaIcons.Care,
             tone = PillTone.Blush,
-            cardColor = SurfaceWhite,
+            
             onListen = { env.speak(weekGuide.babyHi, weekGuide.babyEn) },
         )
         SectionRow(
@@ -389,7 +386,7 @@ fun DayByDayScreen(env: AppEnv) {
             subtitle = env.primary(weekGuide.bodyHi, weekGuide.bodyEn),
             icon = MaaIcons.Leaf,
             tone = PillTone.Sage,
-            cardColor = SurfaceContainerLow,
+            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
             onListen = { env.speak(weekGuide.bodyHi, weekGuide.bodyEn) },
         )
         SectionRow(
@@ -397,7 +394,7 @@ fun DayByDayScreen(env: AppEnv) {
             subtitle = env.primary(guide.tip.hi, guide.tip.en),
             icon = MaaIcons.Today,
             tone = PillTone.Apricot,
-            cardColor = SurfaceWhite,
+            
             onListen = { env.speak(guide.tip.hi, guide.tip.en) },
         )
         SectionRow(
@@ -405,7 +402,7 @@ fun DayByDayScreen(env: AppEnv) {
             subtitle = env.primary(guide.focus.bodyHi, guide.focus.bodyEn),
             icon = MaaIcons.Learn,
             tone = PillTone.Sage,
-            cardColor = SurfaceContainerLow,
+            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
             onListen = {
                 env.speak(
                     guide.focus.titleHi + "। " + guide.focus.bodyHi,
@@ -418,7 +415,7 @@ fun DayByDayScreen(env: AppEnv) {
             subtitle = env.primary(weekGuide.nutritionHi, weekGuide.nutritionEn),
             icon = MaaIcons.Leaf,
             tone = PillTone.Apricot,
-            cardColor = SurfaceWhite,
+            
             onListen = { env.speak(weekGuide.nutritionHi, weekGuide.nutritionEn) },
         )
         SectionRow(
@@ -426,12 +423,12 @@ fun DayByDayScreen(env: AppEnv) {
             subtitle = env.primary(weekGuide.careActionHi, weekGuide.careActionEn),
             icon = MaaIcons.Prepare,
             tone = PillTone.Blush,
-            cardColor = SurfaceContainerLow,
+            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
             onListen = { env.speak(weekGuide.careActionHi, weekGuide.careActionEn) },
         )
 
         Spacer(Modifier.height(8.dp))
-        BloomCard(color = SurfaceContainerLow, corner = 24) {
+        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
             Column {
                 Text(
                     env.primary("ख़तरे के लक्षण — मदद लें", "Danger signs — get help"),

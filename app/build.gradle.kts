@@ -14,8 +14,8 @@ android {
         applicationId = "com.maasaathi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.0-bloom"
+        versionCode = 3
+        versionName = "2.1.0-bloom-parity"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -66,12 +66,14 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
+    implementation(libs.compose.animation)
     implementation(libs.compose.material.icons)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
 }

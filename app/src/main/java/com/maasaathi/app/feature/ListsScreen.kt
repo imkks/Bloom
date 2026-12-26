@@ -48,8 +48,6 @@ import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaSecondaryButton
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.StatusPill
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
 import kotlinx.coroutines.launch
 
 /**
@@ -282,7 +280,7 @@ fun ListsScreen(env: AppEnv) {
                 env = env,
                 template = template,
                 missingCount = missingTemplateItems(existingKeys, template).size,
-                cardColor = if (index % 2 == 0) SurfaceWhite else SurfaceContainerLow,
+                cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                 onAdd = {
                     val missing = missingTemplateItems(existingKeys, template)
                     if (missing.isNotEmpty()) {

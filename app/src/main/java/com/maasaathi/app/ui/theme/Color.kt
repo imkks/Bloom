@@ -1,15 +1,31 @@
 package com.maasaathi.app.ui.theme
 
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Bloom colour tokens — from files/bloom-v2/DESIGN.md.
- * Ivory canvas, deep plum ink, rosewood primary actions, blush/apricot
- * tints, sage for calm completion, muted gold for milestones. Red is
- * reserved for urgent help only. No gradients, glass, or glow.
- * Legacy V1 names are aliases pointing at Bloom values so files outside
- * the UI layer keep compiling; new code should use the Bloom names.
+ * Bloom colour tokens — ivory/plum/rosewood by day, plum-night after dark.
+ *
+ * Colour semantics are enforced, not decorative:
+ * - rosewood (primary) = primary action / selection / elapsed progress
+ * - sage (secondary)   = done / calm-complete ONLY
+ * - gold/apricot (tertiary) = current week / milestone ONLY
+ * - blush (primaryContainer) = baby
+ * - red (error)        = urgent help ONLY
+ * Never cycle tints by list index; a colour that means nothing is slop.
+ * New code must read colours from MaterialTheme.colorScheme so the dark
+ * scheme applies; the raw vals below are the light palette + illustration
+ * fills. Legacy V1 names are aliases so files outside the UI layer keep
+ * compiling.
+ *
+ * Contrast (WCAG, computed; locked by DesignTokensTest): every text pair
+ * in both schemes is >= 4.5:1. Light: PlumInk/Ivory 13.98,
+ * PlumVariant/Ivory 5.89, Rosewood/Ivory 6.74, Sage/Ivory 4.86,
+ * Gold/Ivory 4.67, Outline/Ivory 3.97 (non-text, >= 3:1).
+ * Dark: Ink/Background 15.56, InkVariant/Background 11.03,
+ * RosewoodNight/Background 8.75, SageNight/Background 9.25,
+ * GoldNight/Background 10.45.
  */
 val Ivory = Color(0xFFFBF6EF)
 val SurfaceWhite = Color(0xFFFFFDF9)
@@ -18,7 +34,8 @@ val SurfaceContainer = Color(0xFFF3E7DC)
 val SurfaceContainerHigh = Color(0xFFECDCCF)
 val PlumInk = Color(0xFF35202E)
 val PlumVariant = Color(0xFF6E5A66)
-val Outline = Color(0xFFA58B96)
+/** Darkened from #A58B96 (2.90:1) so interactive borders clear 3:1. */
+val Outline = Color(0xFF96707F)
 val OutlineVariant = Color(0xFFE3D2D8)
 
 val Rosewood = Color(0xFF8E3B52)
@@ -41,7 +58,38 @@ val OnUrgentRed = Color(0xFFFFFFFF)
 val UrgentContainer = Color(0xFFF9DEDC)
 val OnUrgentContainer = Color(0xFF410E0B)
 
-/** Flat-illustration palette. Solid fills only. */
+/** Plum-night palette: the same hues after dark, for 3 a.m. use. */
+object BloomNight {
+    val Background = Color(0xFF1E1219)
+    val SurfaceLowest = Color(0xFF2A1A24)
+    val SurfaceLow = Color(0xFF2C1C27)
+    val Surface = Color(0xFF34222E)
+    val SurfaceHigh = Color(0xFF3E2A37)
+    val SurfaceHighest = Color(0xFF483140)
+    val Ink = Color(0xFFF7EAF0)
+    val InkVariant = Color(0xFFDCC3CF)
+    val Outline = Color(0xFFB79AA6)
+    val OutlineVariant = Color(0xFF4A3442)
+    val Rosewood = Color(0xFFE8A0B4)
+    val OnRosewood = Color(0xFF3A1220)
+    val BlushContainer = Color(0xFF5C2739)
+    val OnBlushContainer = Color(0xFFF6DCE2)
+    val Sage = Color(0xFFA9BFA6)
+    val OnSage = Color(0xFF1E2B20)
+    val SageContainer = Color(0xFF33473A)
+    val OnSageContainer = Color(0xFFDCE5D8)
+    val Gold = Color(0xFFE3C078)
+    val OnGold = Color(0xFF3A2C0E)
+    val ApricotContainer = Color(0xFF54401A)
+    val OnApricotContainer = Color(0xFFF7E7C3)
+    val Urgent = Color(0xFFF2B8B5)
+    val OnUrgent = Color(0xFF601410)
+    val UrgentContainer = Color(0xFF8C1D18)
+    val OnUrgentContainer = Color(0xFFF9DEDC)
+}
+
+/** Flat-illustration palette. Solid fills only; same in both themes
+ *  (the arch scene is a daylight picture, framed by the surface). */
 object BloomIllustration {
     val SkinDeep = Color(0xFF6B4226)
     val SkinMid = Color(0xFF9C6644)
@@ -59,7 +107,7 @@ object BloomIllustration {
     val Vase = Color(0xFFB08968)
 }
 
-/** Legacy aliases — V1 names, Bloom values. */
+/** Legacy aliases — V1 names, Bloom values. Prefer colorScheme roles. */
 val Cream = Ivory
 val Ink = PlumInk
 val InkVariant = PlumVariant
@@ -94,7 +142,6 @@ object MaaIllustration {
     val Floor = BloomIllustration.Floor
 }
 
-/** Light-only: ivory canvas is the identity; no dark scheme/dynamic colour. */
 val BloomLightColorScheme = lightColorScheme(
     primary = Rosewood, onPrimary = OnRosewood,
     primaryContainer = Blush, onPrimaryContainer = OnBlush,
@@ -115,3 +162,29 @@ val BloomLightColorScheme = lightColorScheme(
     outline = Outline, outlineVariant = OutlineVariant,
 )
 val MaaLightColorScheme = BloomLightColorScheme
+
+/** Plum-night dark scheme. No dynamic colour: identity over wallpaper. */
+val BloomDarkColorScheme = darkColorScheme(
+    primary = BloomNight.Rosewood, onPrimary = BloomNight.OnRosewood,
+    primaryContainer = BloomNight.BlushContainer,
+    onPrimaryContainer = BloomNight.OnBlushContainer,
+    secondary = BloomNight.Sage, onSecondary = BloomNight.OnSage,
+    secondaryContainer = BloomNight.SageContainer,
+    onSecondaryContainer = BloomNight.OnSageContainer,
+    tertiary = BloomNight.Gold, onTertiary = BloomNight.OnGold,
+    tertiaryContainer = BloomNight.ApricotContainer,
+    onTertiaryContainer = BloomNight.OnApricotContainer,
+    error = BloomNight.Urgent, onError = BloomNight.OnUrgent,
+    errorContainer = BloomNight.UrgentContainer,
+    onErrorContainer = BloomNight.OnUrgentContainer,
+    background = BloomNight.Background, onBackground = BloomNight.Ink,
+    surface = BloomNight.Background, onSurface = BloomNight.Ink,
+    surfaceVariant = BloomNight.SurfaceLow,
+    onSurfaceVariant = BloomNight.InkVariant,
+    surfaceContainerLowest = BloomNight.SurfaceLowest,
+    surfaceContainerLow = BloomNight.SurfaceLow,
+    surfaceContainer = BloomNight.Surface,
+    surfaceContainerHigh = BloomNight.SurfaceHigh,
+    surfaceContainerHighest = BloomNight.SurfaceHighest,
+    outline = BloomNight.Outline, outlineVariant = BloomNight.OutlineVariant,
+)

@@ -34,8 +34,11 @@ data class SupplementLog(
 data class MovementSession(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val startEpochMs: Long,
+    /** Last tap time while in progress; finish time once completed. */
     val endEpochMs: Long? = null,
-    val count: Int = 0
+    val count: Int = 0,
+    /** True while the counter is live (persisted per tap, survives process death). */
+    val inProgress: Boolean = false
 )
 
 @Entity(tableName = "contraction_sessions")

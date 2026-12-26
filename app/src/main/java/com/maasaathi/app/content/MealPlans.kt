@@ -10,7 +10,7 @@ package com.maasaathi.app.content
  * own midwife or doctor. Food-safety basics apply throughout — wash
  * produce, cook eggs/meat/seafood fully, serve hot, avoid alcohol.
  */
-enum class MealKind { Breakfast, Lunch, Dinner }
+enum class MealKind { Breakfast, Lunch, Dinner, Snack }
 
 data class Recipe(
     val id: String,
@@ -231,4 +231,5 @@ val recipes: List<Recipe> = listOf(
     ),
 )
 
-fun recipesFor(meal: MealKind): List<Recipe> = recipes.filter { it.meal == meal }
+/** All recipes of one meal kind across the full 58 corpus (Lane D). */
+fun recipesFor(meal: MealKind): List<Recipe> = allRecipes58.filter { it.meal == meal }

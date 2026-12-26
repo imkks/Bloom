@@ -89,9 +89,11 @@ val recipeMeta: Map<String, RecipeMeta> = mapOf(
     "veg_soup_toast" to RecipeMeta(DietKind.Veg, lowCost = true, allTrimesters),
 )
 
-/** Metadata for [recipe]; every bundled recipe has an entry. */
+/** Metadata for [recipe]; every one of the 58 recipes has an entry
+ *  (original 18 above, Lane D's 40 in Recipes58.kt). */
 fun metaFor(recipe: Recipe): RecipeMeta =
-    recipeMeta[recipe.id] ?: RecipeMeta(DietKind.Veg, lowCost = false, allTrimesters)
+    recipeMeta[recipe.id] ?: extraRecipeMeta[recipe.id]
+    ?: RecipeMeta(DietKind.Veg, lowCost = false, allTrimesters)
 
 /** One day of a plan: exactly one recipe per meal kind. */
 data class DayPlan(
@@ -174,7 +176,7 @@ fun weeklyPlan(
     weekOffset: Int = 0,
 ): WeekPlan {
     val tri = trimester.coerceIn(1, 3)
-    val byMeal = MealKind.entries.associateWith { meal ->
+    val byMeal = listOf(MealKind.Breakfast, MealKind.Lunch, MealKind.Dinner).associateWith { meal ->
         val pool = poolFor(meal, tri, dietFilter, lowCostOnly)
         // Long arithmetic so extreme weekOffsets cannot overflow.
         val start = Math.floorMod(

@@ -34,9 +34,6 @@ import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionRow
-import com.maasaathi.app.ui.theme.Blush
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
 import kotlinx.coroutines.launch
 
 /**
@@ -107,7 +104,7 @@ fun MealPlanScreen(env: AppEnv) {
                 ) + " · " + env.primary(recipe.noteHi, recipe.noteEn),
                 icon = MaaIcons.Leaf,
                 tone = if (index % 2 == 0) PillTone.Sage else PillTone.Apricot,
-                cardColor = if (index % 2 == 0) SurfaceWhite else SurfaceContainerLow,
+                cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                 onClick = { openId = if (open) "" else recipe.id },
                 onListen = {
                     env.speak(
@@ -117,7 +114,7 @@ fun MealPlanScreen(env: AppEnv) {
                 },
             )
             if (open) {
-                BloomCard(color = Blush.copy(alpha = 0.35f), corner = 24) {
+                BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 24) {
                     Column {
                         Text(
                             env.primary("सामग्री", "Ingredients"),
@@ -225,7 +222,7 @@ fun BabyNamesScreen(env: AppEnv) {
                     " · " + env.primary(name.originHi, name.originEn),
                 icon = MaaIcons.Care,
                 tone = if (index % 2 == 0) PillTone.Blush else PillTone.Sage,
-                cardColor = if (index % 2 == 0) SurfaceWhite else SurfaceContainerLow,
+                cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                 onClick = {
                     env.scope.launch {
                         if (isSaved) env.dao.unsaveTopic(saveId)

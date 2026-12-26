@@ -35,26 +35,47 @@ interface MaaDao {
     suspend fun upsertSupplement(s: SupplementLog)
 
     // Movement
-    @Query("SELECT * FROM movement_sessions ORDER BY startEpochMs DESC LIMIT 30")
+    @Query("SELECT * FROM movement_sessions ORDER BY startEpochMs DESC LIMIT 200")
     fun movementSessions(): Flow<List<MovementSession>>
     @Insert suspend fun insertMovement(m: MovementSession): Long
     @Update suspend fun updateMovement(m: MovementSession)
+    @Delete suspend fun deleteMovement(m: MovementSession)
+    /** Live counter rows, for per-tap persistence + orphan recovery. */
+    @Query("SELECT * FROM movement_sessions WHERE inProgress = 1 ORDER BY startEpochMs DESC")
+    suspend fun openMovementSessions(): List<MovementSession>
 
     // Contractions
     @Insert suspend fun insertContractionSession(s: ContractionSession): Long
     @Update suspend fun updateContractionSession(s: ContractionSession)
+    @Delete suspend fun deleteContractionSession(s: ContractionSession)
     @Insert suspend fun insertContractionEvent(e: ContractionEvent): Long
     @Update suspend fun updateContractionEvent(e: ContractionEvent)
+    @Delete suspend fun deleteContractionEvent(e: ContractionEvent)
     @Query("SELECT * FROM contraction_events WHERE sessionId = :sessionId ORDER BY startEpochMs")
     fun contractionEvents(sessionId: Long): Flow<List<ContractionEvent>>
-    @Query("SELECT * FROM contraction_sessions ORDER BY startEpochMs DESC LIMIT 10")
+    @Query("SELECT * FROM contraction_events ORDER BY startEpochMs")
+    fun allContractionEvents(): Flow<List<ContractionEvent>>
+    @Query("DELETE FROM contraction_events WHERE sessionId = :sessionId")
+    suspend fun deleteContractionEventsForSession(sessionId: Long)
+    @Query("SELECT * FROM contraction_sessions ORDER BY startEpochMs DESC LIMIT 50")
     fun contractionSessions(): Flow<List<ContractionSession>>
+    /** Open sessions (endEpochMs IS NULL), for stale cleanup + recovery. */
+    @Query("SELECT * FROM contraction_sessions WHERE endEpochMs IS NULL ORDER BY startEpochMs DESC")
+    suspend fun openContractionSessions(): List<ContractionSession>
+    @Query("SELECT * FROM contraction_events WHERE sessionId = :sessionId ORDER BY startEpochMs")
+    suspend fun contractionEventsOnce(sessionId: Long): List<ContractionEvent>
 
     // Health logs
     @Query("SELECT * FROM health_logs ORDER BY dateEpochDay DESC, id DESC LIMIT 100")
     fun healthLogs(): Flow<List<HealthLog>>
     @Insert suspend fun insertHealthLog(h: HealthLog): Long
     @Delete suspend fun deleteHealthLog(h: HealthLog)
+    /** Weight records only (kind = 'weight', value1 = kg), newest first. */
+    @Query("SELECT * FROM health_logs WHERE kind = 'weight' ORDER BY dateEpochDay DESC, id DESC LIMIT 300")
+    fun weightLogs(): Flow<List<HealthLog>>
+    /** One weight record per date: clear that date before inserting. */
+    @Query("DELETE FROM health_logs WHERE kind = 'weight' AND dateEpochDay = :dateEpochDay")
+    suspend fun deleteWeightOnDate(dateEpochDay: Long)
 
     // Symptoms
     @Query("SELECT * FROM symptom_logs ORDER BY dateEpochDay DESC, id DESC LIMIT 60")
@@ -88,6 +109,39 @@ interface MaaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlanField(p: PlanField)
 
+    // Complete-backup export queries: NO LIMIT (the UI flows above cap
+    // at 30/10/100/60 rows and must never be used for export).
+    @Query("SELECT * FROM visit_records ORDER BY dateEpochDay ASC, id ASC")
+    suspend fun exportVisits(): List<VisitRecord>
+    @Query("SELECT * FROM checklist_state ORDER BY itemId ASC")
+    suspend fun exportChecklist(): List<ChecklistState>
+    @Query("SELECT * FROM supplement_logs ORDER BY dateEpochDay ASC")
+    suspend fun exportSupplements(): List<SupplementLog>
+    @Query("SELECT * FROM movement_sessions ORDER BY startEpochMs ASC, id ASC")
+    suspend fun exportMovement(): List<MovementSession>
+    @Query("SELECT * FROM contraction_sessions ORDER BY startEpochMs ASC, id ASC")
+    suspend fun exportContractionSessions(): List<ContractionSession>
+    @Query("SELECT * FROM contraction_events ORDER BY startEpochMs ASC, id ASC")
+    suspend fun exportContractionEvents(): List<ContractionEvent>
+    @Query("SELECT * FROM health_logs ORDER BY dateEpochDay ASC, id ASC")
+    suspend fun exportHealth(): List<HealthLog>
+    @Query("SELECT * FROM symptom_logs ORDER BY dateEpochDay ASC, id ASC")
+    suspend fun exportSymptoms(): List<SymptomLog>
+    @Query("SELECT * FROM contacts ORDER BY role ASC")
+    suspend fun exportContacts(): List<Contact>
+    @Query("SELECT * FROM saved_topics ORDER BY topicId ASC")
+    suspend fun exportSavedTopics(): List<SavedTopic>
+    @Query("SELECT * FROM questions ORDER BY createdEpochMs ASC, id ASC")
+    suspend fun exportQuestions(): List<Question>
+    @Query("SELECT * FROM plan_fields ORDER BY key ASC")
+    suspend fun exportPlanFields(): List<PlanField>
+
+    // Import helpers (natural-key lookups for idempotent merge).
+    @Query("SELECT * FROM contraction_sessions WHERE startEpochMs = :start LIMIT 1")
+    suspend fun contractionSessionAt(start: Long): ContractionSession?
+    @Query("SELECT * FROM movement_sessions WHERE startEpochMs = :start LIMIT 1")
+    suspend fun movementAt(start: Long): MovementSession?
+
     // Wipe (delete-all-data)
     @Query("DELETE FROM visit_records") suspend fun clearVisits()
     @Query("DELETE FROM checklist_state") suspend fun clearChecklist()
@@ -101,11 +155,16 @@ interface MaaDao {
     @Query("DELETE FROM saved_topics") suspend fun clearSaved()
     @Query("DELETE FROM questions") suspend fun clearQuestions()
     @Query("DELETE FROM plan_fields") suspend fun clearPlan()
+    @Query("DELETE FROM journal_entries") suspend fun clearJournal()
+    @Query("DELETE FROM kegel_trainings") suspend fun clearKegelTrainings()
+    @Query("DELETE FROM kegel_statistics") suspend fun clearKegelStatistics()
+    @Query("DELETE FROM bump_photos") suspend fun clearBumpPhotos()
 
     suspend fun clearAll() {
         clearVisits(); clearChecklist(); clearSupplements(); clearMovement()
         clearContractionSessions(); clearContractionEvents(); clearHealth()
         clearSymptoms(); clearContacts(); clearSaved(); clearQuestions(); clearPlan()
+        clearJournal(); clearKegelTrainings(); clearKegelStatistics(); clearBumpPhotos()
     }
 }
 
@@ -115,15 +174,21 @@ interface MaaDao {
         MovementSession::class, ContractionSession::class, ContractionEvent::class,
         HealthLog::class, SymptomLog::class, Contact::class, SavedTopic::class,
         Question::class, PlanField::class,
-        UserListItem::class, UltrasoundRecord::class
+        UserListItem::class, UltrasoundRecord::class,
+        JournalEntry::class, KegelTraining::class,
+        KegelStatistics::class, BumpPhoto::class, UserAppointment::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MaaDatabase : RoomDatabase() {
     abstract fun dao(): MaaDao
     abstract fun listsDao(): ListsDao
     abstract fun ultrasoundDao(): UltrasoundDao
+    abstract fun journalDao(): JournalDao
+    abstract fun kegelDao(): KegelDao
+    abstract fun bumpDao(): BumpDao
+    abstract fun appointmentDao(): AppointmentDao
 
     companion object {
         /** Phase 1: to-do/shopping lists + ultrasound records. */
@@ -138,12 +203,36 @@ abstract class MaaDatabase : RoomDatabase() {
             }
         }
 
+        /** v3: journal, appointments, kegel, bump-photo index. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `journal_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dateEpochDay` INTEGER NOT NULL, `timeMinutes` INTEGER, `name` TEXT NOT NULL, `details` TEXT NOT NULL, `type` TEXT NOT NULL, `subtype` TEXT NOT NULL, `createdEpochMs` INTEGER NOT NULL, `updatedEpochMs` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `user_appointments` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, `timeMinutes` INTEGER, `place` TEXT NOT NULL, `notes` TEXT NOT NULL, `reminderMinutesBefore` INTEGER, `done` INTEGER NOT NULL, `createdEpochMs` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `kegel_trainings` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `level` INTEGER NOT NULL, `day` INTEGER NOT NULL, `dateEpochDay` INTEGER NOT NULL, `completedEpochMs` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `kegel_statistics` (`dateEpochDay` INTEGER NOT NULL, `seconds` INTEGER NOT NULL, PRIMARY KEY(`dateEpochDay`))"
+                )
+                db.execSQL(
+                    "ALTER TABLE `movement_sessions` ADD COLUMN `inProgress` INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `bump_photos` (`slot` TEXT NOT NULL, `updatedEpochMs` INTEGER NOT NULL, `byteSize` INTEGER NOT NULL, PRIMARY KEY(`slot`))"
+                )
+            }
+        }
+
         @Volatile private var instance: MaaDatabase? = null
         fun get(context: Context): MaaDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, MaaDatabase::class.java, "maasaathi.db"
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }

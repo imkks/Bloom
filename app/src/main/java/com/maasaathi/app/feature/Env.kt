@@ -2,8 +2,8 @@ package com.maasaathi.app.feature
 
 import android.content.Context
 import android.content.Intent
-import com.maasaathi.app.content.AppStrings
-import com.maasaathi.app.content.stringsForCode
+import com.maasaathi.app.data.AppointmentDao
+import com.maasaathi.app.data.JournalDao
 import com.maasaathi.app.data.ListsDao
 import com.maasaathi.app.data.MaaDao
 import com.maasaathi.app.data.UltrasoundDao
@@ -22,19 +22,30 @@ enum class Route {
     OnboardingLanguage, OnboardingDate, Today, Learn, WeekGuide, TopicDetail,
     Care, AncPlanner, VisitForm, Questions, Trackers, Movement, Contractions,
     HealthLogs, SymptomLog, Prepare, HospitalBag, EmergencyCard, Danger, Settings,
-    MealPlans, BabyNames, DayByDay, Lists, Ultrasound, Timeline
+    MealPlans, BabyNames, DayByDay, Lists, Ultrasound, Timeline,
+    OnboardingConsent, OnboardingNotify, Partner, ShareWeek,
+    DoctorSummary, RecipeDetail, AboutDisclaimer,
+    Journal, Bump, Lifecycle, Appointments, Kegel, Weight
 }
 
 /**
  * Bloom environment. English is the default language; Hindi applies only
  * when the user explicitly chose it (profile.language == "hi"). Further
  * languages are coming soon and never silently select Hindi.
+ *
+ * Strings architecture (decision, Lane E): UI copy lives inline at the
+ * call site as primary(hindi, english) pairs — that is the system every
+ * screen actually uses (~577 pairs, EN/HI scope). The old typed
+ * AppStrings table was dead code (nothing read it) and was deleted;
+ * see docs/I18N.md for how a future locale gets added.
  */
 class AppEnv(
     val context: Context,
     val dao: MaaDao,
     val listsDao: ListsDao,
     val ultrasoundDao: UltrasoundDao,
+    val journalDao: JournalDao,
+    val appointmentDao: AppointmentDao,
     val profileStore: ProfileStore,
     val speaker: Speaker,
     val scope: CoroutineScope,
@@ -42,10 +53,11 @@ class AppEnv(
     val navigate: (Route) -> Unit,
     val goBack: () -> Unit,
     val openWeek: (Int) -> Unit,
-    val openTopic: (String) -> Unit
+    val openTopic: (String) -> Unit,
+    /** Lane D: open the full recipe detail screen by recipe id. */
+    val openRecipe: (String) -> Unit = {}
 ) {
     val hindi: Boolean get() = profile.language == "hi"
-    val s: AppStrings get() = stringsForCode(profile.language)
 
     /** Locale for dates/numbers: Hindi if chosen, else the device's English
      *  locale (so US/UK/etc. date order is respected), else plain English. */
@@ -62,6 +74,24 @@ class AppEnv(
      * small English support line.
      */
     fun secondary(hi: String, en: String): String = if (hindi) en else ""
+
+    /**
+     * Honest listen-duration estimate from the actual text being spoken
+     * (~140 words/minute for calm TTS), e.g. "1 min", "3 min", "<1 min".
+     * Never hardcode a duration the text does not support.
+     */
+    fun listenDuration(hi: String, en: String): String {
+        val words = primary(hi, en).trim().split(Regex("\\s+"))
+            .count { it.isNotBlank() }
+        val minutes = words / 140.0
+        return when {
+            minutes < 0.75 -> primary("1 मिनट से कम", "<1 min")
+            else -> {
+                val rounded = kotlin.math.max(1, kotlin.math.round(minutes).toInt())
+                primary("$rounded मिनट", "$rounded min")
+            }
+        }
+    }
 
     fun speak(hi: String, en: String) {
         speaker.speak(if (hindi) hi else en, hindi)

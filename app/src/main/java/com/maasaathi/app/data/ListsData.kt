@@ -46,6 +46,10 @@ interface ListsDao {
     )
     fun items(kind: String): Flow<List<UserListItem>>
 
+    /** Complete-backup export: every list item, no LIMIT. */
+    @Query("SELECT * FROM user_list_items ORDER BY kind ASC, sortOrder ASC, createdEpochMs ASC, id ASC")
+    suspend fun exportAll(): List<UserListItem>
+
     @Insert suspend fun insert(item: UserListItem): Long
 
     @Insert suspend fun insertAll(items: List<UserListItem>)

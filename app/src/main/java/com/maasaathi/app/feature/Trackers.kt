@@ -1,15 +1,20 @@
 package com.maasaathi.app.feature
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,32 +23,58 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.data.ContractionEvent
+import com.maasaathi.app.data.ContractionLogic
 import com.maasaathi.app.data.ContractionSession
 import com.maasaathi.app.data.HealthLog
+import com.maasaathi.app.data.KickLogic
 import com.maasaathi.app.data.MovementSession
 import com.maasaathi.app.data.SessionLogic
 import com.maasaathi.app.data.SymptomLog
+import com.maasaathi.app.data.WeightLogic
 import com.maasaathi.app.ui.components.BloomBackButton
+import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.BloomWordmark
-import com.maasaathi.app.ui.components.IconBadge
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.MaaSecondaryButton
 import com.maasaathi.app.ui.components.SectionRow
-import com.maasaathi.app.ui.theme.SageContainer
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
+
+/**
+ * Trackers hub + movement / contraction counters + health & symptom logs.
+ *
+ * Lane A parity depth: counters persist every tap (process-death safe),
+ * recover orphaned sessions on entry (kicks cap at 23h, contractions
+ * discard after 3h), show ongoing notifications, and keep honest copy —
+ * the kick goal of 10 never auto-completes and proves nothing about
+ * safety; there is no contraction warning threshold anywhere.
+ */
 
 @Composable
 fun TrackersScreen(env: AppEnv) {
@@ -72,11 +103,24 @@ fun TrackersScreen(env: AppEnv) {
             titleHindi = env.primary("प्रसव दर्द का समय", "Contraction timer"),
             subtitle = env.primary("दर्द शुरू और ख़त्म होने पर दबाएँ", "Tap when a contraction starts and ends"),
             icon = MaaIcons.Calendar, tone = PillTone.Sage,
-            cardColor = SurfaceContainerLow,
+            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
             onClick = { env.navigate(Route.Contractions) }
         )
         SectionRow(
-            titleHindi = env.primary("वज़न, BP और शुगर", "Weight, BP and sugar"),
+            titleHindi = env.primary("पेल्विक फ़्लोर (कीगल) अभ्यास", "Pelvic floor (Kegel) exercises"),
+            subtitle = env.primary("20 स्तर का धीरे-धीरे बढ़ता कार्यक्रम", "A gentle 20-level programme"),
+            icon = MaaIcons.Leaf, tone = PillTone.Sage,
+            onClick = { env.navigate(Route.Kegel) }
+        )
+        SectionRow(
+            titleHindi = env.primary("वज़न और बढ़त", "Weight and gain"),
+            subtitle = env.primary("सामान्य बढ़त-सीमा के साथ चार्ट", "Chart against the usual gain range"),
+            icon = MaaIcons.Leaf, tone = PillTone.Apricot,
+            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            onClick = { env.navigate(Route.Weight) }
+        )
+        SectionRow(
+            titleHindi = env.primary("BP और शुगर", "BP and sugar"),
             subtitle = env.primary("जाँच में मिले नंबर लिखकर रखें", "Write down numbers from appointments"),
             icon = MaaIcons.Leaf, tone = PillTone.Apricot,
             onClick = { env.navigate(Route.HealthLogs) }
@@ -85,7 +129,7 @@ fun TrackersScreen(env: AppEnv) {
             titleHindi = env.primary("लक्षण, मन और नींद", "Symptoms, mood and sleep"),
             subtitle = env.primary("आज कैसा महसूस हो रहा है", "How you feel today"),
             icon = MaaIcons.Care, tone = PillTone.Sage,
-            cardColor = SageContainer.copy(alpha = 0.45f),
+            cardColor = MaterialTheme.colorScheme.secondaryContainer,
             onClick = { env.navigate(Route.SymptomLog) }
         )
         Spacer(Modifier.height(24.dp))
@@ -94,17 +138,70 @@ fun TrackersScreen(env: AppEnv) {
 
 @Composable
 fun MovementScreen(env: AppEnv) {
-    var count by rememberSaveable { mutableIntStateOf(0) }
-    var startMs by rememberSaveable { mutableLongStateOf(0L) }
-    var elapsedSec by rememberSaveable { mutableLongStateOf(0L) }
     val sessions by env.dao.movementSessions().collectAsState(initial = emptyList())
+    var currentId by rememberSaveable { mutableLongStateOf(0L) }
+    var recovered by rememberSaveable { mutableStateOf(false) }
+    var notice by rememberSaveable { mutableStateOf("") }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
+    var manualTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showManual by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(startMs) {
-        while (startMs > 0) {
-            elapsedSec = (System.currentTimeMillis() - startMs) / 1000
+    val zone = ZoneId.systemDefault()
+    val current = sessions.firstOrNull { it.id == currentId && it.inProgress }
+    val count = current?.count ?: 0
+    val startMs = current?.startEpochMs ?: 0L
+
+    // Orphan recovery once per entry: resume a live counter (process death)
+    // or cap-and-close one forgotten past 23h.
+    LaunchedEffect(Unit) {
+        if (!recovered) {
+            recovered = true
+            val now = System.currentTimeMillis()
+            val open = env.dao.openMovementSessions()
+            when (val result = KickLogic.recover(open, now)) {
+                is KickLogic.Recovery.Resume -> {
+                    currentId = result.session.id
+                    KickLogic.staleOrphans(open, result.session.id, now)
+                        .forEach { env.dao.updateMovement(it) }
+                    TrackerNotifications.showKicks(
+                        env.context, result.session.count,
+                        env.hindi, env.profile.discreetNotifications
+                    )
+                    notice = env.primary(
+                        "पिछली गिनती फिर से शुरू हो गई है।",
+                        "Your previous counting session has been resumed."
+                    )
+                }
+                is KickLogic.Recovery.CapAndClose -> {
+                    env.dao.updateMovement(result.session)
+                    KickLogic.staleOrphans(open, null, now)
+                        .forEach { env.dao.updateMovement(it) }
+                    TrackerNotifications.cancelKicks(env.context)
+                    notice = env.primary(
+                        "पुरानी गिनती 23 घंटे पर बंद करके सहेज ली गई है।",
+                        "An old counting session was closed at 23 hours and saved."
+                    )
+                }
+                KickLogic.Recovery.None -> {
+                    KickLogic.staleOrphans(open, null, now)
+                        .forEach { env.dao.updateMovement(it) }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(currentId) {
+        while (currentId > 0) {
+            nowMs = System.currentTimeMillis()
             delay(1000)
         }
     }
+
+    val elapsedSec = if (startMs > 0) (nowMs - startMs) / 1000 else 0L
+    val goalReached = KickLogic.goalState(count) == KickLogic.GoalState.GOAL_REACHED
+    val todaySummary = KickLogic.todaySummary(sessions, LocalDate.now(), zone, nowMs)
+    val grouped = KickLogic.groupByWeek(sessions, env.profile.dueDate, zone)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
@@ -120,24 +217,76 @@ fun MovementScreen(env: AppEnv) {
             ),
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(Modifier.height(20.dp))
-        Text(
-            env.primary("हलचल: $count", "Movements: $count"),
-            style = MaterialTheme.typography.displayMedium
-        )
-        Text(
-            env.primary("समय: ${elapsedSec / 60} मिनट ${elapsedSec % 60} सेकंड",
-                "Time: ${elapsedSec / 60} min ${elapsedSec % 60} sec"),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (notice.isNotEmpty()) {
+            Text(notice, style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 10.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+
+        // Goal ring (data-true: min(count,10)/10) + count + timer.
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            KickRing(env, count)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    env.primary("हलचल: $count", "Movements: $count"),
+                    style = MaterialTheme.typography.displayMedium
+                )
+                Text(
+                    env.primary(
+                        "समय: ${KickLogic.formatElapsed(elapsedSec)}",
+                        "Time: ${KickLogic.formatElapsed(elapsedSec)}"
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    if (goalReached) env.primary(
+                        "$count हलचल हो गईं। आप चाहें तो गिनती जारी रखें या ख़त्म करके सहेजें — यह संख्या अपने आप में सुरक्षा का प्रमाण नहीं है।",
+                        "$count movements counted. You can keep counting or finish and save — this number alone does not prove safety."
+                    ) else env.primary(
+                        "लक्ष्य ${KickLogic.GOAL} हलचल — यह सिर्फ़ गिनती का पड़ाव है, सुरक्षा की गारंटी नहीं।",
+                        "Goal of ${KickLogic.GOAL} movements — a counting milestone only, not a guarantee of safety."
+                    ),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        }
         Spacer(Modifier.height(16.dp))
+
         MaaPrimaryButton(
             textHindi = env.primary("हलचल हुई", "Movement felt"),
             textEnglish = env.secondary("हलचल हुई", "Movement felt"),
             onClick = {
-                if (startMs == 0L) startMs = System.currentTimeMillis()
-                count += 1
+                val now = System.currentTimeMillis()
+                env.scope.launch {
+                    val live = current
+                    if (live == null) {
+                        // First tap creates and persists the session at once.
+                        val id = env.dao.insertMovement(
+                            MovementSession(
+                                startEpochMs = now, endEpochMs = now,
+                                count = 1, inProgress = true
+                            )
+                        )
+                        currentId = id
+                        TrackerNotifications.showKicks(
+                            env.context, 1, env.hindi, env.profile.discreetNotifications
+                        )
+                    } else {
+                        // Every tap is persisted immediately.
+                        val updated = live.copy(count = live.count + 1, endEpochMs = now)
+                        env.dao.updateMovement(updated)
+                        TrackerNotifications.showKicks(
+                            env.context, updated.count,
+                            env.hindi, env.profile.discreetNotifications
+                        )
+                    }
+                }
             },
             modifier = Modifier.fillMaxWidth().height(96.dp)
         )
@@ -147,18 +296,20 @@ fun MovementScreen(env: AppEnv) {
                 textHindi = env.primary("ख़त्म करें और सहेजें", "Finish and save"),
                 textEnglish = env.secondary("ख़त्म करें और सहेजें", "Finish and save"),
                 onClick = {
-                    if (startMs > 0) {
+                    val live = current
+                    if (live != null) {
                         env.scope.launch {
-                            env.dao.insertMovement(
-                                MovementSession(
-                                    startEpochMs = startMs,
+                            env.dao.updateMovement(
+                                live.copy(
                                     endEpochMs = System.currentTimeMillis(),
-                                    count = count
+                                    inProgress = false
                                 )
                             )
                         }
+                        TrackerNotifications.cancelKicks(env.context)
+                        currentId = 0
+                        notice = env.primary("सहेज लिया गया ✓", "Saved ✓")
                     }
-                    count = 0; startMs = 0; elapsedSec = 0
                 },
                 modifier = Modifier.weight(1f)
             )
@@ -169,39 +320,356 @@ fun MovementScreen(env: AppEnv) {
                 modifier = Modifier.weight(1f)
             )
         }
+        if (current != null) {
+            Spacer(Modifier.height(10.dp))
+            MaaSecondaryButton(
+                textHindi = env.primary("यह गिनती हटाएँ", "Discard this session"),
+                textEnglish = env.secondary("यह गिनती हटाएँ", "Discard this session"),
+                onClick = { confirmReset = true },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+
+        // Today summary.
+        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Text(env.primary("आज का सार", "Today so far"),
+                style = MaterialTheme.typography.titleLarge)
+            Text(
+                env.primary(
+                    "${todaySummary.kicks} हलचल · ${todaySummary.minutes} मिनट · ${todaySummary.sessions} बार गिना",
+                    "${todaySummary.kicks} movements · ${todaySummary.minutes} minutes · ${todaySummary.sessions} sessions"
+                ),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary("पुरानी हलचल हाथ से जोड़ें", "Add a past session manually"),
+            textEnglish = env.secondary("पुरानी हलचल हाथ से जोड़ें", "Add a past session manually"),
+            onClick = { manualTargetId = null; showManual = true },
+            modifier = Modifier.fillMaxWidth()
+        )
         Spacer(Modifier.height(20.dp))
-        Text(env.primary("पिछली बार", "Previous sessions"),
+
+        Text(env.primary("रिकॉर्ड (सप्ताह के अनुसार)", "Records by week"),
             style = MaterialTheme.typography.titleLarge)
-        if (sessions.isEmpty()) {
+        if (grouped.isEmpty()) {
             Text(env.primary("अभी कोई रिकॉर्ड नहीं है।", "No records yet."),
                 style = MaterialTheme.typography.bodyLarge)
         }
-        sessions.forEach { s ->
-            val mins = ((s.endEpochMs ?: s.startEpochMs) - s.startEpochMs) / 60000
-            SectionRow(
-                titleHindi = env.primary("${s.count} हलचल · $mins मिनट", "${s.count} movements · $mins min"),
-                subtitle = java.time.Instant.ofEpochMilli(s.startEpochMs)
-                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                    .let { env.fmtDate(it) }
+        grouped.forEach { (week, weekSessions) ->
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (week == 0) env.primary("सप्ताह तय नहीं", "Week not set")
+                else env.primary("सप्ताह $week", "Week $week"),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            weekSessions.forEach { s ->
+                val mins = ((s.endEpochMs ?: s.startEpochMs) - s.startEpochMs) / 60000
+                val start = Instant.ofEpochMilli(s.startEpochMs).atZone(zone)
+                SectionRow(
+                    titleHindi = env.primary(
+                        "${s.count} हलचल · $mins मिनट",
+                        "${s.count} movements · $mins min"
+                    ),
+                    subtitle = env.fmtDateShort(start.toLocalDate()) + " · " +
+                        start.toLocalTime().format(
+                            DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+                        ) + env.primary(" · बदलने के लिए दबाएँ", " · tap to edit"),
+                    onClick = { manualTargetId = s.id; showManual = true }
+                )
+            }
         }
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text(env.primary("गिनती हटाएँ?", "Discard this session?")) },
+            text = {
+                Text(env.primary(
+                    "चल रही गिनती हट जाएगी और रिकॉर्ड में नहीं रहेगी।",
+                    "The current counting session will be deleted and will not appear in records."
+                ))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        current?.let { live ->
+                            env.scope.launch { env.dao.deleteMovement(live) }
+                        }
+                        TrackerNotifications.cancelKicks(env.context)
+                        currentId = 0
+                        confirmReset = false
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(env.primary("हाँ, हटाएँ", "Yes, discard")) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmReset = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(env.primary("रहने दें", "Cancel")) }
+            }
+        )
+    }
+
+    if (showManual) {
+        val existing = sessions.firstOrNull { it.id == manualTargetId }
+        ManualKickDialog(
+            env = env,
+            existing = existing,
+            onDismiss = { showManual = false },
+            onSave = { countValue, fromMs, toMs ->
+                env.scope.launch {
+                    if (existing != null) {
+                        env.dao.updateMovement(
+                            existing.copy(
+                                startEpochMs = fromMs, endEpochMs = toMs,
+                                count = countValue, inProgress = false
+                            )
+                        )
+                    } else {
+                        env.dao.insertMovement(
+                            MovementSession(
+                                startEpochMs = fromMs, endEpochMs = toMs,
+                                count = countValue, inProgress = false
+                            )
+                        )
+                    }
+                }
+                showManual = false
+                notice = env.primary("सहेज लिया गया ✓", "Saved ✓")
+            },
+            onDelete = existing?.let { record ->
+                {
+                    env.scope.launch { env.dao.deleteMovement(record) }
+                    showManual = false
+                }
+            }
+        )
     }
 }
 
 @Composable
-fun ContractionScreen(env: AppEnv) {
-    var sessionId by rememberSaveable { mutableLongStateOf(0L) }
-    var currentStart by rememberSaveable { mutableLongStateOf(0L) }
-    var nowMs by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
-    val events by if (sessionId > 0) env.dao.contractionEvents(sessionId)
-        .collectAsState(initial = emptyList())
-        else androidx.compose.runtime.remember {
-            kotlinx.coroutines.flow.flowOf(emptyList<ContractionEvent>())
-        }.collectAsState(initial = emptyList())
+private fun KickRing(env: AppEnv, count: Int) {
+    val fraction = KickLogic.progressFraction(count)
+    val description = env.primary(
+        "लक्ष्य ${KickLogic.GOAL} में से $count हलचल",
+        "$count of ${KickLogic.GOAL} movements towards the goal"
+    )
+    Box(
+        Modifier.size(118.dp).semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 13f
+            drawArc(
+                color = Color(0xFFF6DCE2), startAngle = -90f, sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(stroke / 2, stroke / 2),
+                size = Size(size.width - stroke, size.height - stroke),
+                style = Stroke(width = stroke)
+            )
+            drawArc(
+                color = Color(0xFF8E3B52), startAngle = -90f, sweepAngle = 360f * fraction,
+                useCenter = false,
+                topLeft = Offset(stroke / 2, stroke / 2),
+                size = Size(size.width - stroke, size.height - stroke),
+                style = Stroke(width = stroke)
+            )
+        }
+        Text("$count/${KickLogic.GOAL}", style = MaterialTheme.typography.titleLarge)
+    }
+}
 
-    LaunchedEffect(currentStart) {
-        while (currentStart > 0) {
+/** Manual add/edit for a movement session: count + first/last date-times. */
+@Composable
+private fun ManualKickDialog(
+    env: AppEnv,
+    existing: MovementSession?,
+    onDismiss: () -> Unit,
+    onSave: (count: Int, fromMs: Long, toMs: Long) -> Unit,
+    onDelete: (() -> Unit)?
+) {
+    val zone = ZoneId.systemDefault()
+    val initialFrom = existing?.let {
+        Instant.ofEpochMilli(it.startEpochMs).atZone(zone).toLocalDateTime()
+    } ?: LocalDateTime.now().minusMinutes(30)
+    val initialTo = existing?.let {
+        Instant.ofEpochMilli(it.endEpochMs ?: it.startEpochMs).atZone(zone).toLocalDateTime()
+    } ?: LocalDateTime.now()
+
+    var countInput by rememberSaveable(existing?.id) {
+        mutableStateOf(existing?.count?.toString() ?: "")
+    }
+    var dateInput by rememberSaveable(existing?.id) {
+        mutableStateOf(initialFrom.toLocalDate().toString())
+    }
+    var fromInput by rememberSaveable(existing?.id) {
+        mutableStateOf(initialFrom.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")))
+    }
+    var toInput by rememberSaveable(existing?.id) {
+        mutableStateOf(initialTo.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")))
+    }
+    var error by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (existing != null) env.primary("रिकॉर्ड बदलें", "Edit session")
+                else env.primary("पुरानी हलचल जोड़ें", "Add a past session")
+            )
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                FormField(env, "हलचल की संख्या", "Number of movements", countInput,
+                    numeric = true) { countInput = it }
+                FormField(env, "तारीख़ (YYYY-MM-DD)", "Date (YYYY-MM-DD)", dateInput) {
+                    dateInput = it
+                }
+                FormField(env, "पहली हलचल का समय (HH:MM)", "First movement time (HH:MM)",
+                    fromInput) { fromInput = it }
+                FormField(env, "आख़िरी हलचल का समय (HH:MM)", "Last movement time (HH:MM)",
+                    toInput) { toInput = it }
+                if (error.isNotEmpty()) {
+                    Text(error, color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(top = 8.dp))
+                }
+                if (onDelete != null) {
+                    Spacer(Modifier.height(10.dp))
+                    MaaSecondaryButton(
+                        textHindi = env.primary("यह रिकॉर्ड हटाएँ", "Delete this record"),
+                        textEnglish = env.secondary("यह रिकॉर्ड हटाएँ", "Delete this record"),
+                        onClick = onDelete,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val countValue = countInput.trim().toIntOrNull()
+                    val date = runCatching { LocalDate.parse(dateInput.trim()) }.getOrNull()
+                    val fromTime = runCatching {
+                        LocalTime.parse(fromInput.trim(), DateTimeFormatter.ofPattern("HH:mm"))
+                    }.getOrNull()
+                    val toTime = runCatching {
+                        LocalTime.parse(toInput.trim(), DateTimeFormatter.ofPattern("HH:mm"))
+                    }.getOrNull()
+                    if (countValue == null || date == null || fromTime == null || toTime == null) {
+                        error = env.primary(
+                            "कृपया संख्या, तारीख़ (YYYY-MM-DD) और समय (HH:MM) सही रूप में लिखें।",
+                            "Please enter the count, date (YYYY-MM-DD) and times (HH:MM) in the shown format."
+                        )
+                    } else {
+                        val fromMs = LocalDateTime.of(date, fromTime)
+                            .atZone(zone).toInstant().toEpochMilli()
+                        val toMs = LocalDateTime.of(date, toTime)
+                            .atZone(zone).toInstant().toEpochMilli()
+                        error = when (
+                            KickLogic.validateManual(
+                                countValue, fromMs, toMs, System.currentTimeMillis()
+                            )
+                        ) {
+                            KickLogic.ManualError.COUNT -> env.primary(
+                                "हलचल की संख्या 1 से 999 के बीच होनी चाहिए।",
+                                "The movement count must be between 1 and 999."
+                            )
+                            KickLogic.ManualError.ORDER -> env.primary(
+                                "आख़िरी हलचल का समय पहली हलचल से पहले नहीं हो सकता।",
+                                "The last movement cannot be before the first."
+                            )
+                            KickLogic.ManualError.FUTURE -> env.primary(
+                                "भविष्य का समय नहीं लिखा जा सकता।",
+                                "A future time cannot be logged yet."
+                            )
+                            KickLogic.ManualError.TOO_LONG -> env.primary(
+                                "एक सत्र 23 घंटे से लंबा नहीं हो सकता।",
+                                "One session cannot be longer than 23 hours."
+                            )
+                            null -> {
+                                onSave(countValue, fromMs, toMs)
+                                ""
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text(env.primary("सहेजें", "Save")) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(env.primary("रहने दें", "Cancel"))
+            }
+        }
+    )
+}
+
+@Composable
+fun ContractionScreen(env: AppEnv) {
+    val sessions by env.dao.contractionSessions().collectAsState(initial = emptyList())
+    val allEvents by env.dao.allContractionEvents().collectAsState(initial = emptyList())
+    var sessionId by rememberSaveable { mutableLongStateOf(0L) }
+    var recovered by rememberSaveable { mutableStateOf(false) }
+    var notice by rememberSaveable { mutableStateOf("") }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var deleteEventId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deleteSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val zone = ZoneId.systemDefault()
+    val events = allEvents.filter { it.sessionId == sessionId }
+        .sortedBy { it.startEpochMs }
+    val openEvent = events.lastOrNull { it.endEpochMs == null }
+    val lastEvent = events.lastOrNull()
+    val contracting = openEvent != null
+
+    // Stale cleanup + orphan recovery once per entry.
+    LaunchedEffect(Unit) {
+        if (!recovered) {
+            recovered = true
+            val now = System.currentTimeMillis()
+            val open = env.dao.openContractionSessions()
+            val bySession = open.associateWith { env.dao.contractionEventsOnce(it.id) }
+                .mapKeys { it.key.id }
+            val (result, orphans) = ContractionLogic.recover(open, bySession, now)
+            orphans.forEach { orphan ->
+                env.dao.deleteContractionEventsForSession(orphan.id)
+                env.dao.deleteContractionSession(orphan)
+            }
+            when (result) {
+                is ContractionLogic.Recovery.Resume -> {
+                    sessionId = result.session.id
+                    TrackerNotifications.showContractions(
+                        env.context, env.hindi, env.profile.discreetNotifications
+                    )
+                    notice = env.primary(
+                        "पिछला सत्र फिर से शुरू हो गया है।",
+                        "Your previous session has been resumed."
+                    )
+                }
+                is ContractionLogic.Recovery.Discard -> {
+                    env.dao.deleteContractionEventsForSession(result.session.id)
+                    env.dao.deleteContractionSession(result.session)
+                    TrackerNotifications.cancelContractions(env.context)
+                    notice = env.primary(
+                        "3 घंटे से पुराना अधूरा सत्र हटा दिया गया है।",
+                        "An unfinished session older than 3 hours was removed."
+                    )
+                }
+                ContractionLogic.Recovery.None -> Unit
+            }
+        }
+    }
+
+    LaunchedEffect(sessionId) {
+        while (sessionId > 0) {
             nowMs = System.currentTimeMillis()
             delay(1000)
         }
@@ -210,6 +678,13 @@ fun ContractionScreen(env: AppEnv) {
     val logic = events.map { SessionLogic.Contraction(it.startEpochMs, it.endEpochMs) }
     val avgDur = SessionLogic.averageDurationSec(logic)
     val avgInt = SessionLogic.averageIntervalSec(logic)
+    val phaseStartMs = when {
+        openEvent != null -> openEvent.startEpochMs
+        lastEvent?.endEpochMs != null -> lastEvent.endEpochMs!!
+        else -> 0L
+    }
+    val phaseSec = if (phaseStartMs > 0) (nowMs - phaseStartMs) / 1000 else 0L
+    val history = ContractionLogic.groupSessions(sessions, allEvents)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
@@ -225,50 +700,100 @@ fun ContractionScreen(env: AppEnv) {
             ),
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(Modifier.height(20.dp))
-        if (currentStart > 0) {
-            Text(
-                env.primary("दर्द चल रहा है: ${(nowMs - currentStart) / 1000} सेकंड",
-                    "Contraction: ${(nowMs - currentStart) / 1000} seconds"),
-                style = MaterialTheme.typography.displaySmall
-            )
+        if (notice.isNotEmpty()) {
+            Text(notice, style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 10.dp))
         }
-        if (avgDur != null || avgInt != null) {
-            Text(
-                listOfNotNull(
-                    avgDur?.let { env.primary("औसत दर्द $it सेकंड", "Average duration $it sec") },
-                    avgInt?.let { env.primary("औसत अंतर ${it / 60} मिनट ${it % 60} सेकंड",
-                        "Average interval ${it / 60} min ${it % 60} sec") }
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.titleMedium
-            )
+        Spacer(Modifier.height(18.dp))
+
+        if (sessionId > 0) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BreathingRing(env, contracting, phaseSec)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when {
+                            contracting -> env.primary(
+                                "दर्द चल रहा है: ${ContractionLogic.formatTimer(phaseSec)}",
+                                "Contraction: ${ContractionLogic.formatTimer(phaseSec)}"
+                            )
+                            lastEvent != null -> env.primary(
+                                "आराम: ${ContractionLogic.formatTimer(phaseSec)}",
+                                "Rest: ${ContractionLogic.formatTimer(phaseSec)}"
+                            )
+                            else -> env.primary("सत्र शुरू है", "Session started")
+                        },
+                        style = MaterialTheme.typography.displaySmall
+                    )
+                    if (avgDur != null || avgInt != null) {
+                        Text(
+                            listOfNotNull(
+                                avgDur?.let {
+                                    env.primary("औसत दर्द $it सेकंड", "Average duration $it sec")
+                                },
+                                avgInt?.let {
+                                    env.primary(
+                                        "औसत अंतर ${it / 60} मिनट ${it % 60} सेकंड",
+                                        "Average interval ${it / 60} min ${it % 60} sec"
+                                    )
+                                }
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        env.primary(
+                            "ये औसत सिर्फ़ जानकारी हैं — इनसे यह तय न करें कि अस्पताल कब जाना है।",
+                            "These averages are information only — do not use them to decide when to go to hospital."
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
         }
-        Spacer(Modifier.height(16.dp))
+
         MaaPrimaryButton(
-            textHindi = if (currentStart == 0L)
+            textHindi = if (!contracting)
                 env.primary("दर्द शुरू हुआ", "Contraction started")
             else env.primary("दर्द ख़त्म हुआ", "Contraction ended"),
-            textEnglish = if (currentStart == 0L)
+            textEnglish = if (!contracting)
                 env.secondary("दर्द शुरू हुआ", "Contraction started")
             else env.secondary("दर्द ख़त्म हुआ", "Contraction ended"),
             onClick = {
+                val now = System.currentTimeMillis()
                 env.scope.launch {
-                    if (currentStart == 0L) {
-                        if (sessionId == 0L) {
-                            sessionId = env.dao.insertContractionSession(
-                                ContractionSession(startEpochMs = System.currentTimeMillis())
+                    when {
+                        openEvent != null -> {
+                            // Close the persisted open contraction.
+                            env.dao.updateContractionEvent(
+                                openEvent.copy(endEpochMs = now)
                             )
                         }
-                        currentStart = System.currentTimeMillis()
-                    } else {
-                        env.dao.insertContractionEvent(
-                            ContractionEvent(
-                                sessionId = sessionId,
-                                startEpochMs = currentStart,
-                                endEpochMs = System.currentTimeMillis()
+                        sessionId == 0L -> {
+                            val id = env.dao.insertContractionSession(
+                                ContractionSession(startEpochMs = now)
                             )
-                        )
-                        currentStart = 0
+                            sessionId = id
+                            // Persist the open contraction immediately.
+                            env.dao.insertContractionEvent(
+                                ContractionEvent(sessionId = id, startEpochMs = now)
+                            )
+                            TrackerNotifications.showContractions(
+                                env.context, env.hindi, env.profile.discreetNotifications
+                            )
+                        }
+                        else -> {
+                            env.dao.insertContractionEvent(
+                                ContractionEvent(sessionId = sessionId, startEpochMs = now)
+                            )
+                        }
                     }
                 }
             },
@@ -280,16 +805,19 @@ fun ContractionScreen(env: AppEnv) {
                 textHindi = env.primary("सत्र ख़त्म करें", "End session"),
                 textEnglish = env.secondary("सत्र ख़त्म करें", "End session"),
                 onClick = {
+                    val now = System.currentTimeMillis()
+                    val liveSession = sessions.firstOrNull { it.id == sessionId }
                     env.scope.launch {
-                        if (sessionId > 0) {
-                            env.dao.updateContractionSession(
-                                ContractionSession(sessionId,
-                                    events.firstOrNull()?.startEpochMs ?: System.currentTimeMillis(),
-                                    System.currentTimeMillis())
-                            )
+                        openEvent?.let {
+                            env.dao.updateContractionEvent(it.copy(endEpochMs = now))
+                        }
+                        liveSession?.let {
+                            env.dao.updateContractionSession(it.copy(endEpochMs = now))
                         }
                     }
-                    sessionId = 0; currentStart = 0
+                    TrackerNotifications.cancelContractions(env.context)
+                    sessionId = 0
+                    notice = env.primary("सत्र सहेज लिया गया ✓", "Session saved ✓")
                 },
                 modifier = Modifier.weight(1f)
             )
@@ -301,32 +829,246 @@ fun ContractionScreen(env: AppEnv) {
             )
         }
         Spacer(Modifier.height(20.dp))
-        Text(env.primary("इस सत्र के दर्द", "Contractions in this session"),
+
+        if (events.isNotEmpty()) {
+            Text(env.primary("पिछले 12 दर्द", "Last 12 contractions"),
+                style = MaterialTheme.typography.titleLarge)
+            ContractionChart(env, events, nowMs)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                env.primary(
+                    "गहरा हिस्सा = दर्द का समय, हल्का हिस्सा = उसके बाद का आराम।",
+                    "Dark part = contraction, light part = rest after it."
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+
+        Text(env.primary("सत्रों का इतिहास", "Session history"),
             style = MaterialTheme.typography.titleLarge)
-        if (events.isEmpty()) {
+        if (history.isEmpty()) {
             Text(env.primary("अभी कोई रिकॉर्ड नहीं है।", "No records yet."),
                 style = MaterialTheme.typography.bodyLarge)
         }
-        events.reversed().forEach { e ->
-            val dur = ((e.endEpochMs ?: e.startEpochMs) - e.startEpochMs) / 1000
-            SectionRow(
-                titleHindi = env.primary("दर्द $dur सेकंड", "Contraction $dur sec"),
-                subtitle = java.time.Instant.ofEpochMilli(e.startEpochMs)
-                    .atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-                    .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
-            )
+        history.forEach { group ->
+            val isCurrent = group.session.id == sessionId
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    env.fmtDateShort(
+                        Instant.ofEpochMilli(group.session.startEpochMs)
+                            .atZone(zone).toLocalDate()
+                    ) + if (isCurrent) env.primary(" · चल रहा है", " · in progress") else "",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                if (!isCurrent) {
+                    TextButton(
+                        onClick = { deleteSessionId = group.session.id },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(env.primary("सत्र हटाएँ", "Delete session"))
+                    }
+                }
+            }
+            group.events.forEach { e ->
+                val dur = ContractionLogic.durationSec(e, nowMs)
+                val rest = ContractionLogic.restAfterSec(e, group.events)
+                val startTime = Instant.ofEpochMilli(e.startEpochMs).atZone(zone)
+                    .toLocalTime()
+                    .format(DateTimeFormatter.ofPattern("h:mm:ss a", Locale.US))
+                SectionRow(
+                    titleHindi = env.primary(
+                        "दर्द $dur सेकंड" +
+                            (rest?.let { " · आराम ${it / 60}:${"%02d".format(it % 60)}" } ?: ""),
+                        "Contraction $dur sec" +
+                            (rest?.let { " · rest ${it / 60}:${"%02d".format(it % 60)}" } ?: "")
+                    ),
+                    subtitle = startTime +
+                        if (e.endEpochMs == null)
+                            env.primary(" · चल रहा है", " · in progress") else "",
+                    onClick = if (isCurrent) null else ({ deleteEventId = e.id })
+                )
+            }
         }
         Spacer(Modifier.height(24.dp))
+    }
+
+    deleteEventId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { deleteEventId = null },
+            title = { Text(env.primary("यह दर्द हटाएँ?", "Delete this contraction?")) },
+            text = {
+                Text(env.primary(
+                    "यह रिकॉर्ड हट जाएगा। यह वापस नहीं आएगा।",
+                    "This record will be removed. This cannot be undone."
+                ))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        allEvents.firstOrNull { it.id == id }?.let { event ->
+                            env.scope.launch { env.dao.deleteContractionEvent(event) }
+                        }
+                        deleteEventId = null
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(env.primary("हाँ, हटाएँ", "Yes, delete")) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { deleteEventId = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(env.primary("रहने दें", "Cancel")) }
+            }
+        )
+    }
+
+    deleteSessionId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { deleteSessionId = null },
+            title = { Text(env.primary("पूरा सत्र हटाएँ?", "Delete the whole session?")) },
+            text = {
+                Text(env.primary(
+                    "इस सत्र के सभी दर्द रिकॉर्ड हट जाएँगे। यह वापस नहीं आएगा।",
+                    "All contraction records in this session will be removed. This cannot be undone."
+                ))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        sessions.firstOrNull { it.id == id }?.let { session ->
+                            env.scope.launch {
+                                env.dao.deleteContractionEventsForSession(session.id)
+                                env.dao.deleteContractionSession(session)
+                            }
+                        }
+                        deleteSessionId = null
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(env.primary("हाँ, हटाएँ", "Yes, delete")) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { deleteSessionId = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(env.primary("रहने दें", "Cancel")) }
+            }
+        )
+    }
+}
+
+/**
+ * Breathing ring, data-true: arc = seconds into the current minute of the
+ * phase; colour distinguishes contraction (rose) from rest (sage). The
+ * gentle breathing wobble is disabled by the reduced-motion preference.
+ */
+@Composable
+private fun BreathingRing(env: AppEnv, contracting: Boolean, phaseSec: Long) {
+    val reducedMotion = env.profile.reducedMotion
+    val fraction = (phaseSec % 60) / 60f
+    val wobble = if (reducedMotion) 0f
+    else 0.03f * sin(phaseSec * 2f * PI.toFloat() / 8f)
+    val color = if (contracting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+    val description = if (contracting) env.primary(
+        "दर्द चल रहा है, ${ContractionLogic.formatTimer(phaseSec)}",
+        "Contraction in progress, ${ContractionLogic.formatTimer(phaseSec)}"
+    ) else env.primary(
+        "आराम का समय, ${ContractionLogic.formatTimer(phaseSec)}",
+        "Resting, ${ContractionLogic.formatTimer(phaseSec)}"
+    )
+    Box(
+        Modifier.size(118.dp).semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val centre = Offset(size.width / 2, size.height / 2)
+            val maxR = size.minDimension / 2 - 8f
+            drawCircle(
+                color = if (contracting) Color(0xFFF6DCE2) else Color(0xFFDCE5D8),
+                radius = maxR * (0.86f + wobble),
+                center = centre
+            )
+            drawCircle(
+                color = color.copy(alpha = 0.85f),
+                radius = maxR * (0.62f + wobble),
+                center = centre
+            )
+            drawArc(
+                color = color, startAngle = -90f, sweepAngle = 360f * fraction,
+                useCenter = false,
+                topLeft = Offset(centre.x - maxR, centre.y - maxR),
+                size = Size(maxR * 2, maxR * 2),
+                style = Stroke(width = 7f)
+            )
+        }
+        Text(
+            ContractionLogic.formatTimer(phaseSec),
+            style = MaterialTheme.typography.titleLarge,
+            color = Color.White
+        )
+    }
+}
+
+@Composable
+private fun ContractionChart(env: AppEnv, events: List<ContractionEvent>, nowMs: Long) {
+    val bars = ContractionLogic.chartBars(events, nowMs)
+    val yMax = ContractionLogic.chartYMaxSec(bars)
+    val shown = bars.count { it.totalSec > 0 }
+    val summary = env.primary(
+        "पिछले $shown दर्द का चार्ट। सबसे लंबा दर्द ${bars.maxOfOrNull { it.durationSec } ?: 0} सेकंड।",
+        "Chart of the last $shown contractions. Longest contraction ${bars.maxOfOrNull { it.durationSec } ?: 0} seconds."
+    )
+    Canvas(
+        Modifier.fillMaxWidth().height(170.dp).padding(top = 10.dp)
+            .semantics { contentDescription = summary }
+    ) {
+        val slot = size.width / bars.size
+        val barW = slot * 0.6f
+        bars.forEachIndexed { i, bar ->
+            val x = i * slot + (slot - barW) / 2
+            val durationH = (bar.durationSec / yMax * size.height).toFloat()
+            val restH = (bar.restSec / yMax * size.height).toFloat()
+            if (restH > 0f) {
+                drawRoundRect(
+                    color = Color(0xFFDCE5D8),
+                    topLeft = Offset(x, size.height - durationH - restH),
+                    size = Size(barW, restH),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2, barW / 2)
+                )
+            }
+            if (durationH > 0f) {
+                drawRoundRect(
+                    color = Color(0xFF8E3B52),
+                    topLeft = Offset(x, size.height - durationH),
+                    size = Size(barW, durationH),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2, barW / 2)
+                )
+            } else if (bar.totalSec == 0L) {
+                drawRoundRect(
+                    color = Color(0xFFF6DCE2),
+                    topLeft = Offset(x, size.height - 4f),
+                    size = Size(barW, 4f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f)
+                )
+            }
+        }
     }
 }
 
 @Composable
 fun HealthLogsScreen(env: AppEnv) {
-    var kind by rememberSaveable { mutableStateOf("weight") }
+    var kind by rememberSaveable { mutableStateOf("bp") }
     var v1 by rememberSaveable { mutableStateOf("") }
     var v2 by rememberSaveable { mutableStateOf("") }
     var saved by rememberSaveable { mutableStateOf(false) }
     val logs by env.dao.healthLogs().collectAsState(initial = emptyList())
+    val lb = env.profile.weightUnit == "lb"
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
@@ -337,8 +1079,8 @@ fun HealthLogsScreen(env: AppEnv) {
             style = MaterialTheme.typography.displaySmall)
         Text(
             env.primary(
-                "ये नंबर सिर्फ़ रिकॉर्ड के लिए हैं। इनका मतलब अपनी दाई या डॉक्टर से पूछें।",
-                "These numbers are only a record. Ask your midwife or doctor what they mean."
+                "ये नंबर सिर्फ़ रिकॉर्ड के लिए हैं। इनका मतलब अपनी दाई या डॉक्टर से पूछें। वज़न का चार्ट \"वज़न और बढ़त\" में है — दोनों जगह एक ही रिकॉर्ड रहता है।",
+                "These numbers are only a record. Ask your midwife or doctor what they mean. The weight chart is under \"Weight and gain\" — both screens share the same records."
             ),
             style = MaterialTheme.typography.bodyLarge
         )
@@ -352,7 +1094,7 @@ fun HealthLogsScreen(env: AppEnv) {
                 FilterChip(
                     selected = kind == k, onClick = { kind = k; saved = false },
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = SageContainer,
+                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     ),
                     label = { Text(label, style = MaterialTheme.typography.titleMedium) },
                     modifier = Modifier.weight(1f).height(56.dp)
@@ -361,7 +1103,12 @@ fun HealthLogsScreen(env: AppEnv) {
         }
         Spacer(Modifier.height(12.dp))
         when (kind) {
-            "weight" -> FormField(env, "वज़न (किलोग्राम)", "Weight (kg)", v1, numeric = true) { v1 = it }
+            "weight" -> FormField(
+                env,
+                if (lb) "वज़न (lb)" else "वज़न (किलोग्राम)",
+                if (lb) "Weight (lb)" else "Weight (kg)",
+                v1, numeric = true
+            ) { v1 = it }
             "bp" -> {
                 FormField(env, "BP ऊपर वाला", "BP systolic", v1, numeric = true) { v1 = it }
                 FormField(env, "BP नीचे वाला", "BP diastolic", v2, numeric = true) { v2 = it }
@@ -373,16 +1120,26 @@ fun HealthLogsScreen(env: AppEnv) {
             textHindi = env.primary("सहेजें", "Save"),
             textEnglish = env.secondary("सहेजें", "Save"),
             onClick = {
-                val value = v1.toDoubleOrNull()
-                if (value != null) {
+                val raw = v1.toDoubleOrNull()
+                if (raw != null) {
                     env.scope.launch {
-                        env.dao.insertHealthLog(
-                            HealthLog(
-                                dateEpochDay = LocalDate.now().toEpochDay(),
-                                kind = kind, value1 = value,
-                                value2 = v2.toDoubleOrNull()
+                        if (kind == "weight") {
+                            // Canonical kg; one record per date (upsert).
+                            val kg = if (lb) WeightLogic.lbToKg(raw) else raw
+                            val today = LocalDate.now().toEpochDay()
+                            env.dao.deleteWeightOnDate(today)
+                            env.dao.insertHealthLog(
+                                HealthLog(dateEpochDay = today, kind = "weight", value1 = kg)
                             )
-                        )
+                        } else {
+                            env.dao.insertHealthLog(
+                                HealthLog(
+                                    dateEpochDay = LocalDate.now().toEpochDay(),
+                                    kind = kind, value1 = raw,
+                                    value2 = v2.toDoubleOrNull()
+                                )
+                            )
+                        }
                         saved = true; v1 = ""; v2 = ""
                     }
                 }
@@ -404,7 +1161,13 @@ fun HealthLogsScreen(env: AppEnv) {
         }
         logs.forEach { log ->
             val label = when (log.kind) {
-                "weight" -> env.primary("वज़न ${log.value1} किलोग्राम", "Weight ${log.value1} kg")
+                "weight" -> if (lb) env.primary(
+                    "वज़न ${String.format(Locale.US, "%.1f", WeightLogic.kgToLb(log.value1))} lb",
+                    "Weight ${String.format(Locale.US, "%.1f", WeightLogic.kgToLb(log.value1))} lb"
+                ) else env.primary(
+                    "वज़न ${String.format(Locale.US, "%.1f", log.value1)} किलोग्राम",
+                    "Weight ${String.format(Locale.US, "%.1f", log.value1)} kg"
+                )
                 "bp" -> "BP ${log.value1.toInt()}/${log.value2?.toInt() ?: "—"}"
                 else -> env.primary("शुगर ${log.value1.toInt()}", "Sugar ${log.value1.toInt()}")
             }
@@ -522,7 +1285,7 @@ private fun ChipRow(
                     selected = selected == hi,
                     onClick = { onSelect(hi) },
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = SageContainer,
+                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     ),
                     label = { Text(env.primary(hi, en)) },
                     modifier = Modifier.weight(1f).height(56.dp)

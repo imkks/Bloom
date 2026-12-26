@@ -1,19 +1,64 @@
 package com.maasaathi.app.ui.theme
 
-import androidx.compose.runtime.Composable
+import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import com.maasaathi.app.ui.components.LocalReducedMotion
 
-/** Bloom theme. Light-only by design (see Color.kt). */
-@Composable
-fun BloomTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = BloomLightColorScheme,
-        typography = BloomTypography,
-        shapes = BloomShapes,
-        content = content,
-    )
+/** Appearance choice stored in the profile: follow system, or pin one. */
+enum class BloomThemeMode(val storageValue: String) {
+    System("system"), Light("light"), Dark("dark");
+
+    companion object {
+        fun fromStorage(value: String): BloomThemeMode =
+            entries.firstOrNull { it.storageValue == value } ?: System
+    }
 }
 
-/** Legacy name kept for MainActivity. */
+/**
+ * Bloom theme: ivory by day, plum-night after dark (system by default,
+ * Settings can pin light/dark — night use is core for a pregnancy app).
+ * [reducedMotion] comes from the profile and gates every animation in
+ * ui/components/Motion.kt through [LocalReducedMotion].
+ */
 @Composable
-fun MaaSaathiTheme(content: @Composable () -> Unit) = BloomTheme(content)
+fun BloomTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    reducedMotion: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val colorScheme = if (darkTheme) BloomDarkColorScheme else BloomLightColorScheme
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            window.statusBarColor = colorScheme.background.toArgb()
+            window.navigationBarColor = colorScheme.background.toArgb()
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
+    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = BloomTypography,
+            shapes = BloomShapes,
+            content = content,
+        )
+    }
+}
+
+/** Legacy name kept for older call sites. */
+@Composable
+fun MaaSaathiTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    reducedMotion: Boolean = false,
+    content: @Composable () -> Unit,
+) = BloomTheme(darkTheme = darkTheme, reducedMotion = reducedMotion, content = content)

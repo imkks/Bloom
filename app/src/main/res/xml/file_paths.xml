@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Share-sheet access, user-initiated only: rendered week card
+     (cache/shared), export staging (files/export), bump photos the user
+     picks to share (files/bump), temporary camera captures. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+    <files-path name="export" path="export/" />
+    <files-path name="bump" path="bump/" />
+    <cache-path name="bump_camera" path="bump_camera/" />
+</paths>

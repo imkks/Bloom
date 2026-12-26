@@ -38,6 +38,10 @@ interface UltrasoundDao {
     @Query("SELECT * FROM ultrasound_records ORDER BY dateEpochDay DESC, id DESC")
     fun records(): Flow<List<UltrasoundRecord>>
 
+    /** Complete-backup export: every record, no LIMIT. */
+    @Query("SELECT * FROM ultrasound_records ORDER BY dateEpochDay ASC, id ASC")
+    suspend fun exportAll(): List<UltrasoundRecord>
+
     @Insert suspend fun insert(record: UltrasoundRecord): Long
 
     @Update suspend fun update(record: UltrasoundRecord)

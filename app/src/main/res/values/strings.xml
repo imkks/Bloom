@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Bloom</string>
+    <string name="widget_linear_name">Bloom week</string>
+    <string name="widget_linear_description">This week, baby size and days to go</string>
+    <string name="widget_circular_name">Bloom ring</string>
+    <string name="widget_circular_description">Week ring with baby size and days to go</string>
 </resources>

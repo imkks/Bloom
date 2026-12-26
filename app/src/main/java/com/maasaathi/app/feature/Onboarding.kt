@@ -46,7 +46,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.maasaathi.app.data.BloomNotifications
 import com.maasaathi.app.data.PregnancyMath
+import com.maasaathi.app.data.rememberNotificationPermissionRequester
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomHeroVisual
 import com.maasaathi.app.ui.components.BloomWordmark
@@ -58,10 +60,6 @@ import com.maasaathi.app.ui.components.ListenCircleButton
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.OfflineLine
-import com.maasaathi.app.ui.theme.Rosewood
-import com.maasaathi.app.ui.theme.SageContainer
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -94,7 +92,7 @@ fun OnboardingLanguageScreen(env: AppEnv) {
                 Text(
                     "Free · Works offline · No account",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Rosewood,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -128,11 +126,33 @@ fun OnboardingLanguageScreen(env: AppEnv) {
             textHindi = if (selected == "hi") "आगे बढ़ें" else "Continue",
             onClick = {
                 env.updateProfile { it.copy(language = selected) }
-                env.navigate(Route.OnboardingDate)
+                // Lane D: consent gate before the date step.
+                env.navigate(Route.OnboardingConsent)
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        // Lane D: skip/demo — browse a labelled sample week first.
+        TextButton(
+            onClick = {
+                env.updateProfile {
+                    it.copy(
+                        language = selected, demoMode = true, onboarded = false,
+                        dueDateEpochDay = demoDueDate().toEpochDay(),
+                        dateMethod = "demo",
+                    )
+                }
+                env.navigate(Route.Today)
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        ) {
+            Text(
+                if (selected == "hi") "पहले देख लूँ — डेमो (नमूना सप्ताह)"
+                else "Just looking — try the demo (sample week)",
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         OfflineLine(Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(28.dp))
     }
@@ -142,6 +162,9 @@ fun OnboardingLanguageScreen(env: AppEnv) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingDateScreen(env: AppEnv) {
+    // Reminders default on: ask for notification permission as onboarding
+    // finishes (denial is graceful; Settings can re-ask / deep-link).
+    val requestNotifications = rememberNotificationPermissionRequester { }
     var method by rememberSaveable { mutableStateOf("lmp") } // lmp | due | estimate
     var pickedDate by rememberSaveable { mutableStateOf("") } // ISO
     var months by rememberSaveable { mutableIntStateOf(5) }
@@ -258,7 +281,7 @@ fun OnboardingDateScreen(env: AppEnv) {
                                     Text("$m", style = MaterialTheme.typography.titleLarge)
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = SageContainer,
+                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 ),
                                 modifier = Modifier.weight(1f).height(56.dp),
                             )
@@ -320,13 +343,16 @@ fun OnboardingDateScreen(env: AppEnv) {
                         "Please choose a correct date. If you do not know, choose “I don't know yet.”",
                     )
                 } else {
+                    val firstRun = !env.profile.onboarded
                     env.updateProfile {
                         it.copy(
-                            onboarded = true, name = name.trim(),
+                            onboarded = true, name = name.trim(), demoMode = false,
                             dueDateEpochDay = due.toEpochDay(), dateMethod = method,
                         )
                     }
-                    env.navigate(Route.Today)
+                    // Lane D: notification step on first run only;
+                    // changing the date later goes straight back to Today.
+                    env.navigate(if (firstRun) Route.OnboardingNotify else Route.Today)
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -380,7 +406,7 @@ private fun DateField(env: AppEnv, pickedDate: String, onClick: () -> Unit) {
             .semantics {
                 contentDescription = env.primary("तारीख़ चुनें", "Choose date")
             },
-        shape = RoundedCornerShape(14.dp), color = SurfaceContainerLow,
+        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Row(
@@ -393,7 +419,7 @@ private fun DateField(env: AppEnv, pickedDate: String, onClick: () -> Unit) {
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )
-            Icon(MaaIcons.Calendar, contentDescription = null, tint = Rosewood,
+            Icon(MaaIcons.Calendar, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp))
         }
     }
@@ -408,10 +434,10 @@ private fun ChoiceRow(
         modifier = Modifier.fillMaxWidth()
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = title },
-        shape = RoundedCornerShape(20.dp), color = SurfaceWhite,
+        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(
             if (selected) 2.dp else 1.dp,
-            if (selected) Rosewood else MaterialTheme.colorScheme.outlineVariant,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
         ),
         shadowElevation = 0.dp,
     ) {
@@ -430,7 +456,7 @@ private fun ChoiceRow(
                 Spacer(Modifier.width(12.dp))
                 if (selected) {
                     Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                        Surface(shape = CircleShape, color = Rosewood,
+                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.fillMaxSize()) {}
                         Icon(MaaIcons.Check, contentDescription = null,
                             tint = Color.White, modifier = Modifier.size(18.dp))

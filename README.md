@@ -36,7 +36,7 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-- App label `Bloom`, version `2.0.0-bloom` (versionCode 2)
+- App label `Bloom`, version `2.1.0-bloom-parity` (versionCode 3)
 - `applicationId` remains `com.maasaathi.app` internally for this V2 build
   (documented decision; changing it is a fresh-install/migration choice)
 - minSdk 26, target/compileSdk 35, Kotlin 2.0.21, Compose, Room, DataStore,
@@ -47,7 +47,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Stitch project “Bloom — Pregnancy Companion (International)”
 (`595673440788072388`), design system `assets/e8501b3c308f4bbf80ae849816a0ba77`.
 Android translates tokens/components natively (ivory/plum/rosewood/blush/
-sage/apricot-gold, platform Serif display + sans body 17sp, floating pill
+sage/apricot-gold, bundled Playfair Display + Plus Jakarta Sans (OFL, in res/font), body 17sp, floating pill
 navigation, Bloom ring, original Compose/vector hero artwork). Stitch HTML
 is not shipped. Hero imagery is flat vector illustration, not photographic.
 
@@ -87,3 +87,21 @@ RTL-ready layouts (`supportsRtl`), discreet notifications,
 - [ ] Pregnancy-loss and postpartum pathways
 - [ ] Signed release build, privacy policy, data-safety form
 - [ ] Decide final applicationId/package and data-migration story
+
+## Parity release (2.1.0-bloom-parity)
+
+Bloom now covers the original Pregnancy app's offline feature set (see
+parity report in the project notes): kegel trainer (20 levels, exact
+142 day-workouts), bump photo journal with collage, kick/contraction
+depth with history and charts, weight BMI + gain band, journal/mood
+with search/filters/month calendar, birth/loss/postpartum lifecycle,
+user appointments with reminders, legacy `.apt` import/export for
+migrating existing users, complete idempotent backup, CSV x5 export,
+weekly anniversary notifications, home-screen widgets, 58 recipes with
+17-day rotation, exact fruit/dimensions, consent + demo onboarding,
+partner page, doctor/family summary and shareable week card. Design:
+bundled Playfair Display + Plus Jakarta Sans, plum-night dark theme,
+motion language gated by the reduced-motion setting, 34-icon set.
+Still offline: no INTERNET permission, no account/paywall/ads/analytics.
+Content remains original and draft-marked pending clinical review;
+locales remain English + Hindi until native/clinical review per language.

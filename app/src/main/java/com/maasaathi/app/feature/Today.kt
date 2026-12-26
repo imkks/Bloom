@@ -30,7 +30,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.maasaathi.app.content.dailyCardForDate
+import com.maasaathi.app.content.fruitSizeForWeek
 import com.maasaathi.app.content.weekGuides
+import com.maasaathi.app.data.ChecklistState
+import com.maasaathi.app.data.PregnancyCalendar
 import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.data.SupplementLog
 import com.maasaathi.app.ui.components.BloomCard
@@ -46,12 +50,8 @@ import com.maasaathi.app.ui.components.MaaScaffold
 import com.maasaathi.app.ui.components.MaaSecondaryButton
 import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
-import com.maasaathi.app.ui.components.SectionRow
-import com.maasaathi.app.ui.theme.Blush
-import com.maasaathi.app.ui.theme.Rosewood
-import com.maasaathi.app.ui.theme.SageContainer
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
-import com.maasaathi.app.ui.theme.SurfaceWhite
+import com.maasaathi.app.ui.components.QuietRow
+import com.maasaathi.app.ui.components.SectionHeader
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -71,6 +71,13 @@ fun TodayScreen(env: AppEnv) {
     val guide = weekGuides.firstOrNull { it.week == contentWeek } ?: weekGuides.last()
     val nextAnc = PregnancyMath.nextAncContact(due, today)
     val supplements by env.dao.supplements().collectAsState(initial = emptyList())
+    // Lane D: daily ritual completion, persisted streak-free (no guilt).
+    val checklist by env.dao.checklist().collectAsState(initial = emptyList())
+    val ritualId = "ritual:" + today.toEpochDay()
+    val ritualState = checklist.firstOrNull { it.itemId == ritualId }?.done
+    val fruitSize = fruitSizeForWeek(contentWeek)
+    val dailyCard = dailyCardForDate(due, today)
+    val daysLeft = PregnancyCalendar.daysLeft(PregnancyMath.lmpFromDueDate(due), today)
     val takenToday = supplements.firstOrNull { it.dateEpochDay == today.toEpochDay() }?.taken
     val weeksToGo = (40 - displayWeek).coerceAtLeast(0)
 
@@ -105,9 +112,36 @@ fun TodayScreen(env: AppEnv) {
                     Text(
                         if (env.profile.name.isNotBlank())
                             "$greeting, ${env.profile.name}" else greeting,
-                        style = MaterialTheme.typography.displaySmall,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        env.primary(
+                            "सप्ताह $displayWeek, दिन ${days + 1}",
+                            "Week $displayWeek, day ${days + 1}",
+                        ),
+                        style = MaterialTheme.typography.displayMedium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        env.fmtDate(today),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                     Spacer(Modifier.height(8.dp))
+                    Text(
+                        env.fmtDate(today) + " · " + env.primary(
+                            "सप्ताह $displayWeek · दिन ${days + 1}",
+                            "Week $displayWeek · Day ${days + 1}",
+                        ) + " · " + env.primary(
+                            "महीना ${PregnancyCalendar.monthForWeek(displayWeek)}",
+                            "Month ${PregnancyCalendar.monthForWeek(displayWeek)}",
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
                     OfflineLine(
                         text = env.primary(
                             "इस फ़ोन में सुरक्षित", "Saved on this phone",
@@ -130,9 +164,13 @@ fun TodayScreen(env: AppEnv) {
                     Icon(
                         MaaIcons.Settings,
                         contentDescription = env.primary("सेटिंग", "Settings"),
-                        tint = Rosewood, modifier = Modifier.size(26.dp),
+                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp),
                     )
                 }
+            }
+            if (env.profile.demoMode) {
+                Spacer(Modifier.height(16.dp))
+                DemoBanner(env)
             }
             Spacer(Modifier.height(20.dp))
 
@@ -140,11 +178,15 @@ fun TodayScreen(env: AppEnv) {
             Box(Modifier.fillMaxWidth()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(0.62f).align(Alignment.CenterEnd),
-                    shape = RoundedCornerShape(28.dp), color = SurfaceContainerLow,
+                    shape = RoundedCornerShape(
+                        topStart = 160.dp, topEnd = 160.dp,
+                        bottomStart = 28.dp, bottomEnd = 28.dp,
+                    ),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     BloomHeroVisual(
                         modifier = Modifier.fillMaxWidth().padding(6.dp),
-                        variant = 0,
+                        variant = displayWeek % 3,
                     )
                 }
                 BloomRing(
@@ -158,9 +200,10 @@ fun TodayScreen(env: AppEnv) {
                         .offset(y = 6.dp).zIndex(1f),
                 )
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Surface(
-                shape = RoundedCornerShape(999.dp), color = SurfaceWhite,
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp, MaterialTheme.colorScheme.outlineVariant,
                 ),
@@ -172,28 +215,85 @@ fun TodayScreen(env: AppEnv) {
                 },
             ) {
                 Text(
-                    env.primary(
-                        "संभावित तारीख़ ${env.fmtDateShort(due)} · $weeksToGo सप्ताह बाकी",
-                        "Due ${env.fmtDateShort(due)} · $weeksToGo weeks to go",
-                    ),
+                    when {
+                        daysLeft > 0 -> env.primary(
+                            "संभावित तारीख़ ${env.fmtDateShort(due)} · $daysLeft दिन बाकी",
+                            "Due ${env.fmtDateShort(due)} · $daysLeft days to go",
+                        )
+                        daysLeft == 0L -> env.primary(
+                            "आज संभावित तारीख़ है — शिशु किसी भी दिन आ सकता है",
+                            "Today is the due date — baby could arrive any day",
+                        )
+                        else -> env.primary(
+                            "संभावित तारीख़ निकल गई — दाई या डॉक्टर के संपर्क में रहें",
+                            "Past the due date — stay in touch with your midwife or doctor",
+                        )
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                 )
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
 
             // Today's gentle ritual — the one primary action.
-            BloomCard(color = SurfaceWhite, corner = 32) {
+            BloomCard(corner = 32) {
                 Text(
                     env.primary("आज का छोटा-सा काम", "Today's gentle ritual"),
-                    style = MaterialTheme.typography.labelMedium, color = Rosewood,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     env.primary(guide.careActionHi, guide.careActionEn),
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Spacer(Modifier.height(16.dp))
+                if (ritualState == true) {
+                    Text(
+                        env.primary("आज हो गया ✓ आराम भी देखभाल है।", "Done today ✓ Rest is care too."),
+                        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                } else if (ritualState == false) {
+                    Text(
+                        env.primary(
+                            "कोई बात नहीं — जब मन करे, या आज आराम ही सही।",
+                            "No problem — whenever you like, or rest today instead.",
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    MaaPrimaryButton(
+                        textHindi = env.primary("हो गया", "Done"),
+                        icon = MaaIcons.Check,
+                        onClick = {
+                            env.scope.launch {
+                                env.dao.upsertChecklist(
+                                    ChecklistState(ritualId, true, System.currentTimeMillis())
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    MaaSecondaryButton(
+                        textHindi = env.primary("बाद में", "Later"),
+                        onClick = {
+                            env.scope.launch {
+                                env.dao.upsertChecklist(
+                                    ChecklistState(ritualId, false, System.currentTimeMillis())
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
                 MaaSecondaryButton(
                     textHindi = env.primary("इस सप्ताह के बारे में पढ़ें", "Read about this week"),
                     icon = MaaIcons.Learn,
@@ -204,12 +304,12 @@ fun TodayScreen(env: AppEnv) {
             Spacer(Modifier.height(16.dp))
 
             // Baby this week — blush editorial card with audio.
-            BloomCard(color = Blush.copy(alpha = 0.55f), corner = 28) {
+            BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 28) {
                 Text(
                     env.primary(guide.babySizeHi, guide.babySizeEn),
                     style = MaterialTheme.typography.titleLarge,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     env.primary(guide.babyHi, guide.babyEn),
                     style = MaterialTheme.typography.bodyLarge,
@@ -223,16 +323,34 @@ fun TodayScreen(env: AppEnv) {
                         )
                     },
                     labelHindi = env.primary("सुनें", "Listen"),
-                    durationText = env.primary("2 मिनट", "2 min"),
+                    durationText = env.listenDuration(
+                        "इस सप्ताह आपका शिशु। ${guide.babySizeHi}। ${guide.babyHi} ${guide.bodyHi}",
+                        "Your baby this week. ${guide.babySizeEn}. ${guide.babyEn} ${guide.bodyEn}",
+                    ),
                 )
             }
             Spacer(Modifier.height(16.dp))
 
+            // Lane D: fruit-size visual with data-true dimensions.
+            if (fruitSize != null) {
+                FruitSizeCard(env, fruitSize)
+                Spacer(Modifier.height(16.dp))
+            }
+
+            // Lane D: today's card (week_day selection), like/save/share.
+            Text(
+                env.primary("आज का कार्ड", "Today's card"),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Spacer(Modifier.height(10.dp))
+            WeekCardView(env, dailyCard, tone = PillTone.Apricot)
+            Spacer(Modifier.height(16.dp))
+
             // Next appointment — sage-tinted, one Prepare action.
-            BloomCard(color = SageContainer.copy(alpha = 0.55f), corner = 28) {
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(MaaIcons.Calendar, tone = PillTone.Sage)
-                    Spacer(Modifier.width(14.dp))
+                    IconBadge(MaaIcons.Calendar, tone = PillTone.Apricot)
+                    Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             env.primary("अगली जाँच", "Next appointment"),
@@ -272,10 +390,13 @@ fun TodayScreen(env: AppEnv) {
             Spacer(Modifier.height(16.dp))
 
             // Supplement — compact white row card with Done / Later.
-            BloomCard(color = SurfaceWhite, corner = 24) {
+            BloomCard(corner = 24) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(MaaIcons.Care, tone = PillTone.Sage)
-                    Spacer(Modifier.width(14.dp))
+                    IconBadge(
+                        MaaIcons.Pill,
+                        tone = if (takenToday == true) PillTone.Sage else PillTone.Neutral,
+                    )
+                    Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             env.primary("दी गई आयरन की गोली", "Prescribed iron tablet"),
@@ -295,7 +416,7 @@ fun TodayScreen(env: AppEnv) {
                         )
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -327,28 +448,38 @@ fun TodayScreen(env: AppEnv) {
             }
             Spacer(Modifier.height(16.dp))
 
-            SectionRow(
-                titleHindi = env.primary("इस सप्ताह आपका शरीर", "Your body this week"),
+            Spacer(Modifier.height(16.dp))
+            SectionHeader(env.primary("और आज के लिए", "Also today"))
+            QuietRow(
+                title = env.primary("इस सप्ताह आपका शरीर", "Your body this week"),
                 subtitle = env.primary(guide.bodyHi, guide.bodyEn),
-                icon = MaaIcons.Leaf, tone = PillTone.Sage,
-                cardColor = SurfaceContainerLow,
+                icon = MaaIcons.Leaf,
                 onClick = { env.openWeek(contentWeek) },
             )
-            SectionRow(
-                titleHindi = env.primary("आपके साथी के लिए एक काम", "One task for your birth partner"),
+            QuietRow(
+                title = env.primary("आपके साथी के लिए एक काम", "One task for your birth partner"),
                 subtitle = env.primary(guide.familyTaskHi, guide.familyTaskEn),
-                icon = MaaIcons.Care, tone = PillTone.Blush,
-                onClick = { env.openWeek(contentWeek) },
+                icon = MaaIcons.Partner,
+                onClick = { env.navigate(Route.Partner) },
             )
-            SectionRow(
-                titleHindi = env.primary("खतरे के लक्षण पहचानें", "Know the signs that need care now"),
+            QuietRow(
+                title = env.primary("डॉक्टर / परिवार के लिए सारांश", "Summary for doctor / family"),
+                subtitle = env.primary(
+                    "जाँच पर दिखाने के लिए — साझा करना आपके हाथ में है।",
+                    "To show at a check-up — sharing is up to you.",
+                ),
+                icon = MaaIcons.Journal,
+                onClick = { env.navigate(Route.DoctorSummary) },
+            )
+            QuietRow(
+                title = env.primary("खतरे के लक्षण पहचानें", "Know the signs that need care now"),
                 subtitle = env.primary(
                     "खून आए, तेज़ सिरदर्द हो या शिशु की हलचल कम लगे, तो इंतज़ार न करें।",
                     "If there is bleeding, a severe headache, or your baby moves less, do not wait.",
                 ),
-                icon = MaaIcons.Warning, tone = PillTone.Apricot,
-                cardColor = SurfaceContainerLow,
+                icon = MaaIcons.Warning,
                 onClick = { env.navigate(Route.Danger) },
+                showDivider = false,
             )
             Spacer(Modifier.height(16.dp))
         }
