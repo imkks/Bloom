@@ -115,4 +115,16 @@ class RichResourcesTest {
             }
         }
     }
+
+    @Test
+    fun cloudflareCdnUrls_areConfiguredAndWellFormed() {
+        assertEquals(
+            "https://bloom-media.evertraillabs.in/v1/days/day1.webp",
+            com.maasaathi.app.ui.components.BloomMedia.remoteUrl("days/day1.webp"),
+        )
+        assertEquals(
+            "https://bloom-media.evertraillabs.in/v1/meal_plan/mp_bf_01.webp",
+            com.maasaathi.app.ui.components.BloomMedia.remoteUrl("/meal_plan/mp_bf_01.webp"),
+        )
+    }
 }

@@ -1,13 +1,15 @@
-# Bloom Media Assets & Cloudflare R2 Offload Guide
+# Bloom Media Assets & Cloudflare R2 Architecture
 
-All high- and medium-value media assets are currently bundled **locally** in
-`app/src/main/assets/media/` so everything works out-of-the-box in local debug
-and offline builds, with **zero `INTERNET` permission** required today.
+Bloom splits media into two tiers managed by
+[BloomMedia.kt](../app/src/main/java/com/maasaathi/app/ui/components/BloomMedia.kt):
 
-They are intentionally split into two tiers under `BloomMedia`
-([BloomMedia.kt](../app/src/main/java/com/maasaathi/app/ui/components/BloomMedia.kt))
-so moving the heavy ~22 MB folder to **Cloudflare R2** later takes minutes
-and requires zero UI refactors.
+- **Core tier (`MediaTier.Core`)** — ~2.1 MB bundled directly in
+  `app/src/main/assets/media/core/` so Baby Studio, Week Guide, Ultrasound 2D/3D,
+  and Baby Names flags render immediately offline on first launch.
+- **CDN tier (`MediaTier.Cdn`)** — 548 WebP files (20.73 MB) hosted on
+  **Cloudflare R2** (`https://bloom-media.evertraillabs.in/v1`), fetched on-demand
+  via read-only GET requests and cached on-device under `context.cacheDir/bloom_cdn/`
+  so viewed images work offline with zero user data leaving the device.
 
 ---
 
@@ -59,53 +61,30 @@ and baby names always work offline:
 
 ---
 
-## 2. How to Push `media/cdn/` to Cloudflare R2
+## 2. Live Cloudflare R2 Bucket (Uploaded & Verified)
 
-### Step A — Create an R2 bucket & connect a custom domain
-1. In the Cloudflare Dashboard → **R2 Object Storage** → **Create bucket** (e.g., `bloom-media`).
-2. Under bucket **Settings → Public Access → Custom Domains**, attach e.g. `media.yourdomain.com`.
-3. Add a Cloudflare Cache Rule for `media.yourdomain.com/v1/*`:
-   - `Cache-Control: public, max-age=31536000, immutable`
+All **548 CDN WebP files (20.73 MB)** have already been uploaded to Cloudflare R2
+with `Content-Type: image/webp` and `Cache-Control: public, max-age=31536000, immutable`:
 
-### Step B — Upload `app/src/main/assets/media/cdn/` to `/v1/`
-**Option 1 — Using `rclone` (fastest for 548 files):**
+- **Bucket:** `bloom-media` (APAC, Standard storage class)
+- **Custom Domain (recommended):** `https://bloom-media.evertraillabs.in/v1` (SSL active)
+- **Managed `r2.dev` URL:** `https://pub-a955d15569a049f99b39f1fb00b092f4.r2.dev/v1`
+- **Verified counts in R2:** `v1/days` (295), `v1/meal_plan` (130), `v1/guide` (48), `v1/belly` (38), `v1/baby_size` (37)
+
+Example live object URL:
+`https://bloom-media.evertraillabs.in/v1/days/day1.webp`
+
+### Future re-uploads (optional)
+If you add or replace images later, sync `app/src/main/assets/media/cdn/` to `bloom-media/v1/`:
 ```bash
-# Configure once: rclone config (type: s3, provider: Cloudflare)
 rclone copy app/src/main/assets/media/cdn/ r2:bloom-media/v1/ \
   --header-upload "Cache-Control: public, max-age=31536000, immutable" \
   --transfers 16 --progress
 ```
 
-**Option 2 — Using AWS CLI (S3-compatible endpoint):**
-```bash
-aws s3 sync app/src/main/assets/media/cdn/ s3://bloom-media/v1/ \
-  --endpoint-url "https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com" \
-  --cache-control "public, max-age=31536000, immutable" \
-  --content-type "image/webp"
-```
-
-*(Optional bandwidth tip: `media/cdn/days/*.webp` are currently 1200×800.
-Downscaling them to 720px wide WebP Q75 before uploading cuts R2 storage &
-mobile download bandwidth by ~50% with no visible loss on phone screens.)*
-
-### Step C — Remove local CDN files & flip Bloom to Cloudflare R2
-1. Delete the local mirror (~22 MB removed from APK immediately):
-   ```bash
-   rm -rf app/src/main/assets/media/cdn
-   ```
-2. In `app/src/main/AndroidManifest.xml`, add:
-   ```xml
-   <uses-permission android:name="android.permission.INTERNET" />
-   ```
-   *(Update privacy/store copy to note that internet is used strictly for
-   read-only illustration downloads with zero user data or analytics sent.)*
-3. In `app/src/main/java/com/maasaathi/app/ui/components/BloomMedia.kt`:
-   - Set `const val CDN_BASE_URL: String = "https://media.yourdomain.com/v1"`
-   - In `BloomMedia.loadBitmap()`, when `tier == MediaTier.Cdn && CDN_BASE_URL.isNotBlank()`:
-     check `File(context.cacheDir, "cdn/$clean")` first; if absent, download from
-     `remoteUrl(clean)` via `HttpURLConnection` (or Coil) into `cacheDir`, then
-     decode with `decodeSampledFromFile(...)`!
-   - Because `BloomMediaImage` already passes `MediaTier.Core` vs `MediaTier.Cdn`
-     and provides graceful fallbacks everywhere, **zero screen code needs to change**.
-4. Update `RichResourcesTest.kt` to skip the local `media/cdn` file-existence
-   check once `assets/media/cdn/` has been deleted.
+### Cutover Status — Complete
+- Local `app/src/main/assets/media/cdn/` mirror removed (~22 MB off APK).
+- `BloomMedia.CDN_BASE_URL` set to `https://bloom-media.evertraillabs.in/v1` with
+  atomic on-device disk caching (`cacheDir/bloom_cdn/`) and offline fallbacks.
+- `android.permission.INTERNET` enabled in `AndroidManifest.xml` strictly for
+  read-only static image downloads.

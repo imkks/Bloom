@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Offline-first guarantee: deliberately NO android.permission.INTERNET.
-         No account, ads, analytics, or remote config. All data stays on device. -->
+    <!-- Privacy-first offline architecture: zero accounts, ads, analytics, or user
+         telemetry. INTERNET is used strictly for read-only static WebP illustration
+         downloads from Cloudflare R2 (bloom-media.evertraillabs.in), cached on device. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Standard permission to re-arm local reminders/widgets after reboot.
          The receiver only reschedules on-device work; nothing is sent anywhere. -->
