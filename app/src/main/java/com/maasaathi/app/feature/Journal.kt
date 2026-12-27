@@ -127,14 +127,14 @@ fun JournalScreen(env: AppEnv) {
     ) {
         LaneBHeader(
             env, "मेरी डायरी", "My journal",
-            "नोट, मनोदशा और लक्षण — सिर्फ़ इस फ़ोन में, आपके शब्दों में।",
-            "Notes, moods and symptoms — only on this phone, in your own words."
+            "नोट · मनोदशा · लक्षण — आपके शब्दों में",
+            "Notes · moods · symptoms — your words"
         )
 
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text(env.primary("नोट खोजें", "Search your notes")) },
+            label = { Text(env.primary("खोजें", "Search")) },
             placeholder = {
                 Text(env.primary("शब्द या तारीख़ लिखें…", "Type a word or a date…"))
             },
@@ -170,8 +170,8 @@ fun JournalScreen(env: AppEnv) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         env.primary(
-                            "फ़िल्टर लगा है — ${visible.size} प्रविष्टियाँ दिख रही हैं।",
-                            "Filters on — showing ${visible.size} entries."
+                            "फ़िल्टर चालू · ${visible.size} प्रविष्टियाँ",
+                            "Filters on · ${visible.size} entries"
                         ),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f)
@@ -262,7 +262,7 @@ fun JournalScreen(env: AppEnv) {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             env.primary(
-                                "एक पंक्ति भी काफ़ी है — कैसा लग रहा है, क्या हुआ, क्या याद रखना है।",
+                                "एक पंक्ति भी काफ़ी है।",
                                 "One line is enough — how you feel, what happened, what to remember."
                             ),
                             style = MaterialTheme.typography.bodyLarge
@@ -284,7 +284,7 @@ fun JournalScreen(env: AppEnv) {
                     EmptyState(
                         titleHindi = env.primary("अभी कोई प्रविष्टि नहीं", "Nothing here yet"),
                         messageHindi = env.primary(
-                            "पहला नोट, मनोदशा या लक्षण जोड़ें — यह आपकी अपनी डायरी है।",
+                            "पहला नोट जोड़ें।",
                             "Add your first note, mood or symptom — this is your own diary."
                         ),
                         actionHindi = env.primary("प्रविष्टि जोड़ें", "Add an entry"),
@@ -320,8 +320,8 @@ fun JournalScreen(env: AppEnv) {
         Spacer(Modifier.height(8.dp))
         OfflineLine(
             text = env.primary(
-                "सिर्फ़ इस फ़ोन में सहेजा गया · इंटरनेट के बिना चलता है",
-                "Saved on this phone · Works without internet"
+                "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
+                "Your records stay on this phone. Illustrations download once, then work offline."
             )
         )
         Spacer(Modifier.height(28.dp))

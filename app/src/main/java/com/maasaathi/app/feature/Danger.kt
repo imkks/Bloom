@@ -84,19 +84,19 @@ fun DangerScreen(env: AppEnv) {
             labelHindi = env.primary("आपातकालीन सेवा", "Emergency services"),
             numberText = contact("ambulance")?.phone?.ifBlank { null }
                 ?: env.primary(
-                    "तुरंत चिकित्सा मदद · अपना स्थानीय नंबर तैयारी में जोड़ें",
-                    "Immediate medical help · add your local number in Prepare",
+                    "अपना स्थानीय नंबर तैयारी में जोड़ें",
+                    "Add your local number in Prepare",
                 ),
             urgent = true, callWord = callWord,
             onClick = { contact("ambulance")?.phone?.let { env.call(it) }
-                ?: env.navigate(Route.Prepare) },
+                ?: env.navigatePush(Route.Prepare) },
         )
         CallRow(
             labelHindi = env.primary("दाई या डॉक्टर", "Midwife or doctor"),
             numberText = contact("asha")?.phone?.ifBlank { null } ?: notSaved,
             callWord = callWord,
             onClick = { contact("asha")?.phone?.let { env.call(it) }
-                ?: env.navigate(Route.Prepare) },
+                ?: env.navigatePush(Route.Prepare) },
         )
         CallRow(
             labelHindi = env.primary("अस्पताल", "Hospital"),
@@ -104,14 +104,23 @@ fun DangerScreen(env: AppEnv) {
                 ?: env.profile.facilityName.ifBlank { notSaved },
             callWord = callWord,
             onClick = { contact("facility")?.phone?.let { env.call(it) }
-                ?: env.navigate(Route.Prepare) },
+                ?: env.navigatePush(Route.Prepare) },
         )
         CallRow(
             labelHindi = env.primary("जन्म साथी", "Birth partner"),
             numberText = contact("family")?.phone?.ifBlank { null } ?: notSaved,
             callWord = callWord, sagePill = true,
             onClick = { contact("family")?.phone?.let { env.call(it) }
-                ?: env.navigate(Route.Prepare) },
+                ?: env.navigatePush(Route.Prepare) },
+        )
+        Spacer(Modifier.height(14.dp))
+        SectionRow(
+            titleHindi = env.primary("आपातकालीन कार्ड", "Emergency card"),
+            subtitle = env.primary(
+                "अस्पताल और रक्त समूह दिखाएँ",
+                "Show your hospital and blood group",
+            ),
+            onClick = { env.navigate(Route.EmergencyCard) },
         )
         Spacer(Modifier.height(14.dp))
 
@@ -133,7 +142,7 @@ fun DangerScreen(env: AppEnv) {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            env.primary("लक्षण दबाएँ, आवाज़ में सुनाई देगा।", "Tap a sign to hear it aloud."),
+            env.primary("दबाएँ = सुनें", "Tap = hear it"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -227,8 +236,8 @@ fun DangerScreen(env: AppEnv) {
         Spacer(Modifier.height(16.dp))
         Text(
             env.primary(
-                "Bloom बीमारी की पहचान नहीं कर सकता। लक्षण हो, तो तुरंत मदद लें। रिपोर्टें ढूँढने में देर न करें।",
-                "Bloom cannot diagnose. If you are unsure, seek care. Do not delay while looking for reports.",
+                "Bloom बीमारी नहीं पहचान सकता। शक हो तो तुरंत मदद लें — रिपोर्टों के लिए देर न करें।",
+                "Bloom cannot diagnose. If in doubt, seek care now — do not delay for reports.",
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -32,6 +32,14 @@ enum class Route {
 }
 
 /**
+ * One-shot navigation preselection for search deep-links (Lane D).
+ * The search screen sets exactly one field, then navigates; the target
+ * screen consumes the value and clears it back to null. Process-local
+ * only — never persisted, never part of backup.
+ */
+object NavPreselect { var guideId: String? = null; var faqQuery: String? = null; var questionKey: String? = null; var nameQuery: String? = null; var mealQuery: String? = null }
+
+/**
  * Bloom environment. English is the default language; Hindi applies only
  * when the user explicitly chose it (profile.language == "hi"). Further
  * languages are coming soon and never silently select Hindi.
@@ -60,7 +68,13 @@ class AppEnv(
     val openWeek: (Int) -> Unit,
     val openTopic: (String) -> Unit,
     /** Lane D: open the full recipe detail screen by recipe id. */
-    val openRecipe: (String) -> Unit = {}
+    val openRecipe: (String) -> Unit = {},
+    /** Push even a tab route, so back returns here (Danger → Prepare). */
+    val navigatePush: (Route) -> Unit = navigate,
+    /** Clear history and land on [Route] (delete-all, stop, leave demo). */
+    val resetTo: (Route) -> Unit = navigate,
+    /** Increments when the current tab is tapped again: scroll to top. */
+    val reselectTick: Int = 0,
 ) {
     val hindi: Boolean get() = profile.language == "hi"
 

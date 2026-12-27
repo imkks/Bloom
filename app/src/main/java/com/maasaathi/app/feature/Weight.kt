@@ -106,8 +106,8 @@ fun WeightScreen(env: AppEnv) {
             style = MaterialTheme.typography.displaySmall)
         Text(
             env.primary(
-                "गर्भावस्था से पहले के वज़न और लंबाई से एक सामान्य बढ़त-सीमा बनती है। यह सिर्फ़ जानकारी है — आपके लिए सही सलाह आपकी दाई या डॉक्टर ही दे सकते हैं।",
-                "Your pre-pregnancy weight and height give a general gain range. This is information only — your midwife or doctor can advise what is right for you."
+                "पहले का वज़न + लंबाई = सामान्य सीमा। सिर्फ़ जानकारी — सही सलाह दाई/डॉक्टर से।",
+                "Pre-pregnancy weight + height = a general range. Information only — your midwife or doctor advises you."
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -239,7 +239,7 @@ fun WeightScreen(env: AppEnv) {
                 }
                 Text(
                     env.primary(
-                        "सीमा से बाहर होना अपने आप में कोई समस्या नहीं है। अपनी अगली जाँच में इस बारे में पूछें।",
+                        "सीमा से बाहर = अपने आप समस्या नहीं। अगली जाँच में पूछें।",
                         "Being outside the range is not by itself a problem. Ask about it at your next check-up."
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -315,7 +315,7 @@ fun WeightScreen(env: AppEnv) {
             )
             Text(
                 env.primary(
-                    "एक तारीख़ का एक ही रिकॉर्ड रहता है — उसी तारीख़ पर फिर सहेजने से पुराना बदल जाता है।",
+                    "एक तारीख़, एक रिकॉर्ड — फिर सहेजने से बदल जाता है।",
                     "One record per date — saving again on the same date replaces the old one."
                 ),
                 style = MaterialTheme.typography.bodyMedium,
@@ -372,7 +372,7 @@ fun WeightScreen(env: AppEnv) {
         Spacer(Modifier.height(8.dp))
         Text(
             env.primary(
-                "यह सीमा BMI पर आधारित सामान्य जानकारी है, चिकित्सकीय सलाह नहीं। यह सामग्री मसौदा है और चिकित्सकीय समीक्षा बाकी है।",
+                "BMI आधारित सामान्य जानकारी, चिकित्सकीय सलाह नहीं। मसौदा — समीक्षा बाकी।",
                 "This range is general BMI-based information, not medical advice. This content is a draft pending clinical review."
             ),
             style = MaterialTheme.typography.bodyMedium,

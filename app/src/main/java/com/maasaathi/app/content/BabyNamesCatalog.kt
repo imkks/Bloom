@@ -5,8 +5,8 @@ import com.maasaathi.app.data.JsonMini
 import com.maasaathi.app.data.JsonValue
 
 /**
- * High-reach offline Baby Names catalog (5,650+ curated international + Indian
- * names bundled in assets/data/baby_names.json, ~276 KB uncompressed).
+ * Offline baby-names catalog: 12,498 names bundled in
+ * assets/data/baby_names.json (~635 KB uncompressed).
  *
  * Pure Kotlin parsing via [JsonMini] so unit tests exercise the exact same
  * parser as Android runtime with zero external dependencies.

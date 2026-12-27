@@ -4,8 +4,7 @@ package com.maasaathi.app.content
  * Rich offline Explore content:
  *  1. 6-theme Weekly Quick Tips (weeks 4..40, 222 original micro-tips, EN + HI)
  *  2. Searchable Pregnancy FAQ Hub (36 original Q&As across 6 categories, EN + HI)
- *  3. Illustrated Guides data (8 Labour & Birth Positions + 6 Breastfeeding Holds)
- *     with clean artwork placeholder slots ready for custom illustrations later.
+ *  3. Illustrated Guides data (8 labour positions + 6 breastfeeding holds).
  *
  * Original Bloom draft content — clinical & language review required.
  */
@@ -117,7 +116,7 @@ private val didYouKnowTips: List<Pair<String, String>> = listOf(
     "केवल लगभग 4–5% शिशु ठीक संभावित प्रसव तारीख़ पर जन्म लेते हैं — अधिकतर कुछ दिन पहले या बाद आते हैं।" to
         "Only around 4–5% of babies arrive on their exact due date — most arrive a little earlier or later.",
     "जन्म के बाद पहला गाढ़ा पीला दूध (कोलोस्ट्रम) बूंद-बूंद में शिशु के लिए अनमोल सुरक्षा देता है।" to
-        "Colostrum — the first thick golden milk — comes in small drops packed with newborn protection.",
+        "Colostrum — the first thick golden milk — comes in small drops, rich in protection.",
     "शिशु गर्भ में ही एम्नियोटिक तरल के ज़रिए आपके खाने के हल्के स्वादों का अनुभव करने लगता है।" to
         "Through amniotic fluid, baby experiences subtle hints of flavours from the foods you eat.",
     "तीसरी तिमाही में शिशु को हल्की हिचकियाँ आ सकती हैं, जो पेट में नियमित थपथपाहट जैसी लगती हैं।" to
@@ -125,7 +124,7 @@ private val didYouKnowTips: List<Pair<String, String>> = listOf(
     "त्वचा-से-त्वचा संपर्क जन्म के तुरंत बाद शिशु के तापमान, साँस और धड़कन को स्थिर रखने में मदद करता है।" to
         "Immediate skin-to-skin contact helps steady a newborn's warmth, breathing, and heart rate.",
     "प्रसव के बाद शरीर को पूरी तरह सँभलने में कई महीने लगते हैं — धीरे-धीरे आराम करना ही सही गति है।" to
-        "Postnatal healing takes months, not days — gentle rest and steady nourishment are real care.",
+        "Healing after birth takes months — rest, and nourish steadily.",
 )
 
 // ---------------------------------------------------------------------------
@@ -156,7 +155,7 @@ val pregnancyFaqs: List<FaqItem> = listOf(
         "क्या शुरुआती गर्भावस्था में हल्की ऐंठन सामान्य है?",
         "Is mild cramping normal in early pregnancy?",
         "गर्भाशय के फैलने से हल्का खिंचाव या मंद ऐंठन आम हो सकती है। लेकिन अगर दर्द तेज़ हो, एक तरफ़ लगातार हो, या ख़ून, चक्कर या बुख़ार के साथ हो तो तुरंत चिकित्सक को दिखाएँ।",
-        "Mild pulling or dull cramps can happen as the womb expands. However, seek urgent care if pain is severe, persistent on one side, or comes with bleeding, dizziness, or fever."),
+        "Mild pulling or dull cramps can happen as the womb expands. Seek urgent care if pain is severe, one-sided and persistent, or comes with bleeding, dizziness or fever."),
     FaqItem("faq_sym_2", FaqCategory.Symptoms,
         "जी मिचलाना कब तक रहता है और क्या मदद करता है?",
         "How long does morning sickness last, and what helps?",
@@ -171,7 +170,7 @@ val pregnancyFaqs: List<FaqItem> = listOf(
         "सीने में जलन (हार्टबर्न) क्यों होती है?",
         "Why does heartburn get worse in pregnancy?",
         "हार्मोन पाचन की मांसपेशियों को ढीला करते हैं और बढ़ता गर्भाशय पेट पर दबाव डालता है। छोटे भोजन लें, सोने से 2 घंटे पहले खा लें और ज़्यादा मसालेदार या तला भोजन कम करें।",
-        "Hormones relax the valve at the top of the stomach while the growing womb presses upward. Eating smaller meals, finishing dinner 2 hours before lying down, and limiting spicy or greasy foods can help."),
+        "Hormones relax the stomach valve; the growing womb presses up. Smaller meals, dinner 2 hours before lying down, and less spicy or greasy food can help."),
     FaqItem("faq_sym_5", FaqCategory.Symptoms,
         "शिशु की हलचल कब महसूस होती है?",
         "When will I first feel my baby move?",
@@ -203,7 +202,7 @@ val pregnancyFaqs: List<FaqItem> = listOf(
         "क्या शाकाहारी भोजन से पर्याप्त प्रोटीन व आयरन मिल सकता है?",
         "Can a vegetarian diet provide enough protein and iron?",
         "हाँ — दालें, राजमा, छोले, सोया/पनीर, दूध-दही, मूंगफली, तिल, हरी सब्ज़ियाँ और विटामिन C वाले फल मिलकर बढ़िया पोषण देते हैं। डॉक्टर की बताई आयरन व B12 सलाह मानें।",
-        "Yes — lentils, beans, chickpeas, soy/paneer, dairy, nuts, seeds, leafy greens paired with vitamin C fruit cover needs well alongside any supplements your clinician advises."),
+        "Yes — lentils, beans, chickpeas, soy/paneer, dairy, nuts, seeds and greens with vitamin C fruit cover needs well, plus any supplements your clinician advises."),
     FaqItem("faq_food_5", FaqCategory.Food,
         "कच्चे पपीते या अनानास के बारे में क्या सच है?",
         "What about papaya or pineapple in pregnancy?",
@@ -230,7 +229,7 @@ val pregnancyFaqs: List<FaqItem> = listOf(
         "क्या गर्भावस्था में यात्रा करना सुरक्षित है?",
         "Is travelling safe during pregnancy?",
         "स्वस्थ गर्भावस्था में दूसरी तिमाही अक्सर यात्रा के लिए सबसे आरामदायक होती है। हर 1–2 घंटे में पैर हिलाएँ, पानी पिएँ, सीट बेल्ट पेट के नीचे बाँधें और अपनी रिपोर्टें साथ रखें।",
-        "In an uncomplicated pregnancy, the second trimester is often most comfortable for travel. Move your legs every 1–2 hours, stay hydrated, wear a seatbelt low under the bump, and carry your records."),
+        "In an uncomplicated pregnancy, the second trimester is often easiest for travel. Move your legs every 1–2 hours, drink water, wear the seatbelt low under the bump, carry your records."),
     FaqItem("faq_slp_4", FaqCategory.Sleep,
         "कमर दर्द में क्या सुरक्षित राहत देता है?",
         "What safely eases pregnancy back pain?",
@@ -345,7 +344,7 @@ val pregnancyFaqs: List<FaqItem> = listOf(
 )
 
 // ---------------------------------------------------------------------------
-// Illustrated Guides (with clean Artwork Placeholder slots)
+// Illustrated Guides
 // ---------------------------------------------------------------------------
 
 enum class GuideDeckKind(val key: String, val titleHi: String, val titleEn: String) {
@@ -362,9 +361,6 @@ data class IllustratedGuideStep(
     val whenHelpfulEn: String,
     val howToHi: String,
     val howToEn: String,
-    /** Explicit artwork placeholder descriptor for future custom illustration. */
-    val placeholderSpecEn: String,
-    val placeholderSpecHi: String,
 )
 
 val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
@@ -375,8 +371,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "शुरुआती और सक्रिय प्रसव में गुरुत्वाकर्षण की मदद के लिए", "Helpful in early and active labour to work with gravity",
         "दीवार, बिस्तर या जन्म साथी के कंधों पर हाथ रखकर हल्के से आगे झुकें और कूल्हों को धीरे-धीरे हिलाएँ।",
         "Rest your hands on a wall, bed, or your birth partner's shoulders, lean forward softly, and sway your hips.",
-        "Illustration slot: Upright mother leaning gently against partner",
-        "चित्र स्थान: साथी के सहारे आगे झुकी खड़ी मुद्रा",
     ),
     IllustratedGuideStep(
         "lab_pos_2", GuideDeckKind.LabourPositions,
@@ -384,8 +378,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "शुरुआती प्रसव में लय बनाने और तनाव कम करने के लिए", "Helpful in early labour to ease tension and stay rhythmic",
         "कमरे में धीरे-धीरे टहलें और संकुचन आने पर रुककर किसी सहारे के साथ गहरी साँस लें।",
         "Walk gently around the room, pausing to lean and breathe steadily whenever a contraction rises.",
-        "Illustration slot: Mother walking slowly with supportive hand on belly",
-        "चित्र स्थान: धीरे टहलती और साँस लेती मुद्रा",
     ),
     IllustratedGuideStep(
         "lab_pos_3", GuideDeckKind.LabourPositions,
@@ -393,8 +385,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "कमर के निचले हिस्से में दर्द कम करने के लिए", "Often eases lower-back pressure during contractions",
         "चटाई या बिस्तर पर घुटनों के नीचे नरम तकिया रखें, हथेलियों या कोहनियों पर वज़न बाँटें और धीरे से कूल्हे झुलाएँ।",
         "Cushion your knees on a mat or bed, rest on hands or forearms, and gently rock your hips back and forth.",
-        "Illustration slot: All-fours position on cushioned mat",
-        "चित्र स्थान: गद्देदार चटाई पर हाथों-घुटनों की मुद्रा",
     ),
     IllustratedGuideStep(
         "lab_pos_4", GuideDeckKind.LabourPositions,
@@ -402,8 +392,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "श्रोणि को खुला और गतिशील रखने के लिए", "Keeps the pelvis open and gently mobile",
         "पैरों को ज़मीन पर मज़बूती से टिकाकर बॉल पर बैठें और छोटे गोलाकार या आगे-पीछे हल्के झूलें।",
         "Sit upright with both feet flat and steady on the floor, making slow figure-eight or circular hip movements.",
-        "Illustration slot: Seated on birthing ball with steady feet",
-        "चित्र स्थान: बर्थिंग बॉल पर सीधी बैठी मुद्रा",
     ),
     IllustratedGuideStep(
         "lab_pos_5", GuideDeckKind.LabourPositions,
@@ -411,8 +399,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "थकान होने पर कमर को आराम और मालिश के लिए", "Great when tired and for gentle back massage",
         "कुर्सी की पीठ पर तकिया रखकर आगे झुकें ताकि साथी आपकी पीठ के निचले हिस्से की हल्की मालिश कर सकें।",
         "Straddle or face a padded chair back with a pillow, resting your arms forward so your partner can massage your lower back.",
-        "Illustration slot: Seated leaning forward over pillowed chair",
-        "चित्र स्थान: तकिए के सहारे आगे झुकी बैठी मुद्रा",
     ),
     IllustratedGuideStep(
         "lab_pos_6", GuideDeckKind.LabourPositions,
@@ -420,8 +406,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "संकुचन के बीच आराम और एपिड्यूरल के साथ भी उपयोगी", "Restful between contractions and usable with an epidural",
         "अपनी पसंद की करवट पर लेटें और ऊपरी घुटने व टखने के बीच एक मोटा तकिया रखकर श्रोणि को खुला रखें।",
         "Lie on your side with a firm pillow supporting your upper knee and ankle to keep your hips relaxed and open.",
-        "Illustration slot: Side-lying mother with pillow between knees",
-        "चित्र स्थान: घुटनों के बीच तकिया रखकर करवट मुद्रा",
     ),
     IllustratedGuideStep(
         "lab_pos_7", GuideDeckKind.LabourPositions,
@@ -429,8 +413,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "तेज़ संकुचन के दौरान आराम और श्रोणि के विस्तार के लिए", "Supports pelvic opening during strong contractions",
         "गद्देदार सतह पर घुटने टेककर बिस्तर के ऊँचे हिस्से या तकियों के ढेर पर छाती और बाहें टिकाकर आराम करें।",
         "Kneel on soft padding and drape your arms and chest over a raised bed head or stack of pillows.",
-        "Illustration slot: Kneeling and resting torso over cushions",
-        "चित्र स्थान: तकियों के सहारे घुटनों पर झुकी मुद्रा",
     ),
     IllustratedGuideStep(
         "lab_pos_8", GuideDeckKind.LabourPositions,
@@ -438,8 +420,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "जन्म के अंतिम चरण में श्रोणि को अधिकतम खोलने के लिए", "Helps widen the pelvic outlet in late labour if comfortable",
         "जन्म साथी, स्टूल या बिस्तर की रेलिंग के मज़बूत सहारे से धीरे से उकड़ूँ बैठें और संकुचन के बीच खड़े होकर आराम करें।",
         "Use a birth partner, low stool, or bed rail for steady balance, lowering gently during surges and resting upright between them.",
-        "Illustration slot: Supported squat with partner behind for balance",
-        "चित्र स्थान: साथी के सहारे उकड़ूँ मुद्रा",
     ),
 
     // 6 Breastfeeding Holds
@@ -449,8 +429,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "स्तनपान जमने के बाद रोज़मर्रा के लिए सबसे परिचित मुद्रा", "Classic comfortable hold once latching feels familiar",
         "शिशु का सिर उसी बाह के अंदरूनी मोड़ पर टिकाएँ जिस ओर दूध पिला रही हैं; शिशु का पेट आपके पेट से सटा रहे और नाक निप्पल के सामने हो।",
         "Rest baby's head in the crook of the arm on the feeding side, tummy-to-tummy, with baby's nose aligned opposite your nipple.",
-        "Illustration slot: Mother in classic cradle breastfeeding hold",
-        "चित्र स्थान: पारंपरिक गोद (क्रैडल) स्तनपान मुद्रा",
     ),
     IllustratedGuideStep(
         "bf_hold_2", GuideDeckKind.BreastfeedingHolds,
@@ -458,8 +436,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "शुरुआती दिनों में नवजात के सिर और लैच को सँभालने के लिए बढ़िया", "Ideal in the first days for clear view and gentle guidance",
         "दूसरी बाह से शिशु की पीठ और गर्दन के नीचे सहारा दें ताकि मुक्त हाथ से स्तन को हल्का आकार दे सकें।",
         "Support baby's back and base of neck with your opposite arm, keeping your other hand free to guide a deep, comfortable latch.",
-        "Illustration slot: Cross-cradle hold supporting baby's shoulders",
-        "चित्र स्थान: विपरीत हाथ से सहारा देती क्रॉस-क्रैडल मुद्रा",
     ),
     IllustratedGuideStep(
         "bf_hold_3", GuideDeckKind.BreastfeedingHolds,
@@ -467,8 +443,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "सिज़ेरियन टांकों पर दबाव से बचने और जुड़वाँ शिशुओं के लिए", "Keeps pressure off a caesarean wound and great for twins",
         "शिशु को बग़ल में तकिए पर लिटाएँ, पैर आपकी पीठ की ओर हों और सिर आपकी हथेली में सँभला रहे।",
         "Tuck baby along your side on a pillow with legs toward your back, supporting baby's neck and shoulders with your hand.",
-        "Illustration slot: Side-clutch hold resting baby on pillow",
-        "चित्र स्थान: बग़ल में तकिए के सहारे क्लच मुद्रा",
     ),
     IllustratedGuideStep(
         "bf_hold_4", GuideDeckKind.BreastfeedingHolds,
@@ -476,8 +450,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "रात में आराम के साथ दूध पिलाने और सिज़ेरियन के बाद सुकून के लिए", "Restful for night feeds and postnatal healing",
         "करवट पर लेटें, सिर और पीठ के पीछे तकिया लगाएँ और शिशु को अपने सामने पेट से पेट सटाकर लिटाएँ। दूध पिलाने के बाद शिशु को सुरक्षित पीठ के बल सुलाएँ।",
         "Lie on your side with pillows behind your back, placing baby facing you tummy-to-tummy. Return baby to a firm flat back-sleeping space afterward.",
-        "Illustration slot: Side-lying mother and newborn facing each other",
-        "चित्र स्थान: करवट पर लेटकर स्तनपान मुद्रा",
     ),
     IllustratedGuideStep(
         "bf_hold_5", GuideDeckKind.BreastfeedingHolds,
@@ -485,8 +457,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "तेज़ दूध प्रवाह को शांत करने और स्वाभाविक लैच के लिए", "Helps calm a fast milk flow and triggers newborn reflexes",
         "तकियों के सहारे आराम से पीछे टिक जाएँ और शिशु को अपनी छाती पर पेट के बल लिटाकर खुद स्तन तक पहुँचने दें।",
         "Recline comfortably against pillows and let baby rest tummy-down on your chest so gravity and natural reflexes guide a deep latch.",
-        "Illustration slot: Reclined mother with baby resting on chest",
-        "चित्र स्थान: तकियों पर हल्का पीछे टिककर स्तनपान मुद्रा",
     ),
     IllustratedGuideStep(
         "bf_hold_6", GuideDeckKind.BreastfeedingHolds,
@@ -494,8 +464,6 @@ val illustratedGuideSteps: List<IllustratedGuideStep> = listOf(
         "बड़े होते शिशु या डकार/रिफ़्लक्स में आराम के लिए", "Comfortable for older babies or babies prone to spit-up",
         "शिशु को अपनी जाँघ पर सीधा बैठाकर पीठ और गर्दन को सहारा दें ताकि सिर स्तन के स्तर पर रहे।",
         "Seat baby upright straddling your thigh, supporting the back and neck firmly so baby faces the breast straight on.",
-        "Illustration slot: Upright seated baby supported against mother",
-        "चित्र स्थान: गोद में सीधे बैठाकर कोआला स्तनपान मुद्रा",
     ),
 )
 

@@ -87,41 +87,41 @@ fun TrackersScreen(env: AppEnv) {
         Spacer(Modifier.height(14.dp))
         Text(env.primary("हल्की ट्रैकिंग", "Gentle tracking"), style = MaterialTheme.typography.displaySmall)
         Text(
-            env.primary("सभी ट्रैकर मुफ़्त हैं और बिना इंटरनेट के चलते हैं।",
-                "All trackers are free and work without internet."),
+            env.primary("आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
+                "Your records stay on this phone. Illustrations download once, then work offline."),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(12.dp))
         SectionRow(
             titleHindi = env.primary("शिशु की हलचल", "Baby movements"),
-            subtitle = env.primary("हलचल गिनें और पैटर्न देखें", "Log movements and patterns"),
+            subtitle = env.primary("गिनें · पैटर्न देखें", "Count · see the pattern"),
             icon = MaaIcons.Care, tone = PillTone.Blush,
             onClick = { env.navigate(Route.Movement) }
         )
         SectionRow(
             titleHindi = env.primary("प्रसव दर्द का समय", "Contraction timer"),
-            subtitle = env.primary("दर्द शुरू और ख़त्म होने पर दबाएँ", "Tap when a contraction starts and ends"),
+            subtitle = env.primary("शुरू दबाएँ · ख़त्म दबाएँ", "Tap start · tap end"),
             icon = MaaIcons.Calendar, tone = PillTone.Sage,
             cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
             onClick = { env.navigate(Route.Contractions) }
         )
         SectionRow(
-            titleHindi = env.primary("पेल्विक फ़्लोर (कीगल) अभ्यास", "Pelvic floor (Kegel) exercises"),
-            subtitle = env.primary("20 स्तर का धीरे-धीरे बढ़ता कार्यक्रम", "A gentle 20-level programme"),
+            titleHindi = env.primary("कीगल अभ्यास", "Kegel exercises"),
+            subtitle = env.primary("20 स्तर · रोज़ छोटा अभ्यास", "20 levels · short daily workout"),
             icon = MaaIcons.Leaf, tone = PillTone.Sage,
             onClick = { env.navigate(Route.Kegel) }
         )
         SectionRow(
             titleHindi = env.primary("वज़न और बढ़त", "Weight and gain"),
-            subtitle = env.primary("सामान्य बढ़त-सीमा के साथ चार्ट", "Chart against the usual gain range"),
+            subtitle = env.primary("चार्ट · सामान्य सीमा", "Chart · usual range"),
             icon = MaaIcons.Leaf, tone = PillTone.Apricot,
             cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
             onClick = { env.navigate(Route.Weight) }
         )
         SectionRow(
             titleHindi = env.primary("BP और शुगर", "BP and sugar"),
-            subtitle = env.primary("जाँच में मिले नंबर लिखकर रखें", "Write down numbers from appointments"),
+            subtitle = env.primary("जाँच के नंबर", "Numbers from visits"),
             icon = MaaIcons.Leaf, tone = PillTone.Apricot,
             onClick = { env.navigate(Route.HealthLogs) }
         )
@@ -212,8 +212,8 @@ fun MovementScreen(env: AppEnv) {
             style = MaterialTheme.typography.displaySmall)
         Text(
             env.primary(
-                "आराम से बैठें या लेटें। हर हलचल पर बड़ा बटन दबाएँ। कोई तय संख्या सुरक्षित होने का प्रमाण नहीं है — हलचल कम लगे या महसूस न हो, तो तुरंत मदद लें।",
-                "Sit or lie comfortably. Tap the big button for each movement. No fixed count proves safety — if movement feels reduced or is not felt, get help immediately."
+                "हर हलचल पर बड़ा बटन दबाएँ। कोई तय संख्या सुरक्षा का प्रमाण नहीं — हलचल कम लगे या महसूस न हो, तो तुरंत मदद लें।",
+                "Tap the big button for each movement. No fixed count proves safety — if movement feels reduced or is not felt, get help immediately."
             ),
             style = MaterialTheme.typography.bodyLarge
         )
@@ -695,8 +695,8 @@ fun ContractionScreen(env: AppEnv) {
             style = MaterialTheme.typography.displaySmall)
         Text(
             env.primary(
-                "दर्द शुरू होने पर दबाएँ, ख़त्म होने पर फिर दबाएँ। यह समय सिर्फ़ जानकारी के लिए है — अस्पताल जाने का फ़ैसला अपनी दाई या डॉक्टर की सलाह से लें।",
-                "Tap when pain starts, tap again when it ends. This timing is information only — decide about going to hospital with your midwife or doctor's advice."
+                "शुरू पर दबाएँ, ख़त्म पर फिर। समय सिर्फ़ जानकारी है — अस्पताल का फ़ैसला दाई/डॉक्टर की सलाह से।",
+                "Tap at the start, tap again at the end. Timing is information only — decide about hospital with your midwife or doctor."
             ),
             style = MaterialTheme.typography.bodyLarge
         )
@@ -1079,8 +1079,8 @@ fun HealthLogsScreen(env: AppEnv) {
             style = MaterialTheme.typography.displaySmall)
         Text(
             env.primary(
-                "ये नंबर सिर्फ़ रिकॉर्ड के लिए हैं। इनका मतलब अपनी दाई या डॉक्टर से पूछें। वज़न का चार्ट \"वज़न और बढ़त\" में है — दोनों जगह एक ही रिकॉर्ड रहता है।",
-                "These numbers are only a record. Ask your midwife or doctor what they mean. The weight chart is under \"Weight and gain\" — both screens share the same records."
+                "सिर्फ़ रिकॉर्ड। मतलब दाई/डॉक्टर से पूछें। वज़न चार्ट: \"वज़न और बढ़त\" — एक ही रिकॉर्ड।",
+                "A record only. Ask your midwife or doctor what it means. Weight chart: \"Weight and gain\" — same records."
             ),
             style = MaterialTheme.typography.bodyLarge
         )
@@ -1198,7 +1198,7 @@ fun SymptomLogScreen(env: AppEnv) {
             style = MaterialTheme.typography.displaySmall)
         Text(
             env.primary(
-                "आज कैसा महसूस हो रहा है, लिखकर रखें। खतरे का लक्षण हो तो यहाँ न लिखें — तुरंत मदद लें।",
+                "आज कैसा लग रहा है? खतरे का लक्षण हो तो यहाँ न लिखें — तुरंत मदद लें।",
                 "Write how you feel today. If you have a danger sign, do not write it here — get help immediately."
             ),
             style = MaterialTheme.typography.bodyLarge

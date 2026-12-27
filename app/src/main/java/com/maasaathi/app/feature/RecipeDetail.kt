@@ -203,7 +203,7 @@ fun RecipeDetailScreen(env: AppEnv, recipeId: String) {
         Spacer(Modifier.height(16.dp))
         Text(
             env.primary(
-                "यह सामान्य जानकारी है, आहार-योजना नहीं। अंडा, मांस और मछली पूरी तरह पकाकर खाएँ, सब्ज़ियाँ धोकर इस्तेमाल करें।",
+                "सामान्य जानकारी, आहार-योजना नहीं। अंडा/मांस/मछली पूरी तरह पकाएँ, सब्ज़ियाँ धोएँ।",
                 "This is general information, not a diet plan. Cook eggs, meat and fish thoroughly, and wash vegetables before use.",
             ),
             style = MaterialTheme.typography.bodyMedium,

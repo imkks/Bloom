@@ -52,6 +52,7 @@ import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaSecondaryButton
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionRow
+import androidx.activity.compose.BackHandler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -78,6 +79,11 @@ fun KegelScreen(env: AppEnv) {
     val trainings by kegelDao.trainings().collectAsState(initial = emptyList())
     val stats by kegelDao.statistics().collectAsState(initial = emptyList())
 
+    // System back steps inside Kegel first, mirroring the UI back row.
+    BackHandler(enabled = view == KegelView.LEVELS || view == KegelView.DAYS) {
+        viewName = if (view == KegelView.DAYS) KegelView.LEVELS.name
+        else KegelView.HOME.name
+    }
     val level = env.profile.kegelLevel.coerceIn(1, KegelLogic.LEVELS)
     val dayNum = env.profile.kegelDay.coerceIn(1, KegelLogic.daysInLevel(level))
     val today = KegelLogic.day(level, dayNum)
@@ -155,8 +161,8 @@ private fun KegelHome(
         )
         Text(
             env.primary(
-                "धीरे-धीरे बढ़ता 20 स्तर का कार्यक्रम। हर दिन एक छोटा अभ्यास है। दर्द या तकलीफ़ हो तो रुक जाएँ और अपनी दाई या डॉक्टर से पूछें।",
-                "A gentle 20-level programme that builds up slowly. One short workout a day. Stop if anything hurts, and ask your midwife or doctor."
+                "20 स्तर · रोज़ एक छोटा अभ्यास। दर्द हो तो रुकें, दाई/डॉक्टर से पूछें।",
+                "20 levels · one short workout a day. Stop if it hurts; ask your midwife or doctor."
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -250,7 +256,7 @@ private fun KegelHome(
         Spacer(Modifier.height(8.dp))
         Text(
             env.primary(
-                "यह सामग्री मसौदा है और चिकित्सकीय समीक्षा बाकी है। यह अभ्यास किसी इलाज का विकल्प नहीं है।",
+                "मसौदा सामग्री, चिकित्सकीय समीक्षा बाकी। इलाज का विकल्प नहीं।",
                 "This content is a draft pending clinical review. These exercises do not replace medical care."
             ),
             style = MaterialTheme.typography.bodyMedium,
@@ -306,7 +312,7 @@ private fun KegelLevels(
             style = MaterialTheme.typography.displaySmall)
         Text(
             env.primary(
-                "कोई स्तर बंद नहीं है — आप किसी भी स्तर से शुरू कर सकती हैं। आमतौर पर क्रम से आगे बढ़ना आसान रहता है।",
+                "हर स्तर खुला है। क्रम से बढ़ना आसान रहता है।",
                 "No level is locked — you can start at any level. Going in order is usually easier."
             ),
             style = MaterialTheme.typography.bodyLarge,
@@ -428,6 +434,9 @@ private fun KegelPlayer(
     var lastPhaseIndex by rememberSaveable { mutableStateOf(-1) }
 
     val state = KegelLogic.phaseAt(phases, elapsedMs)
+    BackHandler {
+        if (state.finished || elapsedMs == 0L) onExit() else confirmExit = true
+    }
 
     LaunchedEffect(paused, state.finished) {
         while (!paused && !state.finished) {

@@ -116,8 +116,8 @@ fun UltrasoundScreen(env: AppEnv) {
         Spacer(Modifier.height(6.dp))
         Text(
             env.primary(
-                "कौन-सा स्कैन कब होता है, यह समझें और अपनी रिपोर्ट के नाप यहाँ नोट करें — सब इस फ़ोन में, बिना इंटरनेट के।",
-                "Understand which scan happens when, and note the measurements from your report here — all on this phone, without internet.",
+                "कौन-सा स्कैन कब होता है, और आपकी रिपोर्ट के नाप — रिकॉर्ड इसी फ़ोन में रहते हैं।",
+                "Which scan happens when, and your report measurements — records stay on this phone.",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

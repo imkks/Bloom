@@ -3,7 +3,7 @@ package com.maasaathi.app.content
 import com.maasaathi.app.data.HospitalBagKind
 
 /**
- * Structured Birth Plan (14 categories, 78 original preferences) and
+ * Structured Birth Plan (14 categories, 71 preferences) and
  * Multi-Bag Hospital Packing templates (4 bags, 65 original items).
  *
  * Original Bloom draft content — clinical & language review required.
@@ -95,7 +95,7 @@ val birthPlanCategories: List<BirthPlanCategory> = listOf(
             BirthPlanItemTemplate("del_own_pace", "शरीर के संकेत के अनुसार ज़ोर लगाना", "Follow my body's urge to push with gentle guidance"),
             BirthPlanItemTemplate("del_mirror", "शिशु को आते देखने के लिए शीशे का विकल्प", "Option to use a mirror or touch baby's head"),
             BirthPlanItemTemplate("del_catch", "संभव हो तो साथी या मैं शिशु को थामें", "Have my partner or me help receive baby if safe"),
-            BirthPlanItemTemplate("del_gender", "हमें खुद शिशु का लिंग देखने दें", "Let us discover whether baby is a boy or girl ourselves"),
+            BirthPlanItemTemplate("del_gender", "शिशु को सबसे पहले हम खुद देखें", "Let us see our baby first ourselves"),
         ),
     ),
     BirthPlanCategory(

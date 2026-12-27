@@ -154,8 +154,8 @@ fun LifecycleScreen(env: AppEnv) {
         Spacer(Modifier.height(16.dp))
         OfflineLine(
             text = env.primary(
-                "सिर्फ़ इस फ़ोन में सहेजा गया · इंटरनेट के बिना चलता है",
-                "Saved on this phone · Works without internet"
+                "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
+                "Your records stay on this phone. Illustrations download once, then work offline."
             )
         )
         Spacer(Modifier.height(28.dp))
@@ -178,7 +178,7 @@ fun LifecycleScreen(env: AppEnv) {
                 env.scope.launch {
                     wipePregnancyData(env, keepJournalAndPhotos = false)
                     env.profileStore.update({ stopTrackingProfile(it) }, env.profile)
-                    env.navigate(Route.OnboardingLanguage)
+                    env.resetTo(Route.OnboardingLanguage)
                 }
             }
         )
@@ -257,7 +257,7 @@ private fun LifecycleMain(
         Lifecycle.POSTPARTUM -> {
             LaneBHeader(
                 env, "शिशु आ गया है", "Your baby is here",
-                "बधाई हो। अब आराम और अपने शिशु के साथ समय सबसे ज़रूरी है।",
+                "बधाई हो। आराम और शिशु का समय।",
                 "Congratulations. Rest and time with your baby matter most now."
             )
             PostpartumCard(env, today)
@@ -323,7 +323,7 @@ private fun LifecycleMain(
             BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
                 Text(
                     if (profile.pausedReason == Lifecycle.PAUSE_LOSS) env.primary(
-                        "हमें खेद है। जब और जैसा ठीक लगे, तभी आगे बढ़ें — Bloom यहीं है, बिना किसी दबाव के।",
+                        "हमें खेद है। जब ठीक लगे, तभी आगे बढ़ें — कोई दबाव नहीं।",
                         "We are so sorry. Move forward only when and how it feels right — Bloom is here, with no pressure."
                     ) else env.primary(
                         "याद दिलाने वाले संदेश बंद हैं। जब चाहें, वहीं से शुरू करें जहाँ छोड़ा था।",
@@ -404,7 +404,7 @@ private fun LifecycleMain(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     env.primary(
-                        "जन्म की तारीख़ दर्ज करें — बाकी सब वैकल्पिक है। Bloom फिर प्रसव के बाद के दिनों के हिसाब से चलेगा।",
+                        "जन्म तारीख़ डालें — बाकी वैकल्पिक।",
                         "Record the birth date — everything else is optional. Bloom will then follow your days after birth."
                     ),
                     style = MaterialTheme.typography.bodyLarge
@@ -575,7 +575,7 @@ private fun BirthRegistration(env: AppEnv, onBack: () -> Unit, onSaved: () -> Un
 
     LaneBHeader(
         env, "जन्म दर्ज करें", "Record the birth",
-        "सिर्फ़ तारीख़ ज़रूरी है। बाकी सब आपकी मर्ज़ी — छोड़ भी सकती हैं।",
+        "सिर्फ़ तारीख़ ज़रूरी। बाकी छोड़ सकती हैं।",
         "Only the date is needed. Everything else is your choice — skip any of it."
     )
 

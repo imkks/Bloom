@@ -85,12 +85,12 @@ fun OnboardingLanguageScreen(env: AppEnv) {
                 BloomWordmark()
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    "Your pregnancy, beautifully in your pocket.",
+                    "Your pregnancy, week by week.",
                     style = MaterialTheme.typography.displaySmall,
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Free · Works offline · No account",
+                    "Free · No account · Records on this phone",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -116,7 +116,7 @@ fun OnboardingLanguageScreen(env: AppEnv) {
             onListen = { env.speaker.speak("हिन्दी", true) },
         )
         Text(
-            "Español · Français · Português · العربية · Kiswahili — coming soon",
+            "Español · Français · Português · العربية · Kiswahili — soon",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 10.dp),
@@ -142,13 +142,13 @@ fun OnboardingLanguageScreen(env: AppEnv) {
                         dateMethod = "demo",
                     )
                 }
-                env.navigate(Route.Today)
+                env.resetTo(Route.Today)
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
             Text(
-                if (selected == "hi") "पहले देख लूँ — डेमो (नमूना सप्ताह)"
-                else "Just looking — try the demo (sample week)",
+                if (selected == "hi") "डेमो देखें (नमूना सप्ताह)"
+                else "See the demo (sample week)",
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
             )
         }
@@ -214,8 +214,8 @@ fun OnboardingDateScreen(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
         Text(
             env.primary(
-                "जो पता हो, वही चुनें। आप इसे कभी भी बदल सकती हैं।",
-                "Choose what you know. You can change this anytime.",
+                "जो पता हो, वही चुनें। बाद में बदल सकती हैं।",
+                "Choose what you know. Change it anytime.",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -224,7 +224,7 @@ fun OnboardingDateScreen(env: AppEnv) {
 
         ChoiceRow(
             title = env.primary("आख़िरी माहवारी का पहला दिन", "First day of my last period"),
-            subtitle = env.primary("चक्र की लंबाई के अनुसार समायोजित", "Adjusted for your cycle length"),
+            subtitle = env.primary("चक्र के अनुसार", "Cycle-adjusted"),
             selected = method == "lmp", onClick = { method = "lmp"; error = "" },
         ) {
             if (method == "lmp") {
@@ -259,7 +259,7 @@ fun OnboardingDateScreen(env: AppEnv) {
         }
         ChoiceRow(
             title = env.primary("गर्भधारण (कन्सेप्शन) की तारीख़", "Date of conception"),
-            subtitle = env.primary("यदि आपको गर्भधारण या ओव्यूलेशन का दिन पता हो", "If you know your conception or ovulation date"),
+            subtitle = "",
             selected = method == "conception", onClick = { method = "conception"; error = "" },
         ) {
             if (method == "conception") {
@@ -288,8 +288,8 @@ fun OnboardingDateScreen(env: AppEnv) {
         ChoiceRow(
             title = env.primary("मुझे अभी नहीं पता", "I don't know yet"),
             subtitle = env.primary(
-                "हम धीरे से अंदाज़ा लगाएँगे और पहली जाँच में इसे ठीक कर लेंगे।",
-                "We'll estimate gently and refine it at your first appointment.",
+                "अंदाज़ा लगाएँगे, जाँच में ठीक करेंगे",
+                "We estimate, then refine at your visit",
             ),
             selected = method == "estimate",
             onClick = { method = "estimate"; error = "" },
@@ -331,8 +331,8 @@ fun OnboardingDateScreen(env: AppEnv) {
         ChoiceRow(
             title = env.primary("अभी गर्भवती नहीं / तैयारी कर रही हूँ", "Planning / not pregnant yet"),
             subtitle = env.primary(
-                "सप्ताह 4 से शुरू करके Bloom को आराम से देखें — बाद में कभी भी तारीख़ बदलें।",
-                "Start gently at Week 4 to explore Bloom — update your date whenever ready.",
+                "सप्ताह 4 से देखें, तारीख़ बाद में",
+                "Explore from week 4, date later",
             ),
             selected = method == "planning",
             onClick = { method = "planning"; error = "" },
@@ -350,8 +350,8 @@ fun OnboardingDateScreen(env: AppEnv) {
             label = { Text(env.primary("आपका नाम (चाहें तो)", "Your name (optional)")) },
             supportingText = {
                 Text(env.primary(
-                    "असली नाम देना ज़रूरी नहीं है।",
-                    "You do not have to give your real name.",
+                    "असली नाम ज़रूरी नहीं",
+                    "Real name not needed",
                 ))
             },
             singleLine = true,
@@ -361,8 +361,8 @@ fun OnboardingDateScreen(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
         Text(
             env.primary(
-                "यह तारीख़ बाद में बदल सकती हैं। अगली जाँच में अपनी दाई या डॉक्टर से इसकी पुष्टि कर लें।",
-                "You can change this date later. Confirm it with your midwife or doctor at the next appointment.",
+                "तारीख़ बाद में बदल सकती हैं। अगली जाँच में दाई/डॉक्टर से पक्का करें।",
+                "Change this date later. Confirm it with your midwife or doctor.",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -414,8 +414,8 @@ fun OnboardingDateScreen(env: AppEnv) {
         OfflineLine(
             modifier = Modifier.align(Alignment.CenterHorizontally),
             text = env.primary(
-                "इस फ़ोन में सुरक्षित · बिना इंटरनेट चलता है",
-                "Saved on this phone · Works without internet",
+                "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
+                "Your records stay on this phone. Illustrations download once, then work offline.",
             ),
         )
         Spacer(Modifier.height(28.dp))

@@ -152,8 +152,8 @@ fun PartnerScreen(env: AppEnv) {
         LaneHeader(
             env,
             "साथी के लिए", "For your partner",
-            "यह पन्ना साथी या परिवार को दिखाने के लिए है — इसी फ़ोन पर, बिना खाते के।",
-            "This page is for showing your partner or family — on this phone, with no account.",
+            "साथी या परिवार को दिखाएँ — इसी फ़ोन पर",
+            "Show your partner or family — on this phone",
         )
         BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 32) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -216,7 +216,7 @@ fun PartnerScreen(env: AppEnv) {
             Spacer(Modifier.height(8.dp))
             Text(
                 env.primary(
-                    "घर के काम बाँटें, पौष्टिक खाने की व्यवस्था करें और बात सुनने के लिए समय निकालें — यही सबसे बड़ी मदद है।",
+                    "काम बाँटें · खाना देखें · बात सुनें।",
                     "Share the housework, arrange nourishing food, and make time to listen — that is the biggest help.",
                 ),
                 style = MaterialTheme.typography.bodyLarge,
@@ -343,7 +343,7 @@ fun DoctorSummaryScreen(env: AppEnv) {
         LaneHeader(
             env,
             "डॉक्टर / परिवार के लिए सारांश", "Summary for doctor / family",
-            "जाँच पर दिखाने या परिवार को भेजने के लिए। पहले पूरा सारांश देखें — साझा करना आपके हाथ में है।",
+            "जाँच या परिवार के लिए। पहले देखें, फिर साझा करें।",
             "To show at a check-up or send to family. Preview everything first — sharing is up to you.",
         )
         BloomCard( corner = 28) {
@@ -356,8 +356,8 @@ fun DoctorSummaryScreen(env: AppEnv) {
                 Spacer(Modifier.width(14.dp))
                 Text(
                     env.primary(
-                        "इस सारांश में आपकी स्वास्थ्य जानकारी है। केवल उन्हीं लोगों को भेजें जिन पर आपको भरोसा हो। Bloom खुद कुछ नहीं भेजता — साझा आप करती हैं।",
-                        "This summary contains your health information. Send it only to people you trust. Bloom sends nothing itself — you do the sharing.",
+                        "स्वास्थ्य जानकारी है — सिर्फ़ भरोसेमंद लोगों को। Bloom कुछ नहीं भेजता; साझा आप करती हैं।",
+                        "Health information — trusted people only. Bloom sends nothing; you share.",
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                 )

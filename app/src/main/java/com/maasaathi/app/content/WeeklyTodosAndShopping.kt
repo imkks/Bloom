@@ -2,7 +2,7 @@ package com.maasaathi.app.content
 
 /**
  * Week-anchored pregnancy To-Dos (weeks 4..40, 148 original items) and
- * 10-category Baby Shopping catalog (85 original items, pure offline list —
+ * 10-category Baby Shopping catalog (68 items, pure offline list —
  * no store links, no ads, no affiliate IDs).
  *
  * Original Bloom draft content — clinical & language review required.
@@ -209,7 +209,7 @@ fun weeklyTodosForWeek(week: Int): List<WeeklyTodoItem> =
     weeklyTodoItems.filter { it.week == week.coerceIn(4, 40) }
 
 // ---------------------------------------------------------------------------
-// 10-Category Baby Shopping Catalog (85 original items, pure offline list)
+// 10-Category Baby Shopping Catalog (68 items, pure offline list)
 // ---------------------------------------------------------------------------
 
 data class ShoppingCategory(

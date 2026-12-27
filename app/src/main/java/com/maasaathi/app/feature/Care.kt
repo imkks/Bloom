@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,10 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.questionCategories
 import com.maasaathi.app.data.ChecklistState
+import com.maasaathi.app.data.Lifecycle
 import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.data.Question
 import com.maasaathi.app.data.VisitRecord
 import com.maasaathi.app.data.isOverdue
+import com.maasaathi.app.data.lifecycleOf
 import com.maasaathi.app.data.upcomingAppointments
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
@@ -54,6 +57,9 @@ import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaScaffold
 import com.maasaathi.app.ui.components.MaaSecondaryButton
 import com.maasaathi.app.ui.components.PillTone
+import com.maasaathi.app.ui.components.HubSettingsButton
+import com.maasaathi.app.ui.components.QuietRow
+import com.maasaathi.app.ui.components.ReselectScrollEffect
 import com.maasaathi.app.ui.components.SectionHeader
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
@@ -61,6 +67,14 @@ import com.maasaathi.app.ui.components.VerticalCareThread
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+/** Suggested doctor questions, counted from content — never hardcoded. */
+val suggestedQuestionCount: Int get() = questionCategories.sumOf { it.questions.size }
+
+/**
+ * Care — clinic card first: next check-up date large on the care thread,
+ * tracker tiles showing last real values, appointments, doctor questions.
+ * Paused/loss is fenced behind a user-paced "show everything".
+ */
 @Composable
 fun CareScreen(env: AppEnv) {
     val today = LocalDate.now()
@@ -76,6 +90,8 @@ fun CareScreen(env: AppEnv) {
     val lastContraction = contractions.firstOrNull()
     val myAppointments by env.appointmentDao.appointments().collectAsState(initial = emptyList())
     val upcomingMine = upcomingAppointments(myAppointments, today)
+    var showEverything by rememberSaveable { mutableStateOf(false) }
+    val fenced = lifecycleOf(env.profile) == Lifecycle.PAUSED && !showEverything
 
     MaaScaffold(
         selected = MaaDestination.Care,
@@ -92,54 +108,89 @@ fun CareScreen(env: AppEnv) {
         onGetHelp = { env.navigate(Route.Danger) },
         hindi = env.hindi,
     ) { padding ->
+        val scrollState = rememberScrollState()
+        ReselectScrollEffect(env.reselectTick, scrollState)
         Column(
             Modifier.fillMaxSize().padding(padding)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
+                .verticalScroll(scrollState).padding(horizontal = 22.dp)
         ) {
             Spacer(Modifier.height(16.dp))
-            BloomWordmark()
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    env.primary("आपकी देखभाल,\nनरमी से", "Your care,\nheld gently"),
+                    env.primary("देखभाल", "Care"),
                     style = MaterialTheme.typography.displaySmall,
                     modifier = Modifier.weight(1f),
                 )
-                BloomCard(
-                    modifier = Modifier.width(128.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        BloomRingMini(
-                            currentWeek = displayWeek,
-                            contentDescription = env.primary(
-                                "सप्ताह $displayWeek, कुल 40", "Week $displayWeek of 40",
-                            ),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            env.primary("सप्ताह $displayWeek / 40", "Week $displayWeek of 40"),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
+                HubSettingsButton(env.hindi) { env.navigate(Route.Settings) }
+                if (!fenced) {
+                    BloomRingMini(
+                        currentWeek = displayWeek,
+                        contentDescription = env.primary(
+                            "सप्ताह $displayWeek, कुल 40", "Week $displayWeek of 40",
+                        ),
+                    )
                 }
             }
+
+            if (fenced) {
+                Spacer(Modifier.height(16.dp))
+                QuietRow(
+                    title = env.primary("निजी डायरी", "Private journal"),
+                    subtitle = env.primary("केवल इस फ़ोन पर", "Only on this phone"),
+                    icon = MaaIcons.Journal,
+                    onClick = { env.navigate(Route.Journal) },
+                )
+                QuietRow(
+                    title = env.primary("उबार और तुरंत मदद", "Recovery and urgent help"),
+                    subtitle = env.primary(
+                        "अधिक ख़ून, बुख़ार, तेज़ दर्द या चक्कर में तुरंत चिकित्सक से मिलें",
+                        "Get medical care right away for heavy bleeding, fever, strong pain, or faintness",
+                    ),
+                    icon = MaaIcons.Warning,
+                    onClick = { env.navigate(Route.Danger) },
+                )
+                QuietRow(
+                    title = env.primary("यात्रा के विकल्प", "Journey options"),
+                    icon = MaaIcons.Leaf,
+                    onClick = { env.navigate(Route.Lifecycle) },
+                    showDivider = false,
+                )
+                Spacer(Modifier.height(16.dp))
+                BloomOutlinedButton(
+                    text = env.primary("सब कुछ दिखाएँ", "Show everything"),
+                    onClick = { showEverything = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(20.dp))
+                return@Column
+            }
+
             if (isOverdue(env.profile, today)) {
                 Spacer(Modifier.height(16.dp))
                 OverdueCard(env)
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
 
-            // Care Thread signature hero
-            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 32) {
+            // Clinic card: next date large, care thread under it.
+            BloomCard(
+                color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 32,
+                onClick = { env.navigate(Route.AncPlanner) },
+            ) {
                 Text(
-                    env.primary("आपकी देखभाल का धागा", "Your care thread"),
-                    style = MaterialTheme.typography.titleLarge,
+                    env.primary("अगली जाँच", "Next check-up"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    env.primary("हर जाँच इस धागे में एक गाँठ है।", "Each appointment is a knot on this thread."),
+                    nextAnc?.let { env.fmtDate(it) }
+                        ?: env.primary("दाई या डॉक्टर से तारीख़ पूछें", "Ask your midwife or doctor"),
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Text(
+                    env.profile.facilityName.ifBlank {
+                        env.primary("क्लीनिक या अस्पताल", "Clinic or hospital")
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -153,7 +204,7 @@ fun CareScreen(env: AppEnv) {
                         val date = schedule[i]
                         val week = PregnancyMath.ANC_CONTACT_WEEKS[i]
                         CareThreadStep(
-                            labelHindi = env.primary("सप्ताह $week की जाँच", "Week $week appointment"),
+                            labelHindi = env.primary("सप्ताह $week की जाँच", "Week $week check-up"),
                             state = when {
                                 date.isBefore(today) -> KnotState.Done
                                 date == nextAnc -> KnotState.Current
@@ -168,92 +219,91 @@ fun CareScreen(env: AppEnv) {
                     upcomingWord = env.primary("आने वाली", "Upcoming"),
                 )
                 Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MaaPrimaryButton(
-                        textHindi = env.primary("देखभाल योजना", "Care plan"),
-                        icon = MaaIcons.Calendar,
-                        onClick = { env.navigate(Route.AncPlanner) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    BloomOutlinedButton(
-                        text = env.primary("समय-रेखा", "Timeline"),
-                        onClick = { env.navigate(Route.Timeline) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                Text(
+                    env.primary("देखभाल योजना देखें", "See the care plan"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
-            Spacer(Modifier.height(24.dp))
-
-            // Clean 2-column Trackers Studio Grid (all 8 trackers, 100% free & offline)
-            SectionHeader(
-                title = env.primary("सभी ट्रैकर (मुफ़्त व ऑफ़लाइन)", "All trackers (free & offline)"),
-                actionLabel = env.primary("हब", "Hub"),
-                onAction = { env.navigate(Route.Trackers) },
+            Spacer(Modifier.height(10.dp))
+            BloomOutlinedButton(
+                text = env.primary("डॉक्टर के सवाल चुनें", "Pick doctor questions"),
+                onClick = { env.navigate(Route.Questions) },
+                modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(22.dp))
+
+            // Trackers: last real value on each tile, one tap to log.
+            SectionHeader(env.primary("आज दर्ज करें", "Log today"))
+            // Four core trackers as tiles: the ones a worried or clinic
+            // moment reaches for. The rest are quiet rows, not equals.
             CareToolGridRow(
                 left = CareToolTile(
-                    env.primary("शिशु की हलचल", "Kick counter"),
-                    lastMovement?.let { env.primary("आख़िरी: ${it.count} हलचल", "Last: ${it.count} kicks") }
-                        ?: env.primary("हलचल गिनें", "Count kicks"),
-                    MaaIcons.Kick, PillTone.Blush,
+                    env.primary("हलचल", "Kicks"),
+                    lastMovement?.let { env.primary("आख़िरी: ${it.count}", "Last: ${it.count}") }
+                        ?: env.primary("गिनें", "Count"),
+                    MaaIcons.Kick, PillTone.Neutral,
                 ) { env.navigate(Route.Movement) },
                 right = CareToolTile(
                     env.primary("प्रसव दर्द", "Contractions"),
                     lastContraction?.let {
                         env.fmtDateShort(LocalDate.ofEpochDay(it.startEpochMs / 86_400_000))
-                    } ?: env.primary("दर्द टाइमर", "Timer"),
+                    } ?: env.primary("टाइमर", "Timer"),
                     MaaIcons.Contraction, PillTone.Neutral,
                 ) { env.navigate(Route.Contractions) },
             )
             Spacer(Modifier.height(10.dp))
             CareToolGridRow(
                 left = CareToolTile(
-                    env.primary("वज़न व बढ़त", "Weight & BMI"),
-                    lastWeight?.let { "${trimNum(it.value1)} kg" }
-                        ?: env.primary("चार्ट देखें", "Gain chart"),
-                    MaaIcons.Weight, PillTone.Neutral,
-                ) { env.navigate(Route.Weight) },
-                right = CareToolTile(
-                    env.primary("कीगल अभ्यास", "Kegel trainer"),
-                    env.primary("स्तर ${env.profile.kegelLevel} / 20", "Level ${env.profile.kegelLevel} / 20"),
-                    MaaIcons.Kegel, PillTone.Sage,
-                ) { env.navigate(Route.Kegel) },
-            )
-            Spacer(Modifier.height(10.dp))
-            CareToolGridRow(
-                left = CareToolTile(
-                    env.primary("बढ़ता पेट", "My bump"),
-                    env.primary("फ़ोटो व कोलाज", "Photos & collage"),
-                    MaaIcons.Camera, PillTone.Blush,
-                ) { env.navigate(Route.Bump) },
-                right = CareToolTile(
-                    env.primary("मेरी डायरी", "My journal"),
-                    env.primary("नोट, मूड व लक्षण", "Notes & moods"),
-                    MaaIcons.Journal, PillTone.Sage,
-                ) { env.navigate(Route.Journal) },
-            )
-            Spacer(Modifier.height(10.dp))
-            CareToolGridRow(
-                left = CareToolTile(
                     env.primary("BP और शुगर", "BP & sugar"),
                     lastBp?.let { "BP ${it.value1.toInt()}/${it.value2?.toInt() ?: "—"}" }
-                        ?: env.primary("स्वास्थ्य लॉग", "Health logs"),
+                        ?: env.primary("लॉग", "Log"),
                     MaaIcons.HeartPulse, PillTone.Neutral,
                 ) { env.navigate(Route.HealthLogs) },
                 right = CareToolTile(
-                    env.primary("अल्ट्रासाउंड", "Ultrasounds"),
-                    env.primary("स्कैन रिकॉर्ड", "Scan schedule"),
-                    MaaIcons.Ultrasound, PillTone.Blush,
-                ) { env.navigate(Route.Ultrasound) },
+                    env.primary("वज़न", "Weight"),
+                    lastWeight?.let { "${trimNum(it.value1)} kg" }
+                        ?: env.primary("चार्ट", "Chart"),
+                    MaaIcons.Weight, PillTone.Neutral,
+                ) { env.navigate(Route.Weight) },
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(8.dp))
+            QuietRow(
+                title = env.primary("डायरी", "Journal"),
+                subtitle = env.primary("नोट और मन की बात", "Notes and how you feel"),
+                icon = MaaIcons.Journal,
+                onClick = { env.navigate(Route.Journal) },
+            )
+            QuietRow(
+                title = env.primary("अल्ट्रासाउंड", "Scans"),
+                subtitle = env.primary("रिकॉर्ड", "Records"),
+                icon = MaaIcons.Ultrasound,
+                onClick = { env.navigate(Route.Ultrasound) },
+            )
+            QuietRow(
+                title = env.primary("कीगल", "Kegel"),
+                subtitle = env.primary(
+                    "स्तर ${env.profile.kegelLevel} / 20",
+                    "Level ${env.profile.kegelLevel} / 20",
+                ),
+                icon = MaaIcons.Kegel,
+                onClick = { env.navigate(Route.Kegel) },
+            )
+            QuietRow(
+                title = env.primary("बढ़ता पेट", "Bump"),
+                subtitle = env.primary("फ़ोटो", "Photos"),
+                icon = MaaIcons.Camera,
+                onClick = { env.navigate(Route.Bump) },
+            )
+            QuietRow(
+                title = env.primary("लक्षण और सभी ट्रैकर", "Symptoms and all trackers"),
+                icon = MaaIcons.Symptom,
+                onClick = { env.navigate(Route.Trackers) },
+                showDivider = false,
+            )
+            Spacer(Modifier.height(18.dp))
 
-            // Appointments & clinical visit prep
-            SectionHeader(
-                title = env.primary("मुलाक़ातें और जाँच", "Appointments & visits"),
-                actionLabel = env.primary("सब देखें", "Manage"),
-                onAction = { env.navigate(Route.Appointments) },
-            )
+            SectionHeader(env.primary("मुलाक़ातें", "Appointments"))
             if (upcomingMine.isNotEmpty()) {
                 upcomingMine.take(2).forEach { appointment ->
                     AppointmentCard(env, appointment, today) {
@@ -263,40 +313,31 @@ fun CareScreen(env: AppEnv) {
                 }
             } else {
                 SectionRow(
-                    titleHindi = env.primary("अपनी मुलाक़ात जोड़ें", "Add your own appointment"),
-                    subtitle = env.primary(
-                        "जाँच, स्कैन या क्लास — याद दिलाने के साथ।",
-                        "Check-up, scan, or class — with optional reminder.",
-                    ),
+                    titleHindi = env.primary("मुलाक़ात जोड़ें", "Add an appointment"),
+                    subtitle = env.primary("जाँच, स्कैन या क्लास", "Check-up, scan, or class"),
                     icon = MaaIcons.Calendar, tone = PillTone.Apricot,
                     cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     onClick = { env.navigate(Route.Appointments) },
                 )
             }
             SectionRow(
-                titleHindi = env.primary("डॉक्टर से पूछने के सवाल (80 सुझाव)", "Questions for doctor (80 suggested)"),
-                subtitle = env.primary(
-                    "8 श्रेणियाँ, अपने सवाल और डॉक्टर के जवाब लिखकर रखें।",
-                    "8 categories, personal list, and space to save your clinician's answers.",
-                ),
-                icon = MaaIcons.Learn, tone = PillTone.Neutral,
-                onClick = { env.navigate(Route.Questions) },
-            )
-            SectionRow(
-                titleHindi = env.primary("जाँच का रिकॉर्ड जोड़ें (BP, वज़न, शिशु धड़कन)", "Add check-up record (BP, weight, baby HR)"),
-                subtitle = env.primary("जो पता हो, वही भरें — वैकल्पिक।", "Optional — record only what you know."),
+                titleHindi = env.primary("जाँच रिकॉर्ड जोड़ें", "Add check-up record"),
+                subtitle = env.primary("BP, वज़न, शिशु धड़कन", "BP, weight, baby heart rate"),
                 icon = MaaIcons.HeartPulse, tone = PillTone.Neutral,
                 cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 onClick = { env.navigate(Route.VisitForm) },
             )
-            SectionRow(
-                titleHindi = env.primary("डॉक्टर / परिवार के लिए सारांश", "Summary for doctor / family"),
-                subtitle = env.primary(
-                    "BP, वज़न, शिशु धड़कन, जन्म योजना और सवाल एक जगह।",
-                    "BP, weight, baby heart rate, birth plan, and questions in one view.",
-                ),
-                icon = MaaIcons.Share, tone = PillTone.Apricot,
+            QuietRow(
+                title = env.primary("डॉक्टर के लिए सारांश", "Summary for your doctor"),
+                subtitle = env.primary("जाँच पर दिखाएँ", "Show at your check-up"),
+                icon = MaaIcons.Share,
                 onClick = { env.navigate(Route.DoctorSummary) },
+            )
+            QuietRow(
+                title = env.primary("समय-रेखा", "Timeline"),
+                icon = MaaIcons.Calendar,
+                onClick = { env.navigate(Route.Timeline) },
+                showDivider = false,
             )
             Spacer(Modifier.height(16.dp))
         }
@@ -318,13 +359,13 @@ private fun CareToolGridRow(left: CareToolTile, right: CareToolTile) {
             BloomCard(modifier = Modifier.weight(1f), corner = 24, onClick = tile.onClick) {
                 IconBadge(tile.icon, tone = tile.tone)
                 Spacer(Modifier.height(10.dp))
-                Text(tile.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(tile.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     tile.subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                 )
             }
         }
@@ -620,14 +661,21 @@ val DEFAULT_QUESTIONS = listOf(
  * Upgraded Questions for Doctor/Midwife:
  *  - My Questions tab: add custom questions, check off as asked, AND save the
  *    clinician's written answer right beneath each question.
- *  - Suggested tab: 80 categorized questions across 8 clinical topics with 1-tap add.
+ *  - Suggested tab: categorized questions across 8 clinical topics with 1-tap add.
  */
 @Composable
 fun QuestionsScreen(env: AppEnv) {
     val questions by env.dao.questions().collectAsState(initial = emptyList())
     val existingTemplateKeys = questions.mapNotNull { it.templateKey }.toSet()
-    var tab by rememberSaveable { mutableStateOf("mine") } // mine | suggested
-    var selectedCat by rememberSaveable { mutableStateOf(questionCategories.first().key) }
+    // Search deep link: land on Suggested, in the question's category.
+    val preselectKey = remember { NavPreselect.questionKey.also { NavPreselect.questionKey = null } }
+    var tab by rememberSaveable { mutableStateOf(if (preselectKey != null) "suggested" else "mine") }
+    var selectedCat by rememberSaveable {
+        mutableStateOf(
+            questionCategories.firstOrNull { cat -> cat.questions.any { it.key == preselectKey } }?.key
+                ?: questionCategories.first().key
+        )
+    }
     var newQuestion by rememberSaveable { mutableStateOf("") }
     var editingAnswerId by rememberSaveable { mutableStateOf(-1L) }
     var answerDraft by rememberSaveable { mutableStateOf("") }
@@ -666,7 +714,7 @@ fun QuestionsScreen(env: AppEnv) {
             FilterChip(
                 selected = tab == "suggested",
                 onClick = { tab = "suggested" },
-                label = { Text(env.primary("सुझाए सवाल (80)", "Suggested (80)")) },
+                label = { Text(env.primary("सुझाए सवाल ($suggestedQuestionCount)", "Suggested ($suggestedQuestionCount)")) },
                 modifier = Modifier.weight(1f).height(52.dp),
             )
         }
@@ -721,8 +769,8 @@ fun QuestionsScreen(env: AppEnv) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         env.primary(
-                            "ऊपर अपना सवाल लिखें या ‘सुझाए सवाल (80)’ से एक टैप में चुनें।",
-                            "Write your own above or tap Suggested (80) to pick from 8 categories.",
+                            "ऊपर अपना सवाल लिखें या सुझाए सवालों से चुनें।",
+                            "Write your own above, or pick from the suggested questions.",
                         ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -802,7 +850,7 @@ fun QuestionsScreen(env: AppEnv) {
                 }
             }
         } else {
-            // Suggested 80 questions across 8 categories
+            // Suggested questions across 8 categories
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

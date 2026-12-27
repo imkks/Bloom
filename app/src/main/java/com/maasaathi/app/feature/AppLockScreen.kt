@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +44,7 @@ fun AppLockScreen(
     storedHash: String,
     hindi: Boolean,
     onUnlocked: () -> Unit,
+    onGetHelp: () -> Unit = {},
 ) {
     var entered by rememberSaveable { mutableStateOf("") }
     var wrong by rememberSaveable { mutableStateOf(false) }
@@ -147,8 +149,28 @@ fun AppLockScreen(
                 }
             }
             Spacer(Modifier.height(24.dp))
+            // Help never waits for a PIN: warning signs and calls only,
+            // no personal records behind this door.
+            Surface(
+                onClick = onGetHelp,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+                modifier = Modifier.heightIn(min = 56.dp),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 28.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (hindi) "अभी मदद लें" else "Get help now",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
             OfflineLine(
-                text = if (hindi) "निजी · केवल इस फ़ोन पर" else "Private · Stored only on this phone",
+                text = if (hindi) "केवल इस फ़ोन पर" else "Stored only on this phone",
             )
         }
     }
@@ -171,7 +193,7 @@ fun SetPinDialog(
         text = {
             Column {
                 Text(
-                    if (hindi) "यह पिन केवल इस फ़ोन में सहेजा जाता है और बैकअप में नहीं जाता। कृपया ऐसा पिन चुनें जो आपको याद रहे।"
+                    if (hindi) "पिन इसी फ़ोन में, बैकअप में नहीं। याद रहने वाला चुनें।"
                     else "This PIN stays only on this phone and is never included in backups. Choose one you will remember.",
                     style = MaterialTheme.typography.bodyMedium,
                 )

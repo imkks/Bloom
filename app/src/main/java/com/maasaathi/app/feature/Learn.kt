@@ -3,7 +3,6 @@ package com.maasaathi.app.feature
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,8 +44,10 @@ import com.maasaathi.app.content.fruitSizeForWeek
 import com.maasaathi.app.content.learnTopics
 import com.maasaathi.app.content.weekCardsFor
 import com.maasaathi.app.content.weekGuides
+import com.maasaathi.app.data.Lifecycle
 import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.data.SavedTopic
+import com.maasaathi.app.data.lifecycleOf
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.BloomHeroVisual
@@ -63,25 +64,29 @@ import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaScaffold
 import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.PillTone
+import com.maasaathi.app.ui.components.HubSettingsButton
+import com.maasaathi.app.ui.components.QuietRow
+import com.maasaathi.app.ui.components.ReselectScrollEffect
 import com.maasaathi.app.ui.components.SectionHeader
 import com.maasaathi.app.ui.components.SectionRow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /**
- * Explore Studio (Learn):
- *  - Universal offline search trigger at top
- *  - This-week hero card with Baby Studio + Week Guide actions
- *  - Curated 2-column Studio grid (Day-by-Day, Quick Tips, Visual Guides,
- *    FAQs, Meal Planner, 5,650+ Baby Names, Partner Page, Share Card)
- *  - Compact horizontal 40-week Trimester Ribbon (replaces tall 9-row grid)
- *  - Searchable 25 core topics with TTS & Save
+ * Learn — find an answer fast. Search first, this week's baby image in
+ * place, numbered tiles (the count is the subtitle), week ribbon, topics
+ * with progressive disclosure. Paused/loss is fenced behind a user-paced
+ * "show everything"; postpartum drops the week hero and ribbon.
  */
 @Composable
 fun LearnScreen(env: AppEnv) {
-    var query by rememberSaveable { mutableStateOf("") }
+    var showAllTopics by rememberSaveable { mutableStateOf(false) }
+    var showEverything by rememberSaveable { mutableStateOf(false) }
     val saved by env.dao.savedTopics().collectAsState(initial = emptyList())
     val savedIds = saved.map { it.topicId }.toSet()
+    val stage = lifecycleOf(env.profile)
+    val fenced = stage == Lifecycle.PAUSED && !showEverything
+    val postpartum = stage == Lifecycle.POSTPARTUM
     val due = env.profile.dueDate ?: LocalDate.now().plusWeeks(16)
     val currentWeek = PregnancyMath.contentWeek(due, LocalDate.now())
     val guide = weekGuides.firstOrNull { it.week == currentWeek } ?: weekGuides.last()
@@ -94,10 +99,11 @@ fun LearnScreen(env: AppEnv) {
             }
         )
     }
-    val filtered = learnTopics.filter { t ->
-        query.isBlank() || t.titleHi.contains(query, true) ||
-            t.titleEn.contains(query, true) || t.summaryHi.contains(query, true) ||
-            t.summaryEn.contains(query, true)
+    // Saved topics first; the rest behind one in-place expand. Finding a
+    // topic by name is universal search's job, one search box per screen.
+    val visibleTopics = if (showAllTopics) learnTopics else {
+        val savedFirst = learnTopics.filter { it.id in savedIds }
+        (savedFirst + learnTopics.filter { it.id !in savedIds }).take(6)
     }
 
     MaaScaffold(
@@ -115,29 +121,58 @@ fun LearnScreen(env: AppEnv) {
         onGetHelp = { env.navigate(Route.Danger) },
         hindi = env.hindi,
     ) { padding ->
+        val scrollState = rememberScrollState()
+        ReselectScrollEffect(env.reselectTick, scrollState)
         Column(
             Modifier.fillMaxSize().padding(padding)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
+                .verticalScroll(scrollState).padding(horizontal = 22.dp)
         ) {
             Spacer(Modifier.height(16.dp))
-            BloomWordmark()
-            Spacer(Modifier.height(14.dp))
-            Text(
-                env.primary("खोजें और सीखें", "Explore & learn"),
-                style = MaterialTheme.typography.displaySmall,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                env.primary(
-                    "सब जानकारी इस फ़ोन में है — बिना इंटरनेट, बिना विज्ञापन।",
-                    "Everything is on this phone — offline, calm, and free.",
-                ),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    env.primary("सीखें", "Learn"),
+                    style = MaterialTheme.typography.displaySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                HubSettingsButton(env.hindi) { env.navigate(Route.Settings) }
+            }
             Spacer(Modifier.height(14.dp))
 
-            // Universal offline search bar button
+            if (fenced) {
+                // Loss/paused fencing: no week, fruit, or countdown content
+                // until she chooses to see everything.
+                QuietRow(
+                    title = env.primary("निजी डायरी", "Private journal"),
+                    subtitle = env.primary("केवल इस फ़ोन पर", "Only on this phone"),
+                    icon = MaaIcons.Journal,
+                    onClick = { env.navigate(Route.Journal) },
+                )
+                QuietRow(
+                    title = env.primary("उबार और तुरंत मदद", "Recovery and urgent help"),
+                    subtitle = env.primary(
+                        "अधिक ख़ून, बुख़ार, तेज़ दर्द या चक्कर में तुरंत चिकित्सक से मिलें",
+                        "Get medical care right away for heavy bleeding, fever, strong pain, or faintness",
+                    ),
+                    icon = MaaIcons.Warning,
+                    onClick = { env.navigate(Route.Danger) },
+                )
+                QuietRow(
+                    title = env.primary("यात्रा के विकल्प", "Journey options"),
+                    icon = MaaIcons.Leaf,
+                    onClick = { env.navigate(Route.Lifecycle) },
+                    showDivider = false,
+                )
+                Spacer(Modifier.height(16.dp))
+                BloomOutlinedButton(
+                    text = env.primary("सब कुछ दिखाएँ", "Show everything"),
+                    onClick = { showEverything = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(20.dp))
+                return@Column
+            }
+
+            // Search: one door, short placeholder.
             Surface(
                 onClick = { env.navigate(Route.UniversalSearch) },
                 shape = RoundedCornerShape(20.dp),
@@ -156,10 +191,7 @@ fun LearnScreen(env: AppEnv) {
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        env.primary(
-                            "सप्ताह, गाइड, FAQ, व्यंजन या 12,400+ नाम खोजें…",
-                            "Search weeks, guides, FAQs, recipes, or 12,400+ names…",
-                        ),
+                        env.primary("Bloom में खोजें", "Search Bloom"),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -167,229 +199,270 @@ fun LearnScreen(env: AppEnv) {
             }
             Spacer(Modifier.height(16.dp))
 
-            // This-week hero card
-            BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 32) {
+            if (postpartum) {
+                QuietRow(
+                    title = env.primary("स्तनपान की मुद्राएँ", "Breastfeeding holds"),
+                    subtitle = env.primary("आरामदायक लैच, सरल चरण", "Comfortable latch, simple steps"),
+                    icon = MaaIcons.Care,
+                    onClick = { env.navigate(Route.IllustratedGuides) },
+                )
+                QuietRow(
+                    title = env.primary("नवजात सवाल-जवाब", "Newborn FAQs"),
+                    subtitle = env.primary("36 उत्तर", "36 answers"),
+                    icon = MaaIcons.Learn,
+                    onClick = { env.navigate(Route.FaqHub) },
+                    showDivider = false,
+                )
+                Spacer(Modifier.height(18.dp))
+            } else {
+                // This week: baby image in place, ring + size under it.
+                Surface(
+                    onClick = { env.openWeek(currentWeek) },
+                    shape = RoundedCornerShape(
+                        topStart = 160.dp, topEnd = 160.dp,
+                        bottomStart = 28.dp, bottomEnd = 28.dp,
+                    ),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth().height(260.dp),
+                ) {
+                    BloomMediaImage(
+                        relativePath = "weeks/week_$currentWeek.webp",
+                        tier = MediaTier.Core,
+                        contentDescription = env.primary(
+                            "सप्ताह $currentWeek का शिशु चित्र",
+                            "Baby illustration for week $currentWeek",
+                        ),
+                        contentScale = ContentScale.Fit,
+                        maxDimensionPx = 800,
+                        modifier = Modifier.fillMaxSize().padding(18.dp),
+                        fallback = {
+                            BloomHeroVisual(
+                                modifier = Modifier.fillMaxWidth()
+                                    .padding(horizontal = 28.dp, vertical = 10.dp),
+                                variant = env.profile.heroSkinTone,
+                            )
+                        },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                // The image is a door; say where it goes.
+                Surface(
+                    onClick = { env.openWeek(currentWeek) },
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Row(
+                        Modifier.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            env.primary(
+                                "सप्ताह $currentWeek गाइड पढ़ें",
+                                "Read the week $currentWeek guide",
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            MaaIcons.ChevronRight, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BloomRingMini(
                         currentWeek = currentWeek,
                         contentDescription = env.primary("सप्ताह $currentWeek", "Week $currentWeek"),
                     )
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            env.primary("इस सप्ताह", "This week"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
                             env.primary(
-                                "सप्ताह $currentWeek: ${guide.babySizeHi}",
-                                "Week $currentWeek: ${guide.babySizeEn}",
+                                "सप्ताह $currentWeek",
+                                "Week $currentWeek",
                             ),
                             style = MaterialTheme.typography.titleLarge,
                         )
+                        Text(
+                            env.primary(guide.babySizeHi, guide.babySizeEn),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MaaPrimaryButton(
-                        textHindi = env.primary("सप्ताह गाइड", "Week guide"),
-                        icon = MaaIcons.Learn,
-                        onClick = { env.openWeek(currentWeek) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    BloomOutlinedButton(
-                        text = env.primary("शिशु स्टूडियो", "Baby studio"),
-                        onClick = { env.navigate(Route.BabyStudio) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                Spacer(Modifier.height(12.dp))
+                BloomOutlinedButton(
+                    text = env.primary("शिशु स्टूडियो देखें", "See baby studio"),
+                    onClick = { env.navigate(Route.BabyStudio) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(22.dp))
             }
-            Spacer(Modifier.height(18.dp))
 
-            // Today's focus note
-            val focus = dailyFocusFor(due, LocalDate.now())
-            SectionRow(
-                titleHindi = env.primary("आज का ध्यान: " + focus.titleHi, "Today's focus: " + focus.titleEn),
-                subtitle = env.primary(focus.bodyHi, focus.bodyEn),
-                icon = MaaIcons.Sun, tone = PillTone.Apricot,
-                cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                onListen = {
-                    env.speak(
-                        focus.titleHi + "। " + focus.bodyHi,
-                        focus.titleEn + ". " + focus.bodyEn,
-                    )
-                },
-            )
-            Spacer(Modifier.height(18.dp))
-
-            // Curated Explore Studio 2-column grid
-            SectionHeader(env.primary("संग्रह और स्टूडियो", "Collections & studios"))
+            // Library, ranked by the job: four doors people open weekly
+            // as tiles, the rest as quiet rows. Counts are real inventory,
+            // not importance, so they stay small under the name.
             ExploreTileRow(
                 left = ExploreTileSpec(
                     env.primary("दिन-दर-दिन", "Day by day"),
-                    env.primary("रोज़ का विकास", "Daily note"),
+                    env.primary("294 दिन", "294 days"),
                     MaaIcons.Calendar, PillTone.Neutral,
                 ) { env.navigate(Route.DayByDay) },
                 right = ExploreTileSpec(
-                    env.primary("त्वरित सुझाव", "Quick tips"),
-                    env.primary("6 विषय / सप्ताह", "6 themes / wk"),
-                    MaaIcons.Sun, PillTone.Apricot,
-                ) { env.navigate(Route.QuickTips) },
-            )
-            Spacer(Modifier.height(10.dp))
-            ExploreTileRow(
-                left = ExploreTileSpec(
                     env.primary("व्यावहारिक गाइड", "Practical guides"),
-                    env.primary("51 रोज़मर्रा के लेख", "51 everyday articles"),
-                    MaaIcons.Leaf, PillTone.Sage,
+                    env.primary("51 गाइड", "51 guides"),
+                    MaaIcons.Leaf, PillTone.Neutral,
                 ) { env.navigate(Route.PracticalGuides) },
-                right = ExploreTileSpec(
-                    env.primary("मुद्रा गाइड", "Care guides"),
-                    env.primary("प्रसव व स्तनपान", "Labour & feeding"),
-                    MaaIcons.Care, PillTone.Blush,
-                ) { env.navigate(Route.IllustratedGuides) },
             )
             Spacer(Modifier.height(10.dp))
             ExploreTileRow(
                 left = ExploreTileSpec(
-                    env.primary("सवाल-जवाब", "FAQs"),
-                    env.primary("36 आम उत्तर", "36 plain answers"),
-                    MaaIcons.Learn, PillTone.Apricot,
-                ) { env.navigate(Route.FaqHub) },
-                right = ExploreTileSpec(
-                    env.primary("भोजन योजना", "Meal planner"),
-                    env.primary("183 व्यंजन + सूची", "183 recipes + list"),
+                    env.primary("भोजन", "Food"),
+                    env.primary("183 व्यंजन", "183 recipes"),
                     MaaIcons.Meal, PillTone.Neutral,
                 ) { env.navigate(Route.MealPlans) },
-            )
-            Spacer(Modifier.height(10.dp))
-            ExploreTileRow(
-                left = ExploreTileSpec(
-                    env.primary("शिशु के नाम", "Baby names"),
-                    env.primary("12,400+ वैश्विक नाम", "12,400+ global"),
-                    MaaIcons.Names, PillTone.Blush,
-                ) { env.navigate(Route.BabyNames) },
                 right = ExploreTileSpec(
-                    env.primary("साथी व कार्ड", "Partner & share"),
-                    env.primary("साथी पन्ना", "Partner page"),
-                    MaaIcons.Partner, PillTone.Neutral,
-                ) { env.navigate(Route.Partner) },
+                    env.primary("शिशु के नाम", "Baby names"),
+                    env.primary("12,498 नाम", "12,498 names"),
+                    MaaIcons.Names, PillTone.Neutral,
+                ) { env.navigate(Route.BabyNames) },
             )
-            Spacer(Modifier.height(10.dp))
-            BloomOutlinedButton(
-                text = env.primary("सप्ताह का कार्ड साझा करें", "Share this week's card"),
-                icon = MaaIcons.Share,
-                onClick = { env.navigate(Route.ShareWeek) },
-                modifier = Modifier.fillMaxWidth(),
+            Spacer(Modifier.height(8.dp))
+            if (!postpartum) {
+                QuietRow(
+                    title = env.primary("सवाल-जवाब", "FAQs"),
+                    subtitle = env.primary("36 उत्तर", "36 answers"),
+                    icon = MaaIcons.Learn,
+                    onClick = { env.navigate(Route.FaqHub) },
+                )
+                QuietRow(
+                    title = env.primary("मुद्रा गाइड", "Care guides"),
+                    subtitle = env.primary("प्रसव और स्तनपान", "Labour and feeding"),
+                    icon = MaaIcons.Care,
+                    onClick = { env.navigate(Route.IllustratedGuides) },
+                )
+            }
+            QuietRow(
+                title = env.primary("त्वरित सुझाव", "Quick tips"),
+                subtitle = env.primary("इस सप्ताह के लिए", "For this week"),
+                icon = MaaIcons.Sun,
+                onClick = { env.navigate(Route.QuickTips) },
             )
-            Spacer(Modifier.height(24.dp))
+            if (!postpartum) {
+                QuietRow(
+                    title = env.primary("सप्ताह का कार्ड साझा करें", "Share this week's card"),
+                    icon = MaaIcons.Share,
+                    onClick = { env.navigate(Route.ShareWeek) },
+                    showDivider = false,
+                )
+            }
+            Spacer(Modifier.height(18.dp))
 
-            // Compact horizontal 40-week Trimester Scrubber (replaces 9 vertical rows!)
-            SectionHeader(env.primary("सप्ताह-दर-सप्ताह यात्रा", "Week-by-week journey"))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    1 to env.primary("तिमाही 1 (4–13)", "Tri 1 (4–13)"),
-                    2 to env.primary("तिमाही 2 (14–27)", "Tri 2 (14–27)"),
-                    3 to env.primary("तिमाही 3 (28–42)", "Tri 3 (28–42)"),
-                ).forEach { (tri, label) ->
-                    FilterChip(
-                        selected = selectedTrimester == tri,
-                        onClick = { selectedTrimester = tri },
-                        label = { Text(label) },
-                        modifier = Modifier.weight(1f).height(48.dp),
-                    )
+            if (!postpartum) {
+                // Today's focus: one line, listen in place. Demoted below
+                // the tiles — Today already carries the day's action.
+                val focus = dailyFocusFor(due, LocalDate.now())
+                SectionRow(
+                    titleHindi = env.primary("आज का ध्यान: " + focus.titleHi, "Today's focus: " + focus.titleEn),
+                    subtitle = env.primary(focus.bodyHi, focus.bodyEn),
+                    icon = MaaIcons.Sun, tone = PillTone.Apricot,
+                    cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    onListen = {
+                        env.speak(
+                            focus.titleHi + "। " + focus.bodyHi,
+                            focus.titleEn + ". " + focus.bodyEn,
+                        )
+                    },
+                )
+                Spacer(Modifier.height(22.dp))
+
+                // Week ribbon.
+                SectionHeader(env.primary("सप्ताह", "Weeks"))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        1 to env.primary("सप्ताह 4–13", "Weeks 4–13"),
+                        2 to env.primary("सप्ताह 14–27", "Weeks 14–27"),
+                        3 to env.primary("सप्ताह 28–42", "Weeks 28–42"),
+                    ).forEach { (tri, label) ->
+                        FilterChip(
+                            selected = selectedTrimester == tri,
+                            onClick = { selectedTrimester = tri },
+                            label = { Text(label) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        )
+                    }
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            val weekRange = when (selectedTrimester) {
-                1 -> 4..13
-                2 -> 14..27
-                else -> 28..42
-            }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                weekRange.forEach { w ->
-                    val isCurrent = w == currentWeek
-                    val isDone = w < currentWeek
-                    Surface(
-                        onClick = { env.openWeek(w) },
-                        shape = RoundedCornerShape(18.dp),
-                        color = when {
-                            isCurrent -> MaterialTheme.colorScheme.tertiaryContainer
-                            isDone -> MaterialTheme.colorScheme.secondaryContainer
-                            else -> MaterialTheme.colorScheme.surfaceContainerLowest
-                        },
-                        contentColor = when {
-                            isCurrent -> MaterialTheme.colorScheme.onTertiaryContainer
-                            isDone -> MaterialTheme.colorScheme.onSecondaryContainer
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                        border = BorderStroke(
-                            if (isCurrent) 2.dp else 1.dp,
-                            if (isCurrent) MaterialTheme.colorScheme.tertiary
-                            else MaterialTheme.colorScheme.outlineVariant,
-                        ),
-                        modifier = Modifier.size(width = 72.dp, height = 64.dp)
-                            .semantics {
-                                contentDescription = env.primary("सप्ताह $w", "Week $w")
+                Spacer(Modifier.height(12.dp))
+                val weekRange = when (selectedTrimester) {
+                    1 -> 4..13
+                    2 -> 14..27
+                    else -> 28..42
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    weekRange.forEach { w ->
+                        val isCurrent = w == currentWeek
+                        val isDone = w < currentWeek
+                        Surface(
+                            onClick = { env.openWeek(w) },
+                            shape = RoundedCornerShape(18.dp),
+                            color = when {
+                                isCurrent -> MaterialTheme.colorScheme.tertiaryContainer
+                                isDone -> MaterialTheme.colorScheme.secondaryContainer
+                                else -> MaterialTheme.colorScheme.surfaceContainerLowest
                             },
-                    ) {
-                        Column(
-                            Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                env.primary("सप्ताह", "Wk"),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                            Text(
-                                when {
-                                    isCurrent -> "● $w"
-                                    isDone -> "✓ $w"
-                                    else -> "$w"
+                            contentColor = when {
+                                isCurrent -> MaterialTheme.colorScheme.onTertiaryContainer
+                                isDone -> MaterialTheme.colorScheme.onSecondaryContainer
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                            border = BorderStroke(
+                                if (isCurrent) 2.dp else 1.dp,
+                                if (isCurrent) MaterialTheme.colorScheme.tertiary
+                                else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                            modifier = Modifier.size(width = 72.dp, height = 64.dp)
+                                .semantics {
+                                    contentDescription = env.primary("सप्ताह $w", "Week $w")
                                 },
-                                style = MaterialTheme.typography.titleMedium,
-                            )
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    env.primary("सप्ताह", "Wk"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                                Text(
+                                    when {
+                                        isCurrent -> "● $w"
+                                        isDone -> "✓ $w"
+                                        else -> "$w"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
                         }
                     }
                 }
+                Spacer(Modifier.height(22.dp))
             }
-            Spacer(Modifier.height(24.dp))
 
-            // Core 25 Topics library with local filter
-            SectionHeader(env.primary("प्रमुख विषय (25)", "Core topics (25)"))
-            OutlinedTextField(
-                value = query, onValueChange = { query = it },
-                label = { Text(env.primary("विषय छाँटें", "Filter topics")) },
-                leadingIcon = { Icon(MaaIcons.Search, contentDescription = null) },
-                singleLine = true, shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(14.dp))
-            if (filtered.isEmpty()) {
-                EmptyState(
-                    titleHindi = env.primary("कोई विषय नहीं मिला", "No topic found"),
-                    messageHindi = env.primary(
-                        "दूसरा शब्द लिखकर देखें, या पूरी खोज खोलें।",
-                        "Try another word, or open full Bloom search.",
-                    ),
-                    actionHindi = env.primary("खोज साफ़ करें", "Clear filter"),
-                    onAction = { query = "" },
-                    icon = MaaIcons.Search,
-                )
-            }
-            filtered.forEach { topic ->
+            // Core topics: saved first, expand in place.
+            SectionHeader(env.primary("विषय", "Topics"))
+            visibleTopics.forEach { topic ->
                 SectionRow(
                     titleHindi = env.primary(topic.titleHi, topic.titleEn) +
                         if (topic.id in savedIds)
-                            " · " + env.primary("सहेजा गया", "Saved") else "",
-                    subtitle = env.primary(topic.summaryHi, topic.summaryEn) +
-                        " · " + env.primary("${topic.minutes} मिनट", "${topic.minutes} min"),
-                    icon = topicIcon(topic.id), tone = topicTone(topic.id),
+                            " (" + env.primary("सहेजा गया", "Saved") + ")" else "",
+                    subtitle = env.primary(topic.summaryHi, topic.summaryEn),
+                    icon = topicIcon(topic.id), tone = PillTone.Neutral,
                     onClick = { env.openTopic(topic.id) },
                     onListen = {
                         env.speak(
@@ -397,6 +470,16 @@ fun LearnScreen(env: AppEnv) {
                             topic.titleEn + ". " + topic.summaryEn,
                         )
                     },
+                )
+            }
+            if (!showAllTopics && learnTopics.size > visibleTopics.size) {
+                BloomOutlinedButton(
+                    text = env.primary(
+                        "सभी ${learnTopics.size} विषय दिखाएँ",
+                        "Show all ${learnTopics.size} topics",
+                    ),
+                    onClick = { showAllTopics = true },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -423,13 +506,13 @@ private fun ExploreTileRow(left: ExploreTileSpec, right: ExploreTileSpec) {
             ) {
                 IconBadge(spec.icon, tone = spec.tone)
                 Spacer(Modifier.height(10.dp))
-                Text(spec.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(spec.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     spec.subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                 )
             }
         }

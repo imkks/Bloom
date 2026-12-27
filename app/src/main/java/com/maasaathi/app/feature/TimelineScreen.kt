@@ -54,7 +54,7 @@ import java.time.temporal.ChronoUnit
  * Calendar timeline: antenatal contacts, recorded visits, scans (fed in by
  * the coordinator), week milestones and the estimated due date in one list.
  *
- * Bloom itself stays fully offline. The only way anything leaves the app is
+ * Records stay on this phone. The only way anything leaves the app is
  * the user tapping "Add to phone calendar", which hands a single event to
  * the phone's own calendar app via an insert intent — Bloom needs no
  * calendar permission and never reads the calendar back.
@@ -151,7 +151,7 @@ fun TimelineScreen(env: AppEnv) {
         Spacer(Modifier.height(6.dp))
         Text(
             env.primary(
-                "जाँच, स्कैन और गर्भावस्था के पड़ाव — एक ही जगह, तारीख़ के क्रम में।",
+                "जाँच · स्कैन · पड़ाव — तारीख़ के क्रम में",
                 "Check-ups, scans and pregnancy milestones — in one place, in date order."
             ),
             style = MaterialTheme.typography.bodyLarge,
@@ -199,8 +199,8 @@ fun TimelineScreen(env: AppEnv) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     env.primary(
-                        "तारीख़ दर्ज होते ही जाँच का क्रम और सप्ताह के पड़ाव यहाँ अपने आप दिखेंगे। तब तक आपकी दर्ज मुलाक़ातें नीचे दिख रही हैं।",
-                        "Once the date is saved, your check-up schedule and week milestones will appear here automatically. Until then, your recorded visits are shown below."
+                        "तारीख़ डालते ही क्रम और पड़ाव यहाँ दिखेंगे। दर्ज मुलाक़ातें नीचे हैं।",
+                        "Add the date and the schedule appears here. Your visits are below."
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -219,7 +219,7 @@ fun TimelineScreen(env: AppEnv) {
         if (visible.isEmpty()) {
             Text(
                 env.primary(
-                    "यहाँ अभी कुछ नहीं है। जाँच का रिकॉर्ड जोड़ने या तारीख़ दर्ज करने पर आपकी समय-रेखा यहाँ बनेगी।",
+                    "अभी खाली है। तारीख़ या जाँच जोड़ें।",
                     "Nothing here yet. Your timeline will appear once you add a check-up record or save your date."
                 ),
                 style = MaterialTheme.typography.bodyLarge,
@@ -290,7 +290,7 @@ fun TimelineScreen(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
         OfflineLine(
             text = env.primary(
-                "Bloom ऑफ़लाइन रहता है · कैलेंडर में तभी जाता है जब आप बटन दबाएँ",
+                "कैलेंडर में तभी, जब आप बटन दबाएँ",
                 "Bloom stays offline · Goes to your calendar only when you tap the button"
             )
         )

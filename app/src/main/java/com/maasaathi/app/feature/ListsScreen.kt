@@ -88,8 +88,8 @@ private fun ListsHeader(env: AppEnv) {
     Spacer(Modifier.height(6.dp))
     Text(
         env.primary(
-            "अपने काम और ख़रीदारी की सूची यहाँ रखें — सिर्फ़ इस फ़ोन में, बिना इंटरनेट के।",
-            "Keep your tasks and shopping list here — only on this phone, without internet.",
+            "काम और ख़रीदारी — इसी फ़ोन में।",
+            "Tasks and shopping — on this phone.",
         ),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -215,7 +215,7 @@ fun ListsScreen(env: AppEnv) {
                     env.primary("ख़रीदारी सूची खाली है", "Your shopping list is empty")
                 else env.primary("कामों की सूची खाली है", "Your to-do list is empty"),
                 messageHindi = env.primary(
-                    "ऊपर अपना सामान या काम लिखकर जोड़ें, या नीचे तैयार सूची से शुरू करें।",
+                    "ऊपर जोड़ें, या तैयार सूची से शुरू करें।",
                     "Add your own item above, or start from a ready-made list below.",
                 ),
             )
@@ -280,7 +280,7 @@ fun ListsScreen(env: AppEnv) {
         Spacer(Modifier.height(6.dp))
         Text(
             env.primary(
-                "जो सूची काम की लगे, उसे जोड़ें। जो सामान पहले से सूची में है, वह दोबारा नहीं जुड़ेगा।",
+                "काम की सूची जोड़ें। दोहराव नहीं जुड़ेगा।",
                 "Add any list that looks useful. Items already on your list are not added twice.",
             ),
             style = MaterialTheme.typography.bodyLarge,
@@ -474,8 +474,8 @@ fun ListsScreen(env: AppEnv) {
         Spacer(Modifier.height(4.dp))
         Text(
             env.primary(
-                "ये सूचियाँ सिर्फ़ सुझाव हैं — जो आपके काम का न हो, उसे हटा दें। जाँच और मुलाक़ातों के बारे में अपनी दाई या डॉक्टर से पूछें। ख़रीदारी सूची सिर्फ़ आपकी अपनी सूची है; ऐप से कुछ ख़रीदा नहीं जाता। आपकी सूचियाँ सिर्फ़ इस फ़ोन में रहती हैं।",
-                "These lists are only suggestions — delete anything that does not apply to you. Ask your midwife or doctor about tests and visits. The shopping list is just your own list; nothing is bought through the app. Your lists stay only on this phone.",
+                "सिर्फ़ सुझाव — काम का न हो तो हटाएँ। जाँच/मुलाक़ात: दाई/डॉक्टर से पूछें। ऐप से कुछ ख़रीदा नहीं जाता। सूचियाँ इसी फ़ोन में।",
+                "Suggestions only — delete what does not apply. Tests and visits: ask your midwife or doctor. Nothing is bought in the app. Lists stay on this phone.",
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

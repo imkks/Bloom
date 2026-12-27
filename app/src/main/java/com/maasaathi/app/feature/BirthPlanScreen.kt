@@ -78,8 +78,8 @@ fun BirthPlanScreen(env: AppEnv) {
         Spacer(Modifier.height(6.dp))
         Text(
             env.primary(
-                "अपनी इच्छाएँ चुनें ताकि दाई या डॉक्टर से शांत बातचीत हो सके। सुरक्षा सबसे पहले रहती है, इसलिए योजना लचीली होती है।",
-                "Choose your preferences to guide calm conversations with your midwife or doctor. Safety always comes first, so birth plans stay flexible.",
+                "इच्छाएँ चुनें, दाई/डॉक्टर से बात करें। सुरक्षा पहले — योजना लचीली रहती है।",
+                "Pick preferences, talk them through. Safety first — plans stay flexible.",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -168,8 +168,8 @@ fun BirthPlanScreen(env: AppEnv) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         env.primary(
-                            "ऊपर किसी भी श्रेणी (माहौल, साथी, दर्द में राहत, स्तनपान आदि) पर टैप करके अपनी पसंद चुनें, या नीचे अपनी बात लिखें।",
-                            "Tap any category above (environment, companions, pain relief, feeding, etc.) to pick what matters to you, or add a custom wish below.",
+                            "श्रेणी दबाकर पसंद चुनें, या नीचे अपनी बात लिखें।",
+                            "Tap a category to choose, or add your own below.",
                         ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

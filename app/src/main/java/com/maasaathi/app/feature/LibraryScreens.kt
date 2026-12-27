@@ -11,9 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -32,13 +34,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.BabyNamesCatalog
-import com.maasaathi.app.content.MealKind
 import com.maasaathi.app.content.NameGroup
 import com.maasaathi.app.content.RichResourceCatalogs
-import com.maasaathi.app.content.recipesFor
 import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomBackButton
-import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
@@ -48,14 +47,16 @@ import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionRow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * Offline library screens:
- *  - [MealPlanScreen]: legacy starter meal ideas
- *  - [BabyNamesScreen]: 5,650+ curated global & Indian baby names with
- *    gender, cultural origin, A-Z jump bar, favourites shortlist, partner
- *    share, TTS pronunciation, and paginated rendering for low-RAM speed.
+ * [BabyNamesScreen]: 12,498 names — search, gender, origin, A–Z,
+ * favourites shortlist, partner share, pronunciation. The catalog parses
+ * off the main thread; results render in a lazy list.
+ * (The old MealPlanScreen was unreachable — Route.MealPlans opens the
+ * meal planner — so the duplicate was removed.)
  */
 
 @Composable
@@ -80,85 +81,17 @@ private fun LibraryHeader(env: AppEnv, titleHi: String, titleEn: String, subHi: 
 }
 
 @Composable
-fun MealPlanScreen(env: AppEnv) {
-    var mealName by rememberSaveable { mutableStateOf(MealKind.Breakfast.name) }
-    val meal = MealKind.entries.firstOrNull { it.name == mealName } ?: MealKind.Breakfast
-    var openId by rememberSaveable { mutableStateOf("") }
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp)
-    ) {
-        LibraryHeader(
-            env,
-            "खाने के सुझाव", "Meal ideas",
-            "घर के सादे, पौष्टिक भोजन — बिना इंटरनेट के, इस फ़ोन में।",
-            "Simple, nourishing home meals — on this phone, without internet.",
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                MealKind.Breakfast to env.primary("नाश्ता", "Breakfast"),
-                MealKind.Lunch to env.primary("दोपहर", "Lunch"),
-                MealKind.Dinner to env.primary("रात", "Dinner"),
-            ).forEach { (kind, label) ->
-                FilterChip(
-                    selected = meal == kind,
-                    onClick = { mealName = kind.name; openId = "" },
-                    label = { Text(label) },
-                    modifier = Modifier.weight(1f).height(56.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        recipesFor(meal).forEach { recipe ->
-            val open = openId == recipe.id
-            SectionRow(
-                titleHindi = env.primary(recipe.titleHi, recipe.titleEn),
-                subtitle = env.primary(
-                    "${recipe.minutes} मिनट · ${recipe.serves} लोगों के लिए",
-                    "${recipe.minutes} min · serves ${recipe.serves}",
-                ) + " · " + env.primary(recipe.noteHi, recipe.noteEn),
-                icon = MaaIcons.Meal,
-                tone = PillTone.Neutral,
-                cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                onClick = { openId = if (open) "" else recipe.id },
-                onListen = {
-                    env.speak(
-                        recipe.titleHi + "। " + recipe.stepsHi,
-                        recipe.titleEn + ". " + recipe.stepsEn,
-                    )
-                },
-            )
-            if (open) {
-                BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 24) {
-                    Column {
-                        Text(env.primary("सामग्री", "Ingredients"), style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(6.dp))
-                        (if (env.hindi) recipe.ingredientsHi else recipe.ingredientsEn)
-                            .forEach { item -> Text("•  $item", style = MaterialTheme.typography.bodyLarge) }
-                        Spacer(Modifier.height(12.dp))
-                        Text(env.primary("बनाने की विधि", "How to make it"), style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(6.dp))
-                        Text(env.primary(recipe.stepsHi, recipe.stepsEn), style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-            } else {
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-        Spacer(Modifier.height(28.dp))
-    }
-}
-
-@Composable
 fun BabyNamesScreen(env: AppEnv) {
-    val catalog = remember { BabyNamesCatalog.load(env.context) }
+    val catalog by produceState(initialValue = emptyList()) {
+        value = withContext(Dispatchers.IO) { BabyNamesCatalog.load(env.context) }
+    }
     val origins = remember(catalog) { BabyNamesCatalog.origins(catalog) }
     val saved by env.dao.savedTopics().collectAsState(initial = emptyList())
     val savedIds = saved.map { it.topicId }.toSet()
 
-    var query by rememberSaveable { mutableStateOf("") }
+    // Search deep link: land on the exact name, once.
+    val preselect = remember { NavPreselect.nameQuery.also { NavPreselect.nameQuery = null } }
+    var query by rememberSaveable { mutableStateOf(preselect ?: "") }
     var groupName by rememberSaveable { mutableStateOf("All") }
     var selectedOrigin by rememberSaveable { mutableStateOf("All") }
     var selectedLetter by rememberSaveable { mutableStateOf("") }
@@ -169,36 +102,41 @@ fun BabyNamesScreen(env: AppEnv) {
     val originFilter = selectedOrigin.takeIf { it != "All" }
     val letterFilter = selectedLetter.firstOrNull()
 
-    val filtered = remember(catalog, query, group, originFilter, letterFilter, favouritesOnly, savedIds) {
-        BabyNamesCatalog.filter(
-            names = catalog,
-            query = query,
-            group = group,
-            origin = originFilter,
-            letter = letterFilter,
-            favouritesOnly = favouritesOnly,
-            savedIds = savedIds,
-        )
+    val filtered by produceState(
+        initialValue = emptyList(),
+        catalog, query, group, originFilter, letterFilter, favouritesOnly, savedIds,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            BabyNamesCatalog.filter(
+                names = catalog,
+                query = query,
+                group = group,
+                origin = originFilter,
+                letter = letterFilter,
+                favouritesOnly = favouritesOnly,
+                savedIds = savedIds,
+            )
+        }
     }
     val favouriteCount = remember(catalog, savedIds) {
         catalog.count { it.saveId in savedIds || "name:${it.name.lowercase()}" in savedIds }
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp)
+        Modifier.fillMaxSize().padding(horizontal = 22.dp)
     ) {
         LibraryHeader(
             env,
-            "शिशु के नाम (${catalog.size})", "Baby names (${catalog.size})",
-            "${origins.size} संस्कृतियों से नाम खोजें, अर्थ देखें, पसंदीदा सूची बनाएँ और साथी से साझा करें — सब ऑफ़लाइन।",
-            "Browse names across ${origins.size} origins, see meanings, build a shortlist, and share with your partner — all offline.",
+            "शिशु के नाम (${if (catalog.isEmpty()) 12498 else catalog.size})",
+            "Baby names (${if (catalog.isEmpty()) 12498 else catalog.size})",
+            "${origins.size} मूल · अर्थ · पसंदीदा ♥",
+            "${origins.size} origins · meanings · favourites ♥",
         )
 
         OutlinedTextField(
             value = query,
             onValueChange = { query = it; visibleLimit = 60 },
-            label = { Text(env.primary("नाम, अर्थ या मूल खोजें", "Search name, meaning, or origin")) },
+            label = { Text(env.primary("नाम, अर्थ, मूल", "Name, meaning, origin")) },
             leadingIcon = { Icon(MaaIcons.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
@@ -315,13 +253,19 @@ fun BabyNamesScreen(env: AppEnv) {
 
         Spacer(Modifier.height(12.dp))
         Text(
-            env.primary("${filtered.size} नाम मिले · सहेजने के लिए दबाएँ", "${filtered.size} names · Tap any name to save"),
+            env.primary("${filtered.size} नाम · दबाएँ = सहेजें ♥", "${filtered.size} names · tap = save ♥"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(10.dp))
 
-        if (filtered.isEmpty()) {
+        if (catalog.isEmpty()) {
+            Text(
+                env.primary("नाम लोड हो रहे हैं…", "Loading names…"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (filtered.isEmpty()) {
             EmptyState(
                 titleHindi = env.primary("कोई नाम नहीं मिला", "No matching names"),
                 messageHindi = env.primary("फ़िल्टर बदलें या दूसरा शब्द लिखें।", "Adjust filters or try another search word."),
@@ -333,7 +277,8 @@ fun BabyNamesScreen(env: AppEnv) {
                 icon = MaaIcons.Search,
             )
         } else {
-            filtered.take(visibleLimit).forEach { item ->
+            LazyColumn(Modifier.weight(1f)) {
+            items(filtered.take(visibleLimit), key = { it.id }) { item ->
                 val legacyId = "name:${item.name.lowercase()}"
                 val isSaved = item.saveId in savedIds || legacyId in savedIds
                 val displayName = if (env.hindi && item.nameHi != item.name) "${item.nameHi} (${item.name})" else item.name
@@ -362,6 +307,7 @@ fun BabyNamesScreen(env: AppEnv) {
                     },
                 )
             }
+            item {
             if (filtered.size > visibleLimit) {
                 Spacer(Modifier.height(10.dp))
                 BloomOutlinedButton(
@@ -373,9 +319,18 @@ fun BabyNamesScreen(env: AppEnv) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            }
+            item {
+                Spacer(Modifier.height(14.dp))
+                OfflineLine(
+                    text = env.primary(
+                        "रिकॉर्ड इसी फ़ोन में · चित्र एक बार डाउनलोड, फिर ऑफ़लाइन",
+                        "Records stay on this phone · Illustrations download once, then offline",
+                    ),
+                )
+                Spacer(Modifier.height(28.dp))
+            }
+            }
         }
-        Spacer(Modifier.height(14.dp))
-        OfflineLine()
-        Spacer(Modifier.height(28.dp))
     }
 }

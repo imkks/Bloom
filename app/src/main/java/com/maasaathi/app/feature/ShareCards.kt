@@ -51,8 +51,7 @@ import java.time.LocalDate
 
 /**
  * Lane D growth: shareable week card (rendered bitmap + text), shared
- * only when the user taps share — Bloom itself sends nothing and has no
- * internet permission. The image is written to the app cache and handed
+ * only when the user taps share — Bloom itself sends nothing. The image is written to the app cache and handed
  * to the system share sheet via FileProvider.
  */
 
@@ -240,8 +239,8 @@ fun ShareWeekScreen(env: AppEnv) {
         Spacer(Modifier.height(8.dp))
         Text(
             env.primary(
-                "परिवार और दोस्तों के लिए एक छोटा-सा कार्ड। साझा करना पूरी तरह आपके हाथ में है — Bloom खुद कुछ नहीं भेजता।",
-                "A little card for family and friends. Sharing is entirely up to you — Bloom itself sends nothing.",
+                "परिवार और दोस्तों के लिए। Bloom कुछ नहीं भेजता — साझा आप करती हैं।",
+                "For family and friends. Bloom sends nothing — you share.",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

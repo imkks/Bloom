@@ -2,6 +2,7 @@ package com.maasaathi.app.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -27,8 +28,9 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Lane D signature visual: the week's fruit, drawn in Canvas (no image
- * assets, fully offline) inside a soft "bloom ring" of petals. The drawn
+ * Lane D signature visual: the week's fruit photo (CDN, cached) inside
+ * a soft "bloom ring" of petals, with a Canvas-drawn fruit as the
+ * offline-before-first-download fallback. The drawn
  * size grows with the week's real length on a gentle sqrt scale — a
  * poppy seed is a dot, a watermelon fills the ring — while the text
  * beside it carries the data-true numbers. Flat fills only, house style.
@@ -81,7 +83,7 @@ fun FruitVisual(
             maxDimensionPx = 360,
             modifier = Modifier.size(innerSize).clip(CircleShape).padding(4.dp),
             fallback = {
-                Canvas(Modifier.size(diameter)) {
+                Canvas(Modifier.fillMaxSize()) {
                     val w = this.size.width
                     val h = this.size.height
                     val centre = Offset(w / 2f, h / 2f)

@@ -76,7 +76,7 @@ fun AppointmentsScreen(env: AppEnv) {
     ) {
         LaneBHeader(
             env, "मेरी मुलाक़ातें", "My appointments",
-            "अपनी जाँच, स्कैन और क्लास की तारीख़ें — चाहें तो याद भी दिलाएँगे।",
+            "जाँच · स्कैन · क्लास — याद के साथ",
             "Your own check-ups, scans and classes — with a reminder if you like."
         )
 
@@ -92,7 +92,7 @@ fun AppointmentsScreen(env: AppEnv) {
             EmptyState(
                 titleHindi = env.primary("अभी कोई मुलाक़ात नहीं", "No appointments yet"),
                 messageHindi = env.primary(
-                    "अगली जाँच या स्कैन की तारीख़ यहाँ रखें, ताकि याद रहे।",
+                    "अगली जाँच या स्कैन यहाँ रखें।",
                     "Keep your next check-up or scan date here so it is easy to remember."
                 ),
                 actionHindi = env.primary("मुलाक़ात जोड़ें", "Add an appointment"),
@@ -123,8 +123,8 @@ fun AppointmentsScreen(env: AppEnv) {
         Spacer(Modifier.height(8.dp))
         OfflineLine(
             text = env.primary(
-                "सिर्फ़ इस फ़ोन में सहेजा गया · इंटरनेट के बिना चलता है",
-                "Saved on this phone · Works without internet"
+                "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
+                "Your records stay on this phone. Illustrations download once, then work offline."
             )
         )
         Spacer(Modifier.height(28.dp))
@@ -323,8 +323,8 @@ private fun AppointmentEditor(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     env.primary(
-                        "याद फ़ोन से ही आएगी, चुने समय के आसपास। गोपनीय सूचना चालू हो तो बंद स्क्रीन पर विवरण नहीं दिखेगा।",
-                        "The reminder comes from this phone, around the time you chose. With discreet notifications on, no details show on the lock screen."
+                        "याद इसी फ़ोन से, चुने समय के आसपास। गोपनीय सूचना चालू हो तो लॉक स्क्रीन पर विवरण नहीं।",
+                        "Reminder from this phone, around your chosen time. Discreet mode hides lock-screen details."
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

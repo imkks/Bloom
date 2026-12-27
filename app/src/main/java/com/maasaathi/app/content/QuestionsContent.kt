@@ -2,7 +2,7 @@ package com.maasaathi.app.content
 
 /**
  * Categorised suggested questions for midwife or doctor visits:
- * 8 categories, 80 original EN + HI questions.
+ * 8 categories, 76 original EN + HI questions.
  *
  * Original Bloom draft content — clinical & language review required.
  */

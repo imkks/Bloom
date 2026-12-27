@@ -2,6 +2,7 @@ package com.maasaathi.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -99,7 +101,7 @@ fun BilingualText(
 @Composable
 fun OfflineLine(
     modifier: Modifier = Modifier,
-    text: String = "Saved on this phone · Works without internet",
+    text: String = "Saved on this phone",
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(BloomIcons.Lock, contentDescription = null,
@@ -157,9 +159,6 @@ fun SectionHeader(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(actionLabel, style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.width(BloomSpacing.xxs))
-                    Icon(BloomIcons.ChevronRight, contentDescription = null,
-                        modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -288,11 +287,9 @@ fun MaaPrimaryButton(
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(12.dp))
         }
+        // One label, in the chosen language. A bilingual tail joined by
+        // a middle dot is template meta, not signposting.
         Text(textHindi, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-        if (textEnglish.isNotEmpty() && textEnglish != textHindi) {
-            Text("  ·  $textEnglish", style = MaterialTheme.typography.bodySmall,
-                color = scheme.onPrimary.copy(alpha = 0.85f))
-        }
     }
 }
 
@@ -325,9 +322,6 @@ fun MaaSecondaryButton(
             Spacer(Modifier.width(12.dp))
         }
         Text(textHindi, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-        if (textEnglish.isNotEmpty() && textEnglish != textHindi) {
-            Text("  ·  $textEnglish", style = MaterialTheme.typography.bodySmall)
-        }
     }
 }
 
@@ -374,8 +368,7 @@ fun ListenButton(
     durationText: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
-    val tail = listOf(labelEnglish, durationText)
-        .filter { it.isNotEmpty() && it != labelHindi }.joinToString(" · ")
+    val tail = durationText
     Surface(
         modifier = modifier.heightIn(min = BloomTargets.primary)
             .bloomClickable(onClick = onClick)
@@ -397,7 +390,8 @@ fun ListenButton(
             Spacer(Modifier.width(12.dp))
             Text(labelHindi, style = MaterialTheme.typography.labelLarge)
             if (tail.isNotEmpty()) {
-                Text("  ·  $tail", style = MaterialTheme.typography.bodyMedium,
+                Spacer(Modifier.width(BloomSpacing.xs))
+                Text(tail, style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant)
             }
         }
@@ -433,6 +427,45 @@ fun ListenCircleButton(onClick: () -> Unit, contentDescription: String, modifier
 
 // ---------------------------------------------------------------- scaffold
 
+/**
+ * Settings door for hub headers: icon plus its word, same place on
+ * every tab, so settings is one tap from anywhere instead of Today-only.
+ */
+@Composable
+fun HubSettingsButton(hindi: Boolean, onClick: () -> Unit) {
+    val label = if (hindi) "सेटिंग" else "Settings"
+    Surface(
+        modifier = Modifier.heightIn(min = BloomTargets.primary)
+            .bloomClickable(onClick = onClick)
+            .semantics { contentDescription = label },
+        shape = RoundedCornerShape(BloomRadii.pill),
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.primary,
+    ) {
+        Row(
+            Modifier.padding(horizontal = BloomSpacing.sm, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(BloomIcons.Settings, contentDescription = null,
+                modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(BloomSpacing.xxs))
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** Tapping the current tab again returns its hub to the top. */
+@Composable
+fun ReselectScrollEffect(tick: Int, scrollState: ScrollState) {
+    val reduced = rememberReducedMotion()
+    LaunchedEffect(tick) {
+        if (tick > 0) {
+            if (reduced) scrollState.scrollTo(0)
+            else scrollState.animateScrollTo(0)
+        }
+    }
+}
+
 enum class MaaDestination(val labelHindi: String, val labelEnglish: String, val icon: ImageVector) {
     Today("आज", "Today", BloomIcons.Today),
     Learn("सीखें", "Learn", BloomIcons.Learn),
@@ -441,40 +474,121 @@ enum class MaaDestination(val labelHindi: String, val labelEnglish: String, val 
 }
 
 /**
- * Refined red help pill — distinct and reachable, never an alarm banner.
- * Red is urgent-only in both themes; the pill keeps the light-theme red
- * with white text (7.31:1) even at night so it reads as the same door.
+ * Bottom bar: the four user jobs plus help, in one thumb row.
+ *
+ * Today = glance. Learn = find an answer. Care = body and clinic.
+ * Prepare = get ready for birth. Help is an action, not a fifth tab,
+ * so it sits apart from the tab pill in urgent red with its word on it.
+ * One row instead of a stacked help bar over the tabs: help stays one
+ * tap from every screen while ~70dp of content comes back.
+ * Selected tab is a filled rosewood pill and a bold label, never
+ * colour alone. Tapping the current tab again scrolls its hub to top
+ * (handled by the shell); on a subpage it returns to that tab's root.
  */
 @Composable
-fun GetHelpBar(
-    onClick: () -> Unit, modifier: Modifier = Modifier,
-    label: String = "Get help now",
+fun BloomBottomBar(
+    selected: MaaDestination?,
+    onDestinationSelected: (MaaDestination) -> Unit,
+    onGetHelp: () -> Unit,
+    modifier: Modifier = Modifier,
+    hindi: Boolean = false,
+    helpLabel: String = if (hindi) "मदद" else "Help",
+    helpDescription: String = if (hindi) "अभी मदद लें" else "Get help now",
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth().heightIn(min = BloomTargets.primary)
-            .bloomClickable(onClick = onClick)
-            .semantics { contentDescription = label },
-        shape = RoundedCornerShape(BloomRadii.pill),
-        color = UrgentRed, contentColor = Color.White,
-        shadowElevation = BloomElevation.floating,
+    val scheme = MaterialTheme.colorScheme
+    val reduced = rememberReducedMotion()
+    Row(
+        modifier.fillMaxWidth()
+            .padding(horizontal = BloomSpacing.md, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(BloomRadii.pill),
+            color = scheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
+            shadowElevation = BloomElevation.floating,
         ) {
-            Icon(BloomIcons.Warning, contentDescription = null, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
+            Row(
+                Modifier.fillMaxWidth().padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                MaaDestination.entries.forEach { destination ->
+                    val isSelected = destination == selected
+                    val label = if (hindi) destination.labelHindi
+                    else destination.labelEnglish
+                    val pillColor by animateColorAsState(
+                        targetValue = if (isSelected) scheme.primary
+                        else Color.Transparent,
+                        animationSpec = if (reduced) {
+                            androidx.compose.animation.core.tween(0)
+                        } else {
+                            BloomMotion.spec(BloomMotion.enterMs)
+                        },
+                        label = "navPill",
+                    )
+                    Surface(
+                        modifier = Modifier.weight(1f)
+                            .heightIn(min = 60.dp)
+                            .selectable(
+                                selected = isSelected, role = Role.Tab,
+                                onClick = { onDestinationSelected(destination) },
+                            )
+                            .semantics { contentDescription = label },
+                        shape = RoundedCornerShape(BloomRadii.pill),
+                        color = pillColor,
+                        contentColor = if (isSelected) scheme.onPrimary
+                        else scheme.onSurfaceVariant,
+                    ) {
+                        Column(
+                            Modifier.padding(horizontal = 2.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(destination.icon, contentDescription = null,
+                                modifier = Modifier.size(24.dp))
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold
+                                else FontWeight.Medium,
+                                maxLines = 1, textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Surface(
+            modifier = Modifier.width(76.dp).heightIn(min = 68.dp)
+                .bloomClickable(onClick = onGetHelp)
+                .semantics { contentDescription = helpDescription },
+            shape = RoundedCornerShape(BloomRadii.pill),
+            color = UrgentRed, contentColor = Color.White,
+            shadowElevation = BloomElevation.floating,
+        ) {
+            Column(
+                Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(BloomIcons.Warning, contentDescription = null,
+                    modifier = Modifier.size(24.dp))
+                Text(
+                    helpLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1, textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
 
 /**
- * App shell: scheme canvas, red help pill above a floating pill
- * navigation (icon + label; selected destination is a filled rosewood
- * pill that crossfades in, bold label, never colour alone). Labels may
- * wrap to two lines at large text instead of ellipsising.
+ * Hub shell: scheme canvas plus the bottom bar. Subpages get the same
+ * bar from the app shell, so tabs and help never disappear.
  */
 @Composable
 fun MaaScaffold(
@@ -482,83 +596,19 @@ fun MaaScaffold(
     onDestinationSelected: (MaaDestination) -> Unit,
     onGetHelp: () -> Unit,
     modifier: Modifier = Modifier,
-    showGetHelp: Boolean = true,
     hindi: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val reduced = rememberReducedMotion()
     Scaffold(
         modifier = modifier, containerColor = scheme.background,
         bottomBar = {
-            Column(
-                Modifier.fillMaxWidth()
-                    .padding(horizontal = BloomSpacing.md, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (showGetHelp) {
-                    GetHelpBar(
-                        onClick = onGetHelp,
-                        label = if (hindi) "अभी मदद लें" else "Get help now",
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(BloomRadii.pill),
-                    color = scheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, scheme.outlineVariant),
-                    shadowElevation = BloomElevation.floating,
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        MaaDestination.entries.forEach { destination ->
-                            val isSelected = destination == selected
-                            val label = if (hindi) destination.labelHindi
-                            else destination.labelEnglish
-                            val pillColor by animateColorAsState(
-                                targetValue = if (isSelected) scheme.primary
-                                else Color.Transparent,
-                                animationSpec = if (reduced) {
-                                    androidx.compose.animation.core.tween(0)
-                                } else {
-                                    BloomMotion.spec(BloomMotion.enterMs)
-                                },
-                                label = "navPill",
-                            )
-                            Surface(
-                                modifier = Modifier.weight(1f)
-                                    .heightIn(min = 60.dp)
-                                    .selectable(
-                                        selected = isSelected, role = Role.Tab,
-                                        onClick = { onDestinationSelected(destination) },
-                                    )
-                                    .semantics { contentDescription = label },
-                                shape = RoundedCornerShape(BloomRadii.pill),
-                                color = pillColor,
-                                contentColor = if (isSelected) scheme.onPrimary
-                                else scheme.onSurfaceVariant,
-                            ) {
-                                Column(
-                                    Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    Icon(destination.icon, contentDescription = null,
-                                        modifier = Modifier.size(24.dp))
-                                    Text(
-                                        label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold
-                                        else FontWeight.Medium,
-                                        maxLines = 2, textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            BloomBottomBar(
+                selected = selected,
+                onDestinationSelected = onDestinationSelected,
+                onGetHelp = onGetHelp,
+                hindi = hindi,
+            )
         },
         content = content,
     )

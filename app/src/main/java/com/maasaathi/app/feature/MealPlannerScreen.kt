@@ -24,10 +24,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,6 +59,7 @@ import com.maasaathi.app.data.ChecklistState
 import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMedia
 import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
@@ -70,13 +73,16 @@ import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.RowListenButton
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
  * Weekly meal planner: a deterministic 7-day plan over the bundled meal
  * ideas, a browsable recipe list with favourites, and a grocery list
- * built from the current plan. All offline; favourites reuse SavedTopic
+ * built from the current plan. Meal photos download once, then work
+ * offline from cache; favourites reuse SavedTopic
  * ("recipe:<id>") and grocery ticks reuse ChecklistState
  * ("grocery:<hash>"), so no new tables are needed. English-first with
  * Hindi optional, like the rest of Learn. This screen is a superset of
@@ -129,7 +135,23 @@ fun MealPlannerScreen(env: AppEnv) {
         mutableIntStateOf(((LocalDate.now().toEpochDay().toInt() % 25) + 25) % 25 + 1)
     }
     var plan25OpenId by rememberSaveable { mutableStateOf("") }
-    val meals25 = remember { RichResourceCatalogs.mealPlan25(env.context) }
+    // Meal catalog parses off the main thread (cached after first load).
+    val meals25 by produceState(
+        initialValue = emptyList<com.maasaathi.app.content.MealPlan25Recipe>(),
+    ) {
+        value = withContext(Dispatchers.IO) {
+            RichResourceCatalogs.mealPlan25(env.context)
+        }
+    }
+    // Prefetch the visible day's meal photos plus the next day's, bounded.
+    LaunchedEffect(plan25Day, meals25) {
+        if (meals25.isEmpty()) return@LaunchedEffect
+        val paths = meals25
+            .filter { it.day == plan25Day || it.day == plan25Day + 1 }
+            .sortedWith(compareBy({ it.day }, { it.slot }))
+            .map { it.image }
+        BloomMedia.prefetch(env.context, paths)
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -616,8 +638,8 @@ private fun PlannerHeader(env: AppEnv) {
     Spacer(Modifier.height(6.dp))
     Text(
         env.primary(
-            "पूरे सप्ताह के घर के सादे भोजन, पसंदीदा और किराना सूची — सब ऑफ़लाइन।",
-            "A week of simple home meals, favourites and a grocery list — all offline.",
+            "घर के सादे भोजन, पसंदीदा और किराना सूची। फ़ोटो एक बार डाउनलोड, फिर ऑफ़लाइन।",
+            "Simple home meals, favourites and a grocery list. Photos download once, then offline.",
         ),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

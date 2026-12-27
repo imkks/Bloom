@@ -232,6 +232,9 @@ abstract class BloomWidgetProvider(private val circular: Boolean) :
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("widget_source", if (circular) "circular" else "linear")
+            // Widget shows today at a glance; land on Today, not wherever
+            // the app was left. Extra key matches TrackerNotifications.
+            putExtra("route", "Today")
         }
         val pending = PendingIntent.getActivity(
             context, if (circular) 2 else 1, intent,

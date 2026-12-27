@@ -80,8 +80,8 @@ fun DisclaimerCard(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
         Text(
             env.primary(
-                "Bloom मुफ़्त है — कोई खाता नहीं, कोई विज्ञापन नहीं, इंटरनेट की अनुमति भी नहीं। आपकी सारी जानकारी इसी फ़ोन में रहती है। कुछ भी तभी बाहर जाता है जब आप खुद साझा करें या बैकअप बनाएँ।",
-                "Bloom is free — no account, no ads, not even internet permission. All your information stays on this phone. Nothing leaves unless you share it or make a backup yourself.",
+                "मुफ़्त · कोई खाता नहीं · कोई विज्ञापन नहीं। आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं। कुछ तभी बाहर जाता है जब आप खुद साझा करें या बैकअप बनाएँ।",
+                "Free · no account · no ads. Your records stay on this phone. Illustrations download once, then work offline. Nothing leaves unless you share it or back it up yourself.",
             ),
             style = MaterialTheme.typography.bodyLarge,
         )
@@ -97,8 +97,8 @@ fun DisclaimerCard(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
         Text(
             env.primary(
-                "Bloom सामान्य जानकारी देता है, इलाज या निदान नहीं। शिशु का आकार और तारीख़ें अनुमान हैं — हर गर्भावस्था अलग होती है। तकलीफ़, ख़ून, तेज़ दर्द या हलचल कम लगे तो इंतज़ार न करें: अपनी दाई, डॉक्टर या स्थानीय आपातकालीन सेवा से तुरंत संपर्क करें।",
-                "Bloom gives general information, not treatment or diagnosis. Baby sizes and dates are estimates — every pregnancy differs. For pain, bleeding, severe headache or reduced movements, do not wait: contact your midwife, doctor or local emergency services at once.",
+                "सामान्य जानकारी, इलाज या निदान नहीं। आकार और तारीख़ें अनुमान हैं। तकलीफ़, ख़ून, तेज़ दर्द या हलचल कम लगे तो इंतज़ार न करें: दाई, डॉक्टर या स्थानीय आपातकालीन सेवा से तुरंत संपर्क करें।",
+                "General information, not treatment or diagnosis. Sizes and dates are estimates. For pain, bleeding, severe headache or reduced movements, do not wait: contact your midwife, doctor or local emergency services at once.",
             ),
             style = MaterialTheme.typography.bodyLarge,
         )
@@ -114,8 +114,8 @@ fun DisclaimerCard(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
         Text(
             env.primary(
-                "ऐप जैसा है वैसा दिया जाता है। दवा, गोली या आहार का फ़ैसला हमेशा अपनी दाई या डॉक्टर की सलाह से लें। आप अपनी जानकारी कभी भी मिटा सकती हैं (सेटिंग में)।",
-                "The app is provided as-is. Always decide medicines, tablets and diet with your midwife or doctor. You can delete all your data anytime in Settings.",
+                "ऐप जैसा है वैसा। दवा और आहार दाई/डॉक्टर की सलाह से। जानकारी कभी भी मिटाएँ — सेटिंग में।",
+                "Provided as-is. Medicines and diet: with your midwife or doctor. Delete your data anytime, in Settings.",
             ),
             style = MaterialTheme.typography.bodyLarge,
         )
@@ -146,8 +146,8 @@ fun OnboardingConsentScreen(env: AppEnv) {
         Spacer(Modifier.height(8.dp))
         Text(
             env.primary(
-                "दो मिनट में पढ़ें — आपकी जानकारी और सुरक्षा के बारे में।",
-                "A two-minute read — about your information and your safety.",
+                "आपकी जानकारी · आपकी सुरक्षा",
+                "Your information · your safety",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -194,7 +194,7 @@ fun OnboardingConsentScreen(env: AppEnv) {
                         dateMethod = "demo",
                     )
                 }
-                env.navigate(Route.Today)
+                env.resetTo(Route.Today)
             },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -202,8 +202,8 @@ fun OnboardingConsentScreen(env: AppEnv) {
         OfflineLine(
             modifier = Modifier.align(Alignment.CenterHorizontally),
             text = env.primary(
-                "इस फ़ोन में सुरक्षित · बिना इंटरनेट चलता है",
-                "Saved on this phone · Works without internet",
+                "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
+                "Your records stay on this phone. Illustrations download once, then work offline.",
             ),
         )
         Spacer(Modifier.height(28.dp))
@@ -234,8 +234,8 @@ fun OnboardingNotifyScreen(env: AppEnv) {
             Spacer(Modifier.height(10.dp))
             Text(
                 env.primary(
-                    "Bloom सप्ताह में एक बार नया सप्ताह और जाँच की तारीख़ याद दिला सकता है। सूचना गोपनीय रहती है — बाहर से गर्भावस्था का पता नहीं चलता। आप इसे सेटिंग में कभी भी बदल सकती हैं।",
-                    "Bloom can remind you once a week about your new week and check-up dates. Notifications stay discreet — nothing on the outside reveals a pregnancy. You can change this anytime in Settings.",
+                    "हफ़्ते में एक बार: नया सप्ताह, जाँच की तारीख़। सूचना गोपनीय — बाहर से कुछ पता नहीं चलता। सेटिंग में कभी भी बदलें।",
+                    "Once a week: new week, check-up dates. Discreet — nothing shows outside. Change anytime in Settings.",
                 ),
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -248,7 +248,7 @@ fun OnboardingNotifyScreen(env: AppEnv) {
                 if (!com.maasaathi.app.data.BloomNotifications.hasPermission(env.context)) {
                     requestNotifications()
                 }
-                env.navigate(Route.Today)
+                env.resetTo(Route.Today)
             },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -257,7 +257,7 @@ fun OnboardingNotifyScreen(env: AppEnv) {
             textHindi = env.primary("अभी नहीं", "Not now"),
             onClick = {
                 requestNotificationPermissionStub(env, userWantsReminders = false)
-                env.navigate(Route.Today)
+                env.resetTo(Route.Today)
             },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -288,8 +288,8 @@ fun AboutDisclaimerScreen(env: AppEnv) {
         Spacer(Modifier.height(8.dp))
         Text(
             env.primary(
-                "मुफ़्त, ऑफ़लाइन गर्भावस्था साथी — बिना खाते, बिना विज्ञापन के।",
-                "A free, offline pregnancy companion — no account, no ads.",
+                "मुफ़्त · कोई खाता नहीं · कोई विज्ञापन नहीं",
+                "Free · no account · no ads",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -301,8 +301,8 @@ fun AboutDisclaimerScreen(env: AppEnv) {
             BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
                 Text(
                     env.primary(
-                        "आपने शुरू में गोपनीयता, शर्तें और चिकित्सा जानकारी स्वीकार की थी।",
-                        "You accepted the privacy, terms and medical information at the start.",
+                        "गोपनीयता, शर्तें, चिकित्सा जानकारी — शुरुआत में स्वीकृत ✓",
+                        "Privacy, terms, medical information — accepted at the start ✓",
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -326,8 +326,8 @@ fun DemoBanner(env: AppEnv) {
                 )
                 Text(
                     env.primary(
-                        "यह आपकी असली जानकारी नहीं है। तैयार हों तो अपनी तारीख़ डालकर शुरू करें।",
-                        "This is not your real information. When ready, start with your own date.",
+                        "नमूना जानकारी। तैयार हों तो अपनी तारीख़ डालें।",
+                        "Sample information. Add your own date when ready.",
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -340,7 +340,7 @@ fun DemoBanner(env: AppEnv) {
                 env.updateProfile {
                     it.copy(demoMode = false, dueDateEpochDay = null, dateMethod = "")
                 }
-                env.navigate(Route.OnboardingLanguage)
+                env.resetTo(Route.OnboardingLanguage)
             },
             modifier = Modifier.fillMaxWidth(),
         )

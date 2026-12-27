@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +64,9 @@ import com.maasaathi.app.content.weightLabel
 import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMedia
 import com.maasaathi.app.ui.components.BloomMediaImage
+import com.maasaathi.app.ui.components.BloomMediaPlaceholder
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.ListenButton
@@ -91,7 +94,27 @@ fun BabyStudioScreen(env: AppEnv) {
     var week by rememberSaveable { mutableIntStateOf(initialWeek) }
     // 0 = Baby (fetal + anatomy POIs), 1 = Belly progression, 2 = Actual size on screen
     var studioMode by rememberSaveable { mutableIntStateOf(0) }
-    val extras = RichResourceCatalogs.weekExtrasFor(env.context, week)
+    // Week-extras catalog parses off the main thread (cached after first load).
+    var extras by androidx.compose.runtime.remember(week) {
+        mutableStateOf<com.maasaathi.app.content.WeekMediaExtras?>(null)
+    }
+    LaunchedEffect(week) {
+        extras = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            RichResourceCatalogs.weekExtrasFor(env.context, week)
+        }
+    }
+    // Prefetch this week's and next week's belly + baby-size images.
+    LaunchedEffect(week) {
+        val paths = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            listOf(
+                RichResourceCatalogs.weekExtrasFor(env.context, week)?.bellyImage,
+                RichResourceCatalogs.weekExtrasFor(env.context, week + 1)?.bellyImage,
+                RichResourceCatalogs.fruitPhotoAssetForWeek(week),
+                RichResourceCatalogs.fruitPhotoAssetForWeek(week + 1),
+            )
+        }
+        BloomMedia.prefetch(env.context, paths)
+    }
     val points = anatomyPointsForWeek(week)
     var selectedPinIndex by rememberSaveable(week) { mutableIntStateOf(0) }
     val activePoint = points.getOrNull(selectedPinIndex) ?: points.firstOrNull()
@@ -125,8 +148,8 @@ fun BabyStudioScreen(env: AppEnv) {
         Spacer(Modifier.height(6.dp))
         Text(
             env.primary(
-                "हर सप्ताह शिशु के विकास के 3 बिंदु और स्क्रीन पर वास्तविक आकार देखें — पूरी तरह ऑफ़लाइन।",
-                "Explore 3 development points each week and an actual-size scale — completely offline.",
+                "हर सप्ताह विकास के 3 बिंदु · वास्तविक आकार। चित्र एक बार डाउनलोड, फिर ऑफ़लाइन।",
+                "3 development points each week · actual-size scale. Illustrations download once, then offline.",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -313,10 +336,11 @@ fun BabyStudioScreen(env: AppEnv) {
                         modifier = Modifier.fillMaxSize().padding(8.dp),
                         fallback = {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                BloomMediaPlaceholder(Modifier.fillMaxSize())
                                 Text(
                                     env.primary(
-                                        "इस सप्ताह का पेट चित्र उपलब्ध नहीं है।",
-                                        "Belly illustration is not available for this week.",
+                                        "पेट का चित्र अभी उपलब्ध नहीं — ऑनलाइन होते ही डाउनलोड होगा।",
+                                        "Belly illustration not downloaded yet — it will fetch when online.",
                                     ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = scheme.onSurfaceVariant,
@@ -429,8 +453,8 @@ fun BabyStudioScreen(env: AppEnv) {
         Spacer(Modifier.height(16.dp))
         OfflineLine(
             text = env.primary(
-                "औसत अनुमान · हर शिशु अलग होता है · ऑफ़लाइन उपलब्ध",
-                "Average estimates · Every baby differs · Works offline",
+                "औसत अनुमान · हर शिशु अलग होता है · रिकॉर्ड इसी फ़ोन में",
+                "Average estimates · Every baby differs · Records stay on this phone",
             )
         )
         Spacer(Modifier.height(28.dp))

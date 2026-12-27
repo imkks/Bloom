@@ -1,9 +1,10 @@
 # Bloom roadmap — one offline-first pregnancy companion
 
 Bloom combines a rich day-by-day pregnancy guide with clinical trackers,
-safety-first help, and strict privacy: **no INTERNET permission, no ads,
-no analytics, no account, no paywall**. Everything works offline on the
-phone, in English and Hindi (more languages planned). All content is
+safety-first help, and strict privacy: **no ads, no analytics, no
+account, no paywall**. Records stay on the phone; INTERNET is used only
+to download illustrations once, then they work offline. English and
+Hindi (more languages planned). All content is
 original to Bloom and remains **draft pending clinical and language
 review** before release.
 

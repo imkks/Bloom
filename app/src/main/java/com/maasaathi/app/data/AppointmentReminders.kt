@@ -131,7 +131,11 @@ class AppointmentReminderWorker(
                 CHANNEL, "Appointment reminders", NotificationManager.IMPORTANCE_DEFAULT
             ).apply { description = "Reminders for appointments you added in Bloom" }
             manager.createNotificationChannel(channel)
-            val intent = Intent(context, MainActivity::class.java)
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("route", "Appointments")
+            }
             val pending = PendingIntent.getActivity(
                 context, (2000 + (appointmentId % 1000)).toInt(), intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

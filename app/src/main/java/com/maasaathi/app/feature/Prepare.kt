@@ -10,17 +10,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,8 +40,10 @@ import com.maasaathi.app.data.BirthPlanStatus
 import com.maasaathi.app.data.Contact
 import com.maasaathi.app.data.HospitalBagItem
 import com.maasaathi.app.data.HospitalBagKind
+import com.maasaathi.app.data.Lifecycle
 import com.maasaathi.app.data.PlanField
 import com.maasaathi.app.data.PregnancyMath
+import com.maasaathi.app.data.lifecycleOf
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.BloomOutlinedButton
@@ -52,10 +59,12 @@ import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaScaffold
 import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
+import com.maasaathi.app.ui.components.HubSettingsButton
+import com.maasaathi.app.ui.components.QuietRow
+import com.maasaathi.app.ui.components.ReselectScrollEffect
 import com.maasaathi.app.ui.components.SectionHeader
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
-import com.maasaathi.app.ui.theme.BloomSerifFamily
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -79,6 +88,12 @@ val CONTACT_ROLES = listOf(
     "donor" to ("ख़ून देने वाला" to "Blood donor")
 )
 
+/**
+ * Prepare — readiness ring with one next step, birth plan and bag as
+ * tappable count cards, then getting-there plan and phone numbers behind
+ * progressive disclosure (first unfinished group open, rest one tap).
+ * Paused/loss is fenced behind a user-paced "show everything".
+ */
 @Composable
 fun PrepareScreen(env: AppEnv) {
     val plan by env.dao.planFields().collectAsState(initial = emptyList())
@@ -88,6 +103,10 @@ fun PrepareScreen(env: AppEnv) {
     val checklist by env.dao.checklist().collectAsState(initial = emptyList())
     val bagItems by env.hospitalBagDao.items().collectAsState(initial = emptyList())
     val birthPlanSelections by env.birthPlanDao.selections().collectAsState(initial = emptyList())
+    var showEverything by rememberSaveable { mutableStateOf(false) }
+    var expandedGroup by rememberSaveable { mutableStateOf("") }
+    var expandedRole by rememberSaveable { mutableStateOf("") }
+    val fenced = lifecycleOf(env.profile) == Lifecycle.PAUSED && !showEverything
 
     val legacyBagTotal = BAG_GROUPS.sumOf { it.second.size }
     val legacyBagDone = checklist.count { it.itemId.startsWith("bag_") && it.done }
@@ -97,6 +116,16 @@ fun PrepareScreen(env: AppEnv) {
     val planDone = PLAN_FIELDS.count { planMap[it.first]?.isNotBlank() == true }
     val readyTotal = PLAN_FIELDS.size + bagTotal + 1 // +1 for birth plan started
     val readyDone = planDone + bagDone + if (birthPlanChosen > 0) 1 else 0
+
+    val groups = listOf(
+        Triple("where", env.primary("कहाँ", "Where"), listOf("facility", "backup_facility")),
+        Triple("who", env.primary("कौन", "Who"), listOf("companion", "decision_maker", "blood_donor")),
+        Triple("getting", env.primary("वहाँ कैसे पहुँचें", "Getting there"), listOf("transport", "backup_transport", "money")),
+    )
+    val firstOpenGroup = groups.firstOrNull { (_, _, keys) ->
+        keys.any { planMap[it].isNullOrBlank() }
+    }?.first ?: ""
+    val openGroup = if (expandedGroup.isEmpty()) firstOpenGroup else expandedGroup
 
     MaaScaffold(
         selected = MaaDestination.Prepare,
@@ -113,24 +142,62 @@ fun PrepareScreen(env: AppEnv) {
         onGetHelp = { env.navigate(Route.Danger) },
         hindi = env.hindi,
     ) { padding ->
+        val scrollState = rememberScrollState()
+        ReselectScrollEffect(env.reselectTick, scrollState)
+        val hubScope = rememberCoroutineScope()
         Column(
             Modifier.fillMaxSize().padding(padding)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
+                .verticalScroll(scrollState).padding(horizontal = 22.dp)
         ) {
             Spacer(Modifier.height(16.dp))
-            BloomWordmark()
-            Spacer(Modifier.height(14.dp))
-            Text(
-                env.primary("अपने शिशु से मिलने की तैयारी", "Preparing to meet your baby"),
-                style = MaterialTheme.typography.displaySmall,
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    env.primary("तैयारी", "Prepare"),
+                    style = MaterialTheme.typography.displaySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                HubSettingsButton(env.hindi) { env.navigate(Route.Settings) }
+            }
+
+            if (fenced) {
+                Spacer(Modifier.height(16.dp))
+                QuietRow(
+                    title = env.primary("निजी डायरी", "Private journal"),
+                    subtitle = env.primary("केवल इस फ़ोन पर", "Only on this phone"),
+                    icon = MaaIcons.Journal,
+                    onClick = { env.navigate(Route.Journal) },
+                )
+                QuietRow(
+                    title = env.primary("उबार और तुरंत मदद", "Recovery and urgent help"),
+                    subtitle = env.primary(
+                        "अधिक ख़ून, बुख़ार, तेज़ दर्द या चक्कर में तुरंत चिकित्सक से मिलें",
+                        "Get medical care right away for heavy bleeding, fever, strong pain, or faintness",
+                    ),
+                    icon = MaaIcons.Warning,
+                    onClick = { env.navigate(Route.Danger) },
+                )
+                QuietRow(
+                    title = env.primary("यात्रा के विकल्प", "Journey options"),
+                    icon = MaaIcons.Leaf,
+                    onClick = { env.navigate(Route.Lifecycle) },
+                    showDivider = false,
+                )
+                Spacer(Modifier.height(16.dp))
+                BloomOutlinedButton(
+                    text = env.primary("सब कुछ दिखाएँ", "Show everything"),
+                    onClick = { showEverything = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(20.dp))
+                return@Column
+            }
             Spacer(Modifier.height(18.dp))
 
-            // Readiness bloom hero
+            // Readiness: ring, count, one next step that acts.
             BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 32) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BloomReadinessRing(
-                        done = readyDone, total = readyTotal, size = 132.dp,
+                        done = readyDone, total = readyTotal, size = 124.dp,
                         readyWord = env.primary("तैयार", "ready"),
                         contentDescription = env.primary(
                             "$readyTotal में से $readyDone तैयार",
@@ -140,90 +207,119 @@ fun PrepareScreen(env: AppEnv) {
                     Spacer(Modifier.width(18.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            env.primary("जन्म की तैयारी", "Birth readiness"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
                             env.primary(
                                 "$readyTotal में से $readyDone तैयार",
                                 "$readyDone of $readyTotal ready",
                             ),
-                            fontFamily = BloomSerifFamily,
                             style = MaterialTheme.typography.headlineMedium,
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            env.primary(
-                                "हरी पंखुड़ी = तैयार, सुनहरी = अगला कदम।",
-                                "Green petals are ready, gold is next.",
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-
-            // 4 Core Prepare Studios
-            SectionHeader(env.primary("तैयारी स्टूडियो (मुफ़्त व ऑफ़लाइन)", "Preparation studios"))
-
-            // 1. Structured Birth Plan Builder
-            BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 28, onClick = { env.navigate(Route.BirthPlan) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(MaaIcons.Journal, tone = PillTone.Blush)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            env.primary("जन्म योजना (Birth Plan)", "Structured birth plan"),
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Text(
-                            if (birthPlanChosen > 0) env.primary(
-                                "$birthPlanChosen प्राथमिकताएँ चुनी गईं · 14 श्रेणियाँ",
-                                "$birthPlanChosen wishes selected · 14 categories",
-                            ) else env.primary(
-                                "माहौल, दर्द में राहत, स्तनपान और जन्म इच्छाएँ (14 श्रेणियाँ)",
-                                "Environment, pain relief, cord care, feeding & C-section wishes",
-                            ),
+                            env.primary("अगला कदम नीचे है", "Next step below"),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 Spacer(Modifier.height(14.dp))
+                val nextStep: Pair<String, () -> Unit> = when {
+                    planMap["facility"].isNullOrBlank() ->
+                        env.primary("अपना अस्पताल लिखें", "Add your hospital") to
+                            {
+                                expandedGroup = "where"
+                                hubScope.launch {
+                                    scrollState.animateScrollTo(scrollState.maxValue)
+                                }
+                            }
+                    birthPlanChosen == 0 ->
+                        env.primary("जन्म योजना बनाएँ", "Build your birth plan") to
+                            { env.navigate(Route.BirthPlan) }
+                    bagDone < bagTotal ->
+                        env.primary("बैग पैक करें ($bagDone/$bagTotal)", "Pack the bag ($bagDone/$bagTotal)") to
+                            { env.navigate(Route.HospitalBag) }
+                    planDone < PLAN_FIELDS.size ->
+                        env.primary(
+                            "योजना पूरी करें ($planDone/${PLAN_FIELDS.size})",
+                            "Finish the plan ($planDone/${PLAN_FIELDS.size})",
+                        ) to
+                            {
+                                expandedGroup = firstOpenGroup
+                                hubScope.launch {
+                                    scrollState.animateScrollTo(scrollState.maxValue)
+                                }
+                            }
+                    else ->
+                        env.primary("आपातकालीन कार्ड देखें", "See emergency card") to
+                            { env.navigate(Route.EmergencyCard) }
+                }
                 MaaPrimaryButton(
-                    textHindi = env.primary("जन्म योजना बनाएँ", "Build birth plan"),
+                    textHindi = nextStep.first,
                     icon = MaaIcons.Prepare,
-                    onClick = { env.navigate(Route.BirthPlan) },
+                    onClick = nextStep.second,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             Spacer(Modifier.height(14.dp))
 
-            // 2. Multi-Bag Hospital Packing Studio
-            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
+            // Birth plan: the card is the button, count is the words.
+            BloomCard(
+                color = MaterialTheme.colorScheme.primaryContainer, corner = 28,
+                onClick = { env.navigate(Route.BirthPlan) },
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(MaaIcons.Journal, tone = PillTone.Blush)
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            env.primary("अस्पताल का बैग (4 बैग)", "Hospital bag (4 bags)"),
+                            env.primary("जन्म योजना", "Birth plan"),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Text(
+                            if (birthPlanChosen > 0) env.primary(
+                                "$birthPlanChosen इच्छाएँ चुनीं",
+                                "$birthPlanChosen wishes chosen",
+                            ) else env.primary(
+                                "माहौल, दर्द में राहत, स्तनपान",
+                                "Room, pain relief, feeding",
+                            ),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    Icon(
+                        MaaIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+
+            // Hospital bag: packed count large, dots, one tap in.
+            BloomCard(
+                color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28,
+                onClick = { env.navigate(Route.HospitalBag) },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            env.primary("अस्पताल का बैग", "Hospital bag"),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
                         Text(
                             env.primary(
-                                "$bagTotal में से $bagDone सामान पैक",
-                                "$bagDone of $bagTotal items packed",
+                                "$bagTotal में से $bagDone पैक",
+                                "$bagDone of $bagTotal packed",
                             ),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     IconBadge(MaaIcons.Bag, tone = PillTone.Neutral)
                 }
-                Spacer(Modifier.height(12.dp))
-                if (bagTotal <= 24) {
+                if (bagTotal in 1..24) {
+                    Spacer(Modifier.height(12.dp))
                     BloomProgressDots(
                         done = bagDone, total = bagTotal,
                         modifier = Modifier.fillMaxWidth().height(24.dp),
@@ -232,100 +328,123 @@ fun PrepareScreen(env: AppEnv) {
                             "$bagDone of $bagTotal packed",
                         ),
                     )
-                    Spacer(Modifier.height(12.dp))
                 }
-                MaaPrimaryButton(
-                    textHindi = env.primary("बैग पैक करें (माँ, शिशु, साथी, काग़ज़ात)", "Pack bags (Mum, Baby, Partner, Docs)"),
-                    icon = MaaIcons.Bag,
-                    onClick = { env.navigate(Route.HospitalBag) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
             Spacer(Modifier.height(12.dp))
 
-            // 3. Week-by-Week To-Dos & 10-Category Baby Shopping
-            SectionRow(
-                titleHindi = env.primary("साप्ताहिक काम व शिशु ख़रीदारी", "Weekly to-dos & baby shopping"),
+            QuietRow(
+                title = env.primary("आपातकालीन कार्ड", "Emergency card"),
                 subtitle = env.primary(
-                    "हर सप्ताह के सुझाए काम + 10 श्रेणियों में शिशु सामान सूची।",
-                    "Week-by-week guided tasks + 10-category baby essentials checklist.",
+                    "अस्पताल, रक्त समूह, फ़ोन",
+                    "Hospital, blood group, call",
                 ),
-                icon = MaaIcons.Prepare, tone = PillTone.Sage,
-                onClick = { env.navigate(Route.Lists) },
-            )
-            SectionRow(
-                titleHindi = env.primary("आपातकालीन कार्ड", "Emergency card"),
-                subtitle = env.primary("अस्पताल, रक्त समूह और फ़ोन नंबर एक जगह", "Hospital, blood group, and call buttons in one place"),
-                icon = MaaIcons.Warning, tone = PillTone.Apricot,
-                cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                icon = MaaIcons.Warning,
                 onClick = { env.navigate(Route.EmergencyCard) },
             )
-            SectionRow(
-                titleHindi = env.primary("आपकी यात्रा", "Your journey"),
+            QuietRow(
+                title = env.primary("काम व ख़रीदारी", "To-dos & shopping"),
+                subtitle = env.primary("साप्ताहिक काम और शिशु सामान", "Weekly tasks and baby essentials"),
+                icon = MaaIcons.Prepare,
+                onClick = { env.navigate(Route.Lists) },
+            )
+            QuietRow(
+                title = env.primary("साथी का पन्ना", "Partner page"),
+                subtitle = env.primary("साथी क्या कर सकता है", "What your partner can do"),
+                icon = MaaIcons.Partner,
+                onClick = { env.navigate(Route.Partner) },
+            )
+            QuietRow(
+                title = env.primary("आपकी यात्रा", "Your journey"),
                 subtitle = env.primary(
-                    "शिशु आ गया हो, विराम चाहिए हो, या कुछ बदल गया हो।",
-                    "If your baby has arrived, you need a pause, or things have changed.",
+                    "शिशु आ गया, विराम, या बदलाव",
+                    "Baby arrived, a pause, or a change",
                 ),
-                icon = MaaIcons.Leaf, tone = PillTone.Neutral,
+                icon = MaaIcons.Leaf,
                 onClick = { env.navigate(Route.Lifecycle) },
+                showDivider = false,
             )
             Spacer(Modifier.height(22.dp))
 
-            // Practical safety logistics: Where / Who / Getting there
-            SectionHeader(env.primary("सुरक्षित पहुँच की योजना", "Getting there safely"))
-            val groups = listOf(
-                env.primary("कहाँ", "Where") to listOf("facility", "backup_facility"),
-                env.primary("कौन", "Who") to listOf("companion", "decision_maker", "blood_donor"),
-                env.primary("वहाँ कैसे पहुँचें", "Getting there") to listOf("transport", "backup_transport", "money"),
-            )
-            groups.forEach { (groupTitle, keys) ->
+            // Getting there: one group open, the rest header + count.
+            SectionHeader(env.primary("सुरक्षित पहुँच", "Getting there safely"))
+            groups.forEach { (groupKey, groupTitle, keys) ->
                 val fields = PLAN_FIELDS.filter { it.first in keys }
                 val groupDone = fields.count { planMap[it.first]?.isNotBlank() == true }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(groupTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    Text(
-                        env.primary("${fields.size} में से $groupDone", "$groupDone of ${fields.size}"),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                BloomCard(corner = 24) {
-                    fields.forEachIndexed { index, (key, labels) ->
-                        var value by rememberSaveable(key) { mutableStateOf(planMap[key] ?: "") }
-                        if (value.isEmpty() && !planMap[key].isNullOrEmpty()) value = planMap[key]!!
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                env.primary(labels.first, labels.second),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            StatusPill(
-                                text = if (planMap[key]?.isNotBlank() == true)
-                                    env.primary("तैयार", "Ready") else env.primary("अभी नहीं", "Not yet"),
-                                tone = if (planMap[key]?.isNotBlank() == true) PillTone.Sage else PillTone.Neutral,
-                            )
-                        }
-                        FormField(env, labels.first, labels.second, value) { value = it }
-                        TextButton(
-                            onClick = {
-                                env.scope.launch { env.dao.upsertPlanField(PlanField(key, value.trim())) }
+                val isOpen = openGroup == groupKey
+                Surface(
+                    onClick = { expandedGroup = if (isOpen) "none" else groupKey },
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            groupTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "$groupDone/${fields.size}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            if (isOpen) MaaIcons.ChevronDown else MaaIcons.ChevronRight,
+                            contentDescription = if (isOpen) {
+                                env.primary("बंद करें", "Collapse")
+                            } else {
+                                env.primary("खोलें", "Expand")
                             },
-                            modifier = Modifier.height(48.dp),
-                        ) {
-                            Text(env.primary("सहेजें", "Save") + " · " + env.primary(labels.first, labels.second))
-                        }
-                        if (index < fields.lastIndex) Spacer(Modifier.height(14.dp))
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(10.dp))
+                if (isOpen) {
+                    BloomCard(corner = 24) {
+                        fields.forEachIndexed { index, (key, labels) ->
+                            var value by rememberSaveable(key) { mutableStateOf(planMap[key] ?: "") }
+                            if (value.isEmpty() && !planMap[key].isNullOrEmpty()) value = planMap[key]!!
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    env.primary(labels.first, labels.second),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                StatusPill(
+                                    text = if (planMap[key]?.isNotBlank() == true)
+                                        env.primary("तैयार", "Ready") else env.primary("अभी नहीं", "Not yet"),
+                                    tone = if (planMap[key]?.isNotBlank() == true) PillTone.Sage else PillTone.Neutral,
+                                )
+                            }
+                            FormField(env, labels.first, labels.second, value) { value = it }
+                            TextButton(
+                                onClick = {
+                                    env.scope.launch { env.dao.upsertPlanField(PlanField(key, value.trim())) }
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text(env.primary("सहेजें", "Save"))
+                            }
+                            if (index < fields.lastIndex) Spacer(Modifier.height(14.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
             }
+            Spacer(Modifier.height(12.dp))
 
+            // Phone numbers: one row per person, call in place, edit on tap.
             SectionHeader(env.primary("फ़ोन नंबर", "Phone numbers"))
             Text(
                 env.primary(
-                    "नंबर सिर्फ़ इसी फ़ोन में रहते हैं। अपने इलाके का सही आपातकालीन नंबर अपनी दाई या डॉक्टर से पूछकर लिखें।",
-                    "Numbers stay only on this phone. Ask your midwife or doctor for your local emergency number.",
+                    "नंबर केवल इस फ़ोन में रहते हैं।",
+                    "Numbers stay only on this phone.",
                 ),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -336,17 +455,38 @@ fun PrepareScreen(env: AppEnv) {
                 var phone by rememberSaveable("phone-$role") { mutableStateOf(contactMap[role]?.phone ?: "") }
                 if (name.isEmpty()) contactMap[role]?.name?.takeIf { it.isNotEmpty() }?.let { name = it }
                 if (phone.isEmpty()) contactMap[role]?.phone?.takeIf { it.isNotEmpty() }?.let { phone = it }
+                val isOpen = expandedRole == role
                 BloomCard(corner = 24) {
-                    Text(env.primary(labels.first, labels.second), style = MaterialTheme.typography.titleMedium)
-                    FormField(env, "नाम", "Name", name) { name = it }
-                    FormField(env, "फ़ोन नंबर", "Phone number", phone, numeric = true) { phone = it }
-                    TextButton(
-                        onClick = {
-                            env.scope.launch { env.dao.upsertContact(Contact(role, name.trim(), phone.trim())) }
-                        },
-                        modifier = Modifier.height(48.dp),
+                    Surface(
+                        onClick = { expandedRole = if (isOpen) "" else role },
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
-                        Text(env.primary("नंबर सहेजें", "Save number") + " · " + env.primary(labels.first, labels.second))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    env.primary(labels.first, labels.second),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    listOf(name, phone).filter { it.isNotBlank() }
+                                        .joinToString(" · ")
+                                        .ifBlank { env.primary("नंबर जोड़ें", "Add number") },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                if (isOpen) MaaIcons.ChevronDown else MaaIcons.ChevronRight,
+                                contentDescription = if (isOpen) {
+                                    env.primary("बंद करें", "Collapse")
+                                } else {
+                                    env.primary("खोलें", "Expand")
+                                },
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
                     }
                     if (phone.isNotBlank()) {
                         CallRow(
@@ -358,10 +498,29 @@ fun PrepareScreen(env: AppEnv) {
                             showDivider = false,
                         )
                     }
+                    if (isOpen) {
+                        FormField(env, "नाम", "Name", name) { name = it }
+                        FormField(env, "फ़ोन नंबर", "Phone number", phone, numeric = true) { phone = it }
+                        TextButton(
+                            onClick = {
+                                env.scope.launch { env.dao.upsertContact(Contact(role, name.trim(), phone.trim())) }
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(env.primary("नंबर सहेजें", "Save number"))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
+            OfflineLine(
+                text = env.primary(
+                    "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
+                    "Your records stay on this phone. Illustrations download once, then work offline.",
+                ),
+            )
+            Spacer(Modifier.height(20.dp))
         }
     }
 }
@@ -429,8 +588,8 @@ fun HospitalBagScreen(env: AppEnv) {
                 "कुल $totalAll में से $totalPacked सामान पैक हो गया",
                 "$totalPacked of $totalAll total items packed",
             ) else env.primary(
-                "माँ, शिशु, साथी और काग़ज़ात — हर बैग के लिए तैयार सूची या अपना सामान जोड़ें।",
-                "Mum, Baby, Partner, and Documents — load suggested items or add your own.",
+                "माँ · शिशु · साथी · काग़ज़ात",
+                "Mum · Baby · Partner · Documents",
             ),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
@@ -662,7 +821,12 @@ fun HospitalBagScreen(env: AppEnv) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        OfflineLine()
+        OfflineLine(
+            text = env.primary(
+                "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
+                "Your records stay on this phone. Illustrations download once, then work offline.",
+            ),
+        )
         Spacer(Modifier.height(28.dp))
     }
 }

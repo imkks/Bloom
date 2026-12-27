@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -26,14 +27,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import com.maasaathi.app.content.LIST_KIND_TODO
+import com.maasaathi.app.content.RichResourceCatalogs
 import com.maasaathi.app.content.SizeLens
 import com.maasaathi.app.content.dailyCardForDate
 import com.maasaathi.app.content.fruitSizeForWeek
@@ -51,11 +53,16 @@ import com.maasaathi.app.data.Lifecycle
 import com.maasaathi.app.data.PregnancyCalendar
 import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.data.SupplementLog
+import com.maasaathi.app.data.UserListItem
 import com.maasaathi.app.data.lifecycleOf
 import com.maasaathi.app.data.postpartumDays
 import com.maasaathi.app.data.upcomingAppointments
+import com.maasaathi.app.ui.theme.BloomRadii
 import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.BloomHeroVisual
+import com.maasaathi.app.ui.components.BloomMedia
+import com.maasaathi.app.ui.components.BloomMediaPolicy
+import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomRing
 import com.maasaathi.app.ui.components.IconBadge
@@ -65,25 +72,27 @@ import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaScaffold
 import com.maasaathi.app.ui.components.MaaSecondaryButton
+import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.QuietRow
+import com.maasaathi.app.ui.components.ReselectScrollEffect
 import com.maasaathi.app.ui.components.SectionHeader
 import com.maasaathi.app.ui.components.StatusPill
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.time.LocalTime
 
 /**
- * Today: life-stage adaptive home studio.
- *  - Active pregnancy: clean de-duplicated header, asymmetric Bloom ring +
- *    Baby Studio preview, unified Today's Rhythm (ritual + iron + weekly task),
- *    3-lens size card, 1-tap tracker shortcuts, swipeable Quick Tips, next
- *    appointment, and calm quiet rows.
- *  - Postpartum: baby age, gentle recovery & feeding guidance, first photo,
- *    journal, and postnatal warning signs (no pregnancy countdowns).
- *  - Paused / Loss: strictly fenced — zero baby-size, fetus, or countdown
- *    cards; calm support, journal, and user-paced journey controls.
+ * Today — the glance. Image first, words under:
+ *  - Active pregnancy: today's baby image large in place (downloaded once,
+ *    then offline; bundled week image as fallback), Bloom ring around the
+ *    real week number, size in cm/g, one primary action (week guide),
+ *    direct in-place actions (ritual, iron, weekly task), 1-tap trackers,
+ *    next appointment with doctor questions one tap away, food today.
+ *  - Postpartum: baby age, recovery, feeding, photo, journal, warning signs.
+ *  - Paused / loss: fenced — no baby size, fetus, or countdown content.
  */
 @Composable
 fun TodayScreen(env: AppEnv) {
@@ -111,39 +120,23 @@ fun TodayScreen(env: AppEnv) {
     }
 }
 
+/** Date small, headline large, listen + settings. No greeting, no claim. */
 @Composable
-private fun TodayGreetingHeader(
+private fun TodayHeader(
     env: AppEnv,
     headline: String,
-    subtitle: String,
     onListen: (() -> Unit)? = null,
 ) {
     Spacer(Modifier.height(16.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            val hour = LocalTime.now().hour
-            val greeting = when {
-                hour < 12 -> env.primary("सुप्रभात", "Good morning")
-                hour < 17 -> env.primary("नमस्ते", "Good afternoon")
-                else -> env.primary("शुभ संध्या", "Good evening")
-            }
             Text(
-                if (env.profile.name.isNotBlank()) "$greeting, ${env.profile.name}" else greeting,
+                env.fmtDateShort(LocalDate.now()),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
             Text(headline, style = MaterialTheme.typography.displayMedium)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(6.dp))
-            OfflineLine(
-                text = env.primary("इस फ़ोन में सुरक्षित · ऑफ़लाइन", "Saved on this phone · Offline"),
-            )
         }
         if (onListen != null) {
             ListenCircleButton(
@@ -172,14 +165,16 @@ private fun TodayActivePregnancyBody(
 ) {
     val today = LocalDate.now()
     val due = env.profile.dueDate ?: today.plusWeeks(16)
-    val (_, days) = PregnancyMath.gestationalAge(due, today)
+    val (completedWeeks, extraDays) = PregnancyMath.gestationalAge(due, today)
     val displayWeek = PregnancyMath.weekForDisplay(due, today)
     val contentWeek = PregnancyMath.contentWeek(due, today)
+    val dayOfPregnancy = (completedWeeks * 7 + extraDays + 1).coerceIn(1, 294)
     val guide = weekGuides.firstOrNull { it.week == contentWeek } ?: weekGuides.last()
     val nextAnc = PregnancyMath.nextAncContact(due, today)
     val supplements by env.dao.supplements().collectAsState(initial = emptyList())
     val checklist by env.dao.checklist().collectAsState(initial = emptyList())
     val myAppointments by env.appointmentDao.appointments().collectAsState(initial = emptyList())
+    val todoItems by env.listsDao.items(LIST_KIND_TODO).collectAsState(initial = emptyList())
     val nextUserApt = upcomingAppointments(myAppointments, today).firstOrNull()
     val ritualId = "ritual:" + today.toEpochDay()
     val ritualState = checklist.firstOrNull { it.itemId == ritualId }?.done
@@ -188,24 +183,41 @@ private fun TodayActivePregnancyBody(
     val dailyCard = dailyCardForDate(due, today)
     val daysLeft = PregnancyCalendar.daysLeft(PregnancyMath.lmpFromDueDate(due), today)
     val takenToday = supplements.firstOrNull { it.dateEpochDay == today.toEpochDay() }?.taken
-    val weeksToGo = (40 - displayWeek).coerceAtLeast(0)
-    val weekTodos = weeklyTodosForWeek(contentWeek)
-    val topTodo = weekTodos.firstOrNull()
+    val topTodo = weeklyTodosForWeek(contentWeek).firstOrNull()
+    val topTodoAdded = topTodo != null && todoItems.any { it.templateKey == topTodo.key }
     val quickTips = quickTipsForWeek(contentWeek)
 
+    // Auto-download ahead: tomorrow's day image + current/next week belly
+    // and baby-size images land in cache before they are shown. Only from
+    // a real due date in active tracking — never a guessed week, never in
+    // paused/loss (this body does not run there) or demo mode.
+    LaunchedEffect(dayOfPregnancy, contentWeek, env.profile.dueDateEpochDay) {
+        if (env.profile.dueDate == null || env.profile.demoMode) return@LaunchedEffect
+        val paths = withContext(Dispatchers.IO) {
+            BloomMediaPolicy.gestationalPrefetchPaths(
+                currentDay = dayOfPregnancy,
+                bellyCurrentWeek =
+                    RichResourceCatalogs.weekExtrasFor(env.context, contentWeek)?.bellyImage,
+                bellyNextWeek =
+                    RichResourceCatalogs.weekExtrasFor(env.context, contentWeek + 1)?.bellyImage,
+                babySizeCurrentWeek = RichResourceCatalogs.fruitPhotoAssetForWeek(contentWeek),
+                babySizeNextWeek = RichResourceCatalogs.fruitPhotoAssetForWeek(contentWeek + 1),
+            )
+        }
+        BloomMedia.prefetch(env.context, paths)
+    }
+
+    val scrollState = rememberScrollState()
+    ReselectScrollEffect(env.reselectTick, scrollState)
     Column(
         Modifier.fillMaxSize().padding(padding)
-            .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
+            .verticalScroll(scrollState).padding(horizontal = 22.dp)
     ) {
-        TodayGreetingHeader(
+        TodayHeader(
             env = env,
             headline = env.primary(
-                "सप्ताह $displayWeek, दिन ${days + 1}",
-                "Week $displayWeek, day ${days + 1}",
-            ),
-            subtitle = env.fmtDateShort(today) + " · " + env.primary(
-                "महीना ${PregnancyCalendar.monthForWeek(displayWeek)}",
-                "Month ${PregnancyCalendar.monthForWeek(displayWeek)}",
+                "सप्ताह $displayWeek, दिन ${extraDays + 1}",
+                "Week $displayWeek, day ${extraDays + 1}",
             ),
             onListen = {
                 env.speak(
@@ -215,82 +227,159 @@ private fun TodayActivePregnancyBody(
             },
         )
         if (env.profile.demoMode) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             DemoBanner(env)
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
 
-        // Asymmetric hero: Bloom ring left, interactive Baby Studio / portrait arch right
+        // Hero: today's baby image in place, ring around the real week.
+        // Tap the image for Baby Studio — the one door, no duplicate buttons.
         Box(Modifier.fillMaxWidth()) {
             Surface(
                 onClick = { env.navigate(Route.BabyStudio) },
-                modifier = Modifier.fillMaxWidth(0.62f).align(Alignment.CenterEnd),
+                modifier = Modifier.fillMaxWidth().height(340.dp),
                 shape = RoundedCornerShape(
                     topStart = 160.dp, topEnd = 160.dp,
                     bottomStart = 28.dp, bottomEnd = 28.dp,
                 ),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    BloomHeroVisual(
-                        modifier = Modifier.fillMaxWidth().padding(6.dp),
-                        variant = env.profile.heroSkinTone,
-                    )
+                BloomMediaImage(
+                    relativePath = "days/day$dayOfPregnancy.webp",
+                    tier = MediaTier.Cdn,
+                    contentDescription = env.primary(
+                        "आज के शिशु का चित्र, सप्ताह $displayWeek",
+                        "Today's baby illustration, week $displayWeek",
+                    ),
+                    contentScale = ContentScale.Crop,
+                    maxDimensionPx = 960,
+                    modifier = Modifier.fillMaxSize(),
+                    fallback = {
+                        // Offline before first download: bundled week image,
+                        // then the drawn hero. Never a blank hole.
+                        BloomMediaImage(
+                            relativePath = "weeks/week_$contentWeek.webp",
+                            tier = MediaTier.Core,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            maxDimensionPx = 800,
+                            modifier = Modifier.fillMaxSize().padding(18.dp),
+                            fallback = {
+                                BloomHeroVisual(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .padding(horizontal = 28.dp, vertical = 10.dp),
+                                    variant = env.profile.heroSkinTone,
+                                )
+                            },
+                        )
+                    },
+                )
+            }
+            // The image is a door; label it so nobody has to guess.
+            Surface(
+                onClick = { env.navigate(Route.BabyStudio) },
+                shape = RoundedCornerShape(BloomRadii.pill),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.align(Alignment.BottomEnd)
+                    .offset(x = (-12).dp, y = (-12).dp)
+                    .heightIn(min = 48.dp),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        env.primary("शिशु स्टूडियो खोलें →", "Open Baby Studio →"),
-                        style = MaterialTheme.typography.labelMedium,
+                        env.primary("शिशु स्टूडियो", "Baby studio"),
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        MaaIcons.ChevronRight, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
-            BloomRing(
-                currentWeek = displayWeek, totalWeeks = 40, size = 190.dp,
-                weeksWord = env.primary("सप्ताह", "weeks"),
-                contentDescription = env.primary(
-                    "सप्ताह $displayWeek, कुल 40 सप्ताह",
-                    "Week $displayWeek of 40",
-                ),
-                modifier = Modifier.align(Alignment.CenterStart)
-                    .offset(y = 6.dp).zIndex(1f),
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.background,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.align(Alignment.BottomStart)
+                    .offset(x = 12.dp, y = 36.dp),
+            ) {
+                BloomRing(
+                    currentWeek = displayWeek, totalWeeks = 40, size = 124.dp,
+                    weeksWord = env.primary("सप्ताह", "weeks"),
+                    contentDescription = env.primary(
+                        "सप्ताह $displayWeek, कुल 40 सप्ताह",
+                        "Week $displayWeek of 40",
+                    ),
+                )
+            }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(48.dp))
 
-        // Countdown pill
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.semantics {
-                contentDescription = env.primary(
-                    "संभावित तारीख़ ${env.fmtDateShort(due)}, $weeksToGo सप्ताह बाकी",
-                    "Due ${env.fmtDateShort(due)}, $weeksToGo weeks to go",
+        // Words under the image: size, numbers, due date. Nothing else.
+        if (fruitSize != null) {
+            val phrase = if (env.hindi) sizeComparisonPhraseHi(fruitSize, lens)
+            else sizeComparisonPhraseEn(fruitSize, lens)
+            val dims = listOfNotNull(
+                lengthLabel(fruitSize, env.profile.lengthUnit == "in")?.let {
+                    "$it " + if (env.hindi) lengthKindHi(fruitSize) else lengthKindEn(fruitSize)
+                },
+                weightLabel(fruitSize, env.profile.weightUnit == "lb"),
+            ).joinToString(", ")
+            Text(phrase, style = MaterialTheme.typography.titleLarge)
+            if (dims.isNotEmpty()) {
+                Text(
+                    (if (env.hindi) "लगभग " else "About ") + dims,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SizeLens.entries.forEach { option ->
+                    FilterChip(
+                        selected = lens == option,
+                        onClick = { env.updateProfile { it.copy(sizeGuideLens = option.key) } },
+                        label = { Text(env.primary(option.labelHi, option.labelEn)) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        Text(
+            when {
+                daysLeft > 0 -> env.primary(
+                    "संभावित तारीख़ ${env.fmtDateShort(due)}, $daysLeft दिन बाकी",
+                    "Due ${env.fmtDateShort(due)}, $daysLeft days to go",
+                )
+                daysLeft == 0L -> env.primary(
+                    "आज संभावित तारीख़ है",
+                    "Due date is today",
+                )
+                else -> env.primary(
+                    "संभावित तारीख़ निकल गई — दाई या डॉक्टर के संपर्क में रहें",
+                    "Past the due date — stay in touch with your midwife or doctor",
                 )
             },
-        ) {
-            Text(
-                when {
-                    daysLeft > 0 -> env.primary(
-                        "संभावित तारीख़ ${env.fmtDateShort(due)} · $daysLeft दिन बाकी",
-                        "Due ${env.fmtDateShort(due)} · $daysLeft days to go",
-                    )
-                    daysLeft == 0L -> env.primary(
-                        "आज संभावित तारीख़ है — शिशु किसी भी दिन आ सकता है",
-                        "Today is the due date — baby could arrive any day",
-                    )
-                    else -> env.primary(
-                        "संभावित तारीख़ निकल गई — दाई या डॉक्टर के संपर्क में रहें",
-                        "Past the due date — stay in touch with your midwife or doctor",
-                    )
-                },
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-            )
-        }
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(14.dp))
+        BloomOutlinedButton(
+            text = env.primary("सप्ताह $contentWeek गाइड पढ़ें", "Read the week $contentWeek guide"),
+            icon = MaaIcons.Learn,
+            onClick = { env.openWeek(contentWeek) },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(16.dp))
 
-        // 1-Tap Quick Trackers strip
+        // 1-tap trackers: kicks, contractions, journal.
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -302,9 +391,9 @@ private fun TodayActivePregnancyBody(
                 modifier = Modifier.weight(1f),
             )
             QuickShortcutChip(
-                label = env.primary("वज़न", "Weight"),
-                icon = MaaIcons.Weight,
-                onClick = { env.navigate(Route.Weight) },
+                label = env.primary("दर्द", "Contractions"),
+                icon = MaaIcons.Contraction,
+                onClick = { env.navigate(Route.Contractions) },
                 modifier = Modifier.weight(1f),
             )
             QuickShortcutChip(
@@ -316,10 +405,10 @@ private fun TodayActivePregnancyBody(
         }
         Spacer(Modifier.height(18.dp))
 
-        // Unified "Today's Rhythm" card: gentle ritual + iron tablet + weekly task
+        // Today: one care action, iron, weekly task — all done in place.
         BloomCard(corner = 32) {
             Text(
-                env.primary("आज की लय", "Today's rhythm"),
+                env.primary("आज", "Today"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -329,14 +418,33 @@ private fun TodayActivePregnancyBody(
                 style = MaterialTheme.typography.titleLarge,
             )
             Spacer(Modifier.height(12.dp))
-            if (ritualState == true) {
-                StatusPill(
-                    env.primary("आज हो गया ✓ आराम भी देखभाल है", "Done today ✓ Rest is care too"),
-                    tone = PillTone.Sage,
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (ritualState != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusPill(
+                        if (ritualState == true) env.primary("हो गया ✓", "Done ✓")
+                        else env.primary("बाद में", "Later"),
+                        tone = if (ritualState == true) PillTone.Sage
+                        else PillTone.Neutral,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    BloomOutlinedButton(
+                        text = env.primary(
+                            if (ritualState == true) "बाद में करें" else "हो गया",
+                            if (ritualState == true) "Move to later" else "Mark done",
+                        ),
+                        onClick = {
+                            env.scope.launch {
+                                env.dao.upsertChecklist(
+                                    ChecklistState(
+                                        ritualId, ritualState != true,
+                                        System.currentTimeMillis(),
+                                    )
+                                )
+                            }
+                        },
+                    )
+                }
+            } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MaaPrimaryButton(
                     textHindi = env.primary("हो गया", "Done"),
                     icon = MaaIcons.Check,
@@ -364,8 +472,6 @@ private fun TodayActivePregnancyBody(
             Spacer(Modifier.height(16.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(14.dp))
-
-            // Compact prescribed iron supplement row
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(
                     MaaIcons.Pill,
@@ -374,14 +480,14 @@ private fun TodayActivePregnancyBody(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        env.primary("दी गई आयरन की गोली", "Prescribed iron tablet"),
+                        env.primary("आयरन की गोली", "Iron tablet"),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
                         when (takenToday) {
                             true -> env.primary("आज ले ली ✓", "Taken today ✓")
-                            false -> env.primary("बाद में याद दिलाएँगे", "Marked for later")
-                            null -> env.primary("सलाह के अनुसार", "As advised by your clinician")
+                            false -> env.primary("बाद में", "Later")
+                            null -> env.primary("सलाह के अनुसार", "As advised")
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -416,7 +522,7 @@ private fun TodayActivePregnancyBody(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            env.primary("इस सप्ताह का सुझाव काम", "Suggested this week"),
+                            env.primary("इस सप्ताह", "This week"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.tertiary,
                         )
@@ -426,74 +532,106 @@ private fun TodayActivePregnancyBody(
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    BloomOutlinedButton(
-                        text = env.primary("सूची", "Lists"),
-                        onClick = { env.navigate(Route.Lists) },
-                    )
+                    if (topTodoAdded) {
+                        StatusPill(env.primary("सूची में ✓", "In list ✓"), tone = PillTone.Sage)
+                    } else {
+                        BloomOutlinedButton(
+                            text = env.primary("+ जोड़ें", "+ Add"),
+                            onClick = {
+                                env.scope.launch {
+                                    env.listsDao.insert(
+                                        UserListItem(
+                                            kind = LIST_KIND_TODO,
+                                            templateKey = topTodo.key,
+                                            title = "",
+                                            done = false,
+                                            createdEpochMs = System.currentTimeMillis(),
+                                            sortOrder = (todoItems.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+                                        )
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
 
-        // 3-Lens Baby Size & Baby Studio Card
-        if (fruitSize != null) {
-            val phrase = if (env.hindi) sizeComparisonPhraseHi(fruitSize, lens)
-            else sizeComparisonPhraseEn(fruitSize, lens)
-            val dims = listOfNotNull(
-                lengthLabel(fruitSize, env.profile.lengthUnit == "in")?.let {
-                    "$it " + if (env.hindi) lengthKindHi(fruitSize) else lengthKindEn(fruitSize)
-                },
-                weightLabel(fruitSize, env.profile.weightUnit == "lb"),
-            ).joinToString(" · ")
-            BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 30) {
-                Text(
-                    env.primary("इस सप्ताह आपका शिशु", "Your baby this week"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(phrase, style = MaterialTheme.typography.titleLarge)
-                if (dims.isNotEmpty()) {
+        // Next appointment: date first, doctor questions one tap.
+        BloomCard(
+            color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(MaaIcons.Calendar, tone = PillTone.Apricot)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        (if (env.hindi) "लगभग " else "About ") + dims,
+                        if (nextUserApt != null) nextUserApt.title
+                        else env.primary("अगली जाँच", "Next check-up"),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    val dateText = nextUserApt?.let { env.fmtDate(it.date) }
+                        ?: nextAnc?.let { env.fmtDate(it) }
+                        ?: env.primary("दाई या डॉक्टर से तारीख़ पूछें", "Ask your midwife or doctor")
+                    val placeText = nextUserApt?.place?.takeIf { it.isNotBlank() }
+                        ?: env.profile.facilityName.ifBlank {
+                            env.primary("क्लीनिक या अस्पताल", "Clinic or hospital")
+                        }
+                    Text(
+                        "$dateText, $placeText",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(env.primary(guide.babyHi, guide.babyEn), style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SizeLens.entries.forEach { option ->
-                        FilterChip(
-                            selected = lens == option,
-                            onClick = { env.updateProfile { it.copy(sizeGuideLens = option.key) } },
-                            label = { Text(env.primary(option.labelHi, option.labelEn)) },
-                            modifier = Modifier.weight(1f).height(48.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BloomOutlinedButton(
-                        text = env.primary("शिशु स्टूडियो", "Baby studio"),
-                        onClick = { env.navigate(Route.BabyStudio) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    BloomOutlinedButton(
-                        text = env.primary("सप्ताह पढ़ें", "Week guide"),
-                        onClick = { env.openWeek(contentWeek) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BloomOutlinedButton(
+                    text = if (nextUserApt != null) {
+                        env.primary("मुलाक़ातें देखें", "See appointments")
+                    } else {
+                        env.primary("देखभाल योजना", "Care plan")
+                    },
+                    icon = MaaIcons.Calendar,
+                    onClick = {
+                        env.navigate(
+                            if (nextUserApt != null) Route.Appointments
+                            else Route.AncPlanner
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                BloomOutlinedButton(
+                    text = env.primary("डॉक्टर के सवाल", "Doctor questions"),
+                    icon = MaaIcons.Learn,
+                    onClick = { env.navigate(Route.Questions) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
+        Spacer(Modifier.height(12.dp))
 
-        // Swipeable Quick Tips Strip
+        // Food today: one tap, no hunting through Learn.
+        QuietRow(
+            title = env.primary("आज का खाना", "Food today"),
+            subtitle = env.primary("आज के व्यंजन", "Recipes for today"),
+            icon = MaaIcons.Meal,
+            onClick = { env.navigate(Route.MealPlans) },
+        )
+        QuietRow(
+            title = env.primary("साथी के लिए एक काम", "One task for your partner"),
+            subtitle = env.primary(guide.familyTaskHi, guide.familyTaskEn),
+            icon = MaaIcons.Partner,
+            onClick = { env.navigate(Route.Partner) },
+            showDivider = false,
+        )
+        Spacer(Modifier.height(20.dp))
+
+        // This week's tips: swipe, read in place, no clipping.
         SectionHeader(
-            title = env.primary("इस सप्ताह के त्वरित सुझाव", "Weekly quick tips"),
-            actionLabel = env.primary("सभी देखें", "See all"),
+            title = env.primary("इस सप्ताह के सुझाव", "This week's tips"),
+            actionLabel = env.primary("सभी", "All"),
             onAction = { env.navigate(Route.QuickTips) },
         )
         Row(
@@ -505,7 +643,6 @@ private fun TodayActivePregnancyBody(
                     modifier = Modifier.width(268.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     corner = 24,
-                    onClick = { env.navigate(Route.QuickTips) },
                 ) {
                     StatusPill(
                         env.primary(tip.theme.labelHi, tip.theme.labelEn),
@@ -515,98 +652,30 @@ private fun TodayActivePregnancyBody(
                     Text(
                         env.primary(tip.textHi, tip.textEn),
                         style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 4,
                     )
                 }
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(20.dp))
 
-        // Daily card (like / save / share)
         Text(
             env.primary("आज का कार्ड", "Today's card"),
             style = MaterialTheme.typography.titleLarge,
         )
         Spacer(Modifier.height(10.dp))
         WeekCardView(env, dailyCard, tone = PillTone.Apricot)
-        Spacer(Modifier.height(16.dp))
-
-        // Next appointment — merges user-created appointment when available
-        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(MaaIcons.Calendar, tone = PillTone.Apricot)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (nextUserApt != null) nextUserApt.title
-                        else env.primary("अगली जाँच", "Next appointment"),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    val dateText = nextUserApt?.let { env.fmtDate(it.date) }
-                        ?: nextAnc?.let { env.fmtDate(it) }
-                        ?: env.primary("अपनी दाई या डॉक्टर से तारीख़ पूछें", "Ask your midwife or doctor for the date")
-                    val placeText = nextUserApt?.place?.takeIf { it.isNotBlank() }
-                        ?: env.profile.facilityName.ifBlank {
-                            env.primary("क्लीनिक या अस्पताल", "Clinic or hospital")
-                        }
-                    Text(
-                        "$dateText · $placeText",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            MaaSecondaryButton(
-                textHindi = env.primary("देखभाल और सवाल देखें", "Prepare & questions"),
-                icon = MaaIcons.Prepare,
-                onClick = {
-                    env.navigate(if (nextUserApt != null) Route.Appointments else Route.AncPlanner)
-                },
-            )
-        }
-        Spacer(Modifier.height(22.dp))
-
-        SectionHeader(env.primary("और आज के लिए", "Also today"))
-        QuietRow(
-            title = env.primary("इस सप्ताह आपका शरीर", "Your body this week"),
-            subtitle = env.primary(guide.bodyHi, guide.bodyEn),
-            icon = MaaIcons.Leaf,
-            onClick = { env.openWeek(contentWeek) },
-        )
-        QuietRow(
-            title = env.primary("आपके साथी के लिए एक काम", "One task for your birth partner"),
-            subtitle = env.primary(guide.familyTaskHi, guide.familyTaskEn),
-            icon = MaaIcons.Partner,
-            onClick = { env.navigate(Route.Partner) },
-        )
-        QuietRow(
-            title = env.primary("डॉक्टर / परिवार के लिए सारांश", "Summary for doctor / family"),
-            subtitle = env.primary(
-                "जाँच पर दिखाने के लिए — जन्म योजना और सवालों सहित।",
-                "Ready for check-ups — includes your birth plan and questions.",
+        Spacer(Modifier.height(18.dp))
+        OfflineLine(
+            text = env.primary(
+                "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
+                "Your records stay on this phone. Illustrations download once, then work offline.",
             ),
-            icon = MaaIcons.Journal,
-            onClick = { env.navigate(Route.DoctorSummary) },
-        )
-        QuietRow(
-            title = env.primary("खतरे के लक्षण पहचानें", "Know the signs that need care now"),
-            subtitle = env.primary(
-                "खून आए, तेज़ सिरदर्द हो या शिशु की हलचल कम लगे, तो इंतज़ार न करें।",
-                "If there is bleeding, a severe headache, or your baby moves less, do not wait.",
-            ),
-            icon = MaaIcons.Warning,
-            onClick = { env.navigate(Route.Danger) },
-            showDivider = false,
         )
         Spacer(Modifier.height(20.dp))
     }
 }
 
-/**
- * Postpartum Today: replaces pregnancy weeks & fruit size with baby's age,
- * gentle recovery care, breastfeeding holds guide, first photos & journal.
- */
+/** Postpartum Today: baby's age, recovery, feeding, photo, journal, signs. */
 @Composable
 private fun TodayPostpartumBody(
     env: AppEnv,
@@ -630,27 +699,20 @@ private fun TodayPostpartumBody(
         Modifier.fillMaxSize().padding(padding)
             .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
     ) {
-        TodayGreetingHeader(
-            env = env,
-            headline = headline,
-            subtitle = env.primary("प्रसव के बाद की देखभाल", "Postnatal & newborn care") +
-                " · " + env.fmtDateShort(today),
-        )
+        TodayHeader(env = env, headline = headline)
         Spacer(Modifier.height(20.dp))
 
         BloomCard(color = MaterialTheme.colorScheme.secondaryContainer, corner = 32) {
-            StatusPill(env.primary("बधाई हो", "Welcome little one"), tone = PillTone.Sage)
-            Spacer(Modifier.height(10.dp))
             Text(
                 env.primary(
-                    "आराम, पानी, पौष्टिक घर का खाना और शिशु के साथ शांत समय — अभी यही सबसे ज़रूरी है।",
-                    "Rest, water, warm home food, and unhurried time with your baby matter most right now.",
+                    "आराम, पानी, घर का खाना, शिशु के साथ शांत समय।",
+                    "Rest, water, home food, quiet time with your baby.",
                 ),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleLarge,
             )
             Spacer(Modifier.height(14.dp))
             MaaPrimaryButton(
-                textHindi = env.primary("जन्म और शिशु विवरण देखें", "View birth details"),
+                textHindi = env.primary("जन्म विवरण", "Birth details"),
                 icon = MaaIcons.Care,
                 onClick = { env.navigate(Route.Lifecycle) },
                 modifier = Modifier.fillMaxWidth(),
@@ -659,32 +721,35 @@ private fun TodayPostpartumBody(
         Spacer(Modifier.height(16.dp))
 
         QuietRow(
-            title = env.primary("स्तनपान की मुद्राएँ गाइड", "Breastfeeding holds guide"),
-            subtitle = env.primary("आरामदायक लैच और मुद्राओं के सरल चरण", "Practical step-by-step feeding holds"),
+            title = env.primary("स्तनपान की मुद्राएँ", "Breastfeeding holds"),
+            subtitle = env.primary("आरामदायक लैच, सरल चरण", "Comfortable latch, simple steps"),
             icon = MaaIcons.Care,
             onClick = { env.navigate(Route.IllustratedGuides) },
         )
         QuietRow(
             title = env.primary("शिशु की पहली फ़ोटो", "Baby's first photo"),
-            subtitle = env.primary("अपनी निजी फ़ोटो गैलरी में सहेजें", "Keep private memories on this phone"),
+            subtitle = env.primary("केवल इस फ़ोन पर", "Only on this phone"),
             icon = MaaIcons.Camera,
             onClick = { env.navigate(Route.Bump) },
         )
         QuietRow(
-            title = env.primary("मेरी डायरी", "My journal"),
-            subtitle = env.primary("इन शुरुआती दिनों के पल और मन की बात लिखें", "Note small moments and how you feel"),
+            title = env.primary("डायरी", "Journal"),
+            subtitle = env.primary("पल और मन की बात", "Moments and how you feel"),
             icon = MaaIcons.Journal,
             onClick = { env.navigate(Route.Journal) },
         )
         QuietRow(
-            title = env.primary("नवजात और उबार सवाल-जवाब", "Newborn & recovery FAQs"),
-            subtitle = env.primary("सुरक्षित नींद, गर्भनाल और प्रसव-बाद उबार", "Safe sleep, cord care, and postnatal healing"),
+            title = env.primary("नवजात सवाल-जवाब", "Newborn FAQs"),
+            subtitle = env.primary("नींद, गर्भनाल, उबार", "Sleep, cord care, healing"),
             icon = MaaIcons.Learn,
             onClick = { env.navigate(Route.FaqHub) },
         )
         QuietRow(
-            title = env.primary("प्रसव के बाद ख़तरे के लक्षण", "Postnatal warning signs"),
-            subtitle = env.primary("तेज़ ख़ून, बुख़ार, तेज़ दर्द या गहरी उदासी में तुरंत मदद लें", "Get care promptly for heavy bleeding, fever, severe pain, or lasting low mood"),
+            title = env.primary("ख़तरे के लक्षण", "Warning signs"),
+            subtitle = env.primary(
+                "तेज़ ख़ून, बुख़ार, तेज़ दर्द या गहरी उदासी में तुरंत मदद लें",
+                "Get care promptly for heavy bleeding, fever, severe pain, or lasting low mood",
+            ),
             icon = MaaIcons.Warning,
             onClick = { env.navigate(Route.Danger) },
             showDivider = false,
@@ -694,8 +759,8 @@ private fun TodayPostpartumBody(
 }
 
 /**
- * Strictly fenced Today view when tracking is paused or after a pregnancy loss:
- * zero baby-size, fetus, or pregnancy countdown cards ever appear here.
+ * Fenced Today when tracking is paused or after a loss: no baby size,
+ * fetus, or countdown content. Journal, urgent help, journey controls.
  */
 @Composable
 private fun TodayPausedOrLossBody(
@@ -707,28 +772,27 @@ private fun TodayPausedOrLossBody(
         Modifier.fillMaxSize().padding(padding)
             .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
     ) {
-        TodayGreetingHeader(
+        TodayHeader(
             env = env,
             headline = if (isLoss) env.primary("हम आपके साथ हैं", "We are here with you")
-            else env.primary("ट्रैकिंग रुकी हुई है", "Tracking is paused"),
-            subtitle = env.fmtDateShort(LocalDate.now()),
+            else env.primary("ट्रैकिंग रुकी है", "Tracking is paused"),
         )
         Spacer(Modifier.height(20.dp))
 
         BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 32) {
             Text(
                 if (isLoss) env.primary(
-                    "हमें बहुत खेद है। कोई जल्दी नहीं, कोई दबाव नहीं। गर्भावस्था के सप्ताह और संदेश बंद कर दिए गए हैं। जब और जैसा ठीक लगे, आप अपनी गति से आगे बढ़ सकती हैं।",
-                    "We are so sorry for your loss. Pregnancy weeks, countdowns, and reminders are turned off. Move forward only when and how it feels right to you.",
+                    "हमें बहुत खेद है। सप्ताह, गिनती और संदेश बंद हैं। कोई जल्दी नहीं।",
+                    "We are so sorry for your loss. Weeks, countdowns, and reminders are off. No hurry.",
                 ) else env.primary(
-                    "आपकी जानकारी सुरक्षित है और याद-दिलाने वाले संदेश बंद हैं। जब मन करे, आप वहीं से शुरू कर सकती हैं।",
-                    "Your notes remain safely on this phone and reminders are quiet. Resume whenever you wish.",
+                    "आपकी जानकारी इसी फ़ोन में है। संदेश बंद हैं।",
+                    "Your notes stay on this phone. Reminders are off.",
                 ),
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(16.dp))
             MaaPrimaryButton(
-                textHindi = env.primary("यात्रा के विकल्प देखें", "Open journey options"),
+                textHindi = env.primary("यात्रा के विकल्प", "Journey options"),
                 icon = MaaIcons.Leaf,
                 onClick = { env.navigate(Route.Lifecycle) },
                 modifier = Modifier.fillMaxWidth(),
@@ -737,14 +801,17 @@ private fun TodayPausedOrLossBody(
         Spacer(Modifier.height(16.dp))
 
         QuietRow(
-            title = env.primary("मेरी निजी डायरी", "My private journal"),
-            subtitle = env.primary("यदि मन करे तो अपने विचार लिखें — केवल इस फ़ोन पर", "Write privately if you wish — stored only on this phone"),
+            title = env.primary("निजी डायरी", "Private journal"),
+            subtitle = env.primary("केवल इस फ़ोन पर", "Only on this phone"),
             icon = MaaIcons.Journal,
             onClick = { env.navigate(Route.Journal) },
         )
         QuietRow(
-            title = env.primary("शारीरिक उबार और तुरंत मदद", "Physical recovery & urgent help"),
-            subtitle = env.primary("अधिक ख़ून, बुख़ार, तेज़ दर्द या चक्कर में तुरंत चिकित्सक से मिलें", "Get medical care right away for heavy bleeding, fever, strong pain, or faintness"),
+            title = env.primary("उबार और तुरंत मदद", "Recovery and urgent help"),
+            subtitle = env.primary(
+                "अधिक ख़ून, बुख़ार, तेज़ दर्द या चक्कर में तुरंत चिकित्सक से मिलें",
+                "Get medical care right away for heavy bleeding, fever, strong pain, or faintness",
+            ),
             icon = MaaIcons.Warning,
             onClick = { env.navigate(Route.Danger) },
             showDivider = false,
@@ -779,7 +846,7 @@ private fun QuickShortcutChip(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(6.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 2)
         }
     }
 }

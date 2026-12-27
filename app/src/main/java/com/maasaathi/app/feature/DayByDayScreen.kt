@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import com.maasaathi.app.data.ChecklistState
 import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMedia
 import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
@@ -53,11 +55,14 @@ import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
- * Bloom — day-by-day pregnancy guide. Offline bundled content only:
+ * Bloom — day-by-day pregnancy guide. Bundled text; day illustrations
+ * download once, then work offline from cache:
  * development/body/nutrition/care text is this week's guide (the same
  * all week, and labelled so), sizes are approximate weekly averages,
  * and the tip and daily focus rotate by day. English-first; Hindi only
@@ -84,8 +89,8 @@ private fun DayByDayHeader(env: AppEnv) {
     Spacer(Modifier.height(6.dp))
     Text(
         env.primary(
-            "हर दिन के लिए छोटा मार्गदर्शन — बिना इंटरनेट के, इस फ़ोन में।",
-            "A little guidance for every day — on this phone, without internet.",
+            "हर दिन के लिए छोटा मार्गदर्शन। चित्र एक बार डाउनलोड, फिर ऑफ़लाइन।",
+            "A little guidance for every day. Illustrations download once, then offline.",
         ),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -132,7 +137,26 @@ fun DayByDayScreen(env: AppEnv) {
     var showNoDateNote by rememberSaveable { mutableStateOf(false) }
 
     val guide = guideForDay(selectedDay)
-    val dailyArticle = RichResourceCatalogs.dailyArticleFor(env.context, guide.day)
+    // Daily-article catalog parses off the main thread (cached after first load).
+    var dailyArticleState by androidx.compose.runtime.remember(selectedDay) {
+        mutableStateOf<com.maasaathi.app.content.DailyArticle?>(null)
+    }
+    val dailyArticle = dailyArticleState
+    LaunchedEffect(selectedDay) {
+        dailyArticleState = withContext(Dispatchers.IO) {
+            RichResourceCatalogs.dailyArticleFor(env.context, guide.day)
+        }
+    }
+    // Prefetch this day's and the next day's hero so stepping forward is instant.
+    LaunchedEffect(selectedDay) {
+        val paths = withContext(Dispatchers.IO) {
+            listOf(
+                RichResourceCatalogs.dailyArticleFor(env.context, guide.day)?.image,
+                RichResourceCatalogs.dailyArticleFor(env.context, guide.day + 1)?.image,
+            )
+        }
+        BloomMedia.prefetch(env.context, paths)
+    }
     val weekGuide = guide.weekGuide
     val saved by env.dao.savedTopics().collectAsState(initial = emptyList())
     val checklist by env.dao.checklist().collectAsState(initial = emptyList())

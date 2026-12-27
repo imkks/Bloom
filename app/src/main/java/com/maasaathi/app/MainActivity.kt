@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +28,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +46,7 @@ import com.maasaathi.app.data.ReminderWorker
 import com.maasaathi.app.widget.WidgetRefreshWorker
 import com.maasaathi.app.data.Speaker
 import com.maasaathi.app.feature.AppEnv
+import com.maasaathi.app.feature.NavigationModel
 import com.maasaathi.app.feature.Route
 import com.maasaathi.app.feature.AncPlannerScreen
 import com.maasaathi.app.feature.ContractionScreen
@@ -69,7 +74,9 @@ import com.maasaathi.app.feature.ListsScreen
 import com.maasaathi.app.feature.MealPlannerScreen
 import com.maasaathi.app.feature.TimelineScreen
 import com.maasaathi.app.feature.UltrasoundScreen
+import com.maasaathi.app.ui.components.BloomBottomBar
 import com.maasaathi.app.ui.components.BloomMark
+import com.maasaathi.app.ui.components.MaaDestination
 import com.maasaathi.app.ui.components.BloomRing
 import com.maasaathi.app.ui.components.BloomRouteTransition
 import com.maasaathi.app.ui.theme.BloomTheme
@@ -98,12 +105,20 @@ import com.maasaathi.app.feature.QuickTipsScreen
 import com.maasaathi.app.feature.AppLockScreen
 
 class MainActivity : ComponentActivity() {
-    private val routeRequest = androidx.compose.runtime.mutableStateOf<String?>(null)
+    // Route plus a nonce, so tapping the same ongoing notification twice
+    // is two requests, not one state value that never changes.
+    private val routeRequest =
+        androidx.compose.runtime.mutableStateOf<Pair<String, Long>?>(null)
+
+    private fun requestRoute(intent: android.content.Intent?) {
+        intent?.getStringExtra(TrackerNotifications.EXTRA_ROUTE)?.let {
+            routeRequest.value = it to System.nanoTime()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        routeRequest.value =
-            intent?.getStringExtra(TrackerNotifications.EXTRA_ROUTE)
+        requestRoute(intent)
         setContent { MaaApp(routeRequest.value) }
     }
 
@@ -112,13 +127,12 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         // Ongoing counter notifications reopen Bloom on that counter even
         // when the activity already exists (singleTop).
-        routeRequest.value =
-            intent.getStringExtra(TrackerNotifications.EXTRA_ROUTE)
+        requestRoute(intent)
     }
 }
 
 @Composable
-fun MaaApp(routeRequest: String? = null) {
+fun MaaApp(routeRequest: Pair<String, Long>? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val db = remember { MaaDatabase.get(context) }
@@ -136,12 +150,24 @@ fun MaaApp(routeRequest: String? = null) {
     val profileState by profileStore.profile.collectAsState(initial = null)
     val profile: Profile? = profileState
 
-    // Ongoing counter notifications reopen Bloom on that counter.
-    var routeName by rememberSaveable { mutableStateOf(routeRequest ?: "") }
-    LaunchedEffect(routeRequest) {
-        if (!routeRequest.isNullOrEmpty()) routeName = routeRequest
-    }
-    val backStack = remember { mutableStateListOf<Route>() }
+    var routeName by rememberSaveable { mutableStateOf("") }
+    // The stack survives process death with the route, so back returns
+    // to the opener instead of exiting from a restored subpage.
+    val backStack = rememberSaveable(
+        saver = listSaver<MutableList<Route>, String>(
+            save = { stack -> stack.map { it.name } },
+            restore = { names ->
+                mutableStateListOf<Route>().apply {
+                    addAll(names.mapNotNull {
+                        runCatching { Route.valueOf(it) }.getOrNull()
+                    })
+                }
+            },
+        )
+    ) { mutableStateListOf() }
+    var reselectTick by remember { mutableIntStateOf(0) }
+    var lockHelp by rememberSaveable { mutableStateOf(false) }
+    val stateHolder = rememberSaveableStateHolder()
     var selectedWeek by rememberSaveable { mutableIntStateOf(24) }
     var selectedTopic by rememberSaveable { mutableStateOf("") }
     var lastWasBack by remember { mutableStateOf(false) }
@@ -177,19 +203,86 @@ fun MaaApp(routeRequest: String? = null) {
     val route = routeName.takeIf { it.isNotEmpty() }
         ?.let { runCatching { Route.valueOf(it) }.getOrNull() } ?: startRoute
 
+    val tabRoutes = NavigationModel.tabRoutes
     fun navigate(next: Route) {
+        if (next == route) {
+            // Tapping the current tab again scrolls its hub to the top.
+            if (next in tabRoutes) reselectTick++
+            return
+        }
+        lastWasBack = false
+        if (next in tabRoutes) {
+            // Hubs are roots: switching tabs does not stack history.
+            backStack.clear()
+        } else {
+            backStack.add(route)
+        }
+        routeName = next.name
+    }
+    fun navigatePush(next: Route) {
         if (next == route) return
         lastWasBack = false
         backStack.add(route)
         routeName = next.name
     }
+    fun resetTo(next: Route) {
+        lastWasBack = false
+        backStack.clear()
+        routeName = next.name
+    }
     fun goBack() {
         lastWasBack = true
         val prev = backStack.removeLastOrNull()
-        routeName = (prev ?: startRoute).name
+            ?: NavigationModel.backFallback(route)
+        if (prev != null) routeName = prev.name
     }
 
-    BackHandler(enabled = backStack.isNotEmpty()) { goBack() }
+    val locked = profile.appLockEnabled &&
+        profile.appLockPinHash.isNotBlank() && !appUnlocked
+    BackHandler(
+        enabled = !locked &&
+            (backStack.isNotEmpty() || NavigationModel.backFallback(route) != null)
+    ) { goBack() }
+
+    // Deep links: allowlisted routes only, stack seeded under the screen
+    // so back lands on its tab, never bypassing onboarding.
+    LaunchedEffect(routeRequest, profile.onboarded, profile.demoMode) {
+        val requested = routeRequest?.first
+            ?.let { runCatching { Route.valueOf(it) }.getOrNull() }
+        if (requested != null && requested in NavigationModel.deepLinkRoutes &&
+            (profile.onboarded || profile.demoMode)
+        ) {
+            lastWasBack = false
+            backStack.clear()
+            backStack.addAll(NavigationModel.deepLinkStack(requested))
+            routeName = requested.name
+        }
+    }
+
+    // Re-lock after two minutes in the background: a shared phone handed
+    // back should not stay unlocked, a rotation should not punish.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, profile.appLockEnabled) {
+        var stoppedAt = 0L
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP ->
+                    stoppedAt = System.currentTimeMillis()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    if (stoppedAt > 0 &&
+                        System.currentTimeMillis() - stoppedAt > 120_000
+                    ) {
+                        appUnlocked = false
+                        lockHelp = false
+                    }
+                    stoppedAt = 0L
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(
         profile.remindersEnabled, profile.anniversaryEnabled,
@@ -223,7 +316,20 @@ fun MaaApp(routeRequest: String? = null) {
         navigate = ::navigate, goBack = ::goBack,
         openWeek = { week -> selectedWeek = week; navigate(Route.WeekGuide) },
         openTopic = { id -> selectedTopic = id; navigate(Route.TopicDetail) },
-        openRecipe = { id -> selectedRecipe = id; navigate(Route.RecipeDetail) }
+        openRecipe = { id -> selectedRecipe = id; navigate(Route.RecipeDetail) },
+        navigatePush = ::navigatePush, resetTo = ::resetTo,
+        reselectTick = reselectTick,
+    )
+    // Help from the lock screen: warning signs and calls only. Every
+    // door that would show personal records is a no-op until unlocked.
+    val lockHelpEnv = AppEnv(
+        context = context, dao = dao, listsDao = listsDao,
+        ultrasoundDao = ultrasoundDao, journalDao = journalDao,
+        appointmentDao = appointmentDao, birthPlanDao = birthPlanDao,
+        hospitalBagDao = hospitalBagDao, profileStore = profileStore,
+        speaker = speaker, scope = scope, profile = profile,
+        navigate = {}, goBack = { lockHelp = false },
+        openWeek = {}, openTopic = {},
     )
 
     // User text-size preference multiplies system font scale.
@@ -237,12 +343,20 @@ fun MaaApp(routeRequest: String? = null) {
         BloomThemeMode.Dark -> true
     }
     BloomTheme(darkTheme = darkTheme, reducedMotion = profile.reducedMotion) {
-      if (profile.appLockEnabled && profile.appLockPinHash.isNotBlank() && !appUnlocked) {
-          AppLockScreen(
-              storedHash = profile.appLockPinHash,
-              hindi = profile.hindi,
-              onUnlocked = { appUnlocked = true },
-          )
+      if (locked) {
+          if (lockHelp) {
+              Surface(
+                  modifier = Modifier.fillMaxSize(),
+                  color = MaterialTheme.colorScheme.background,
+              ) { DangerScreen(lockHelpEnv) }
+          } else {
+              AppLockScreen(
+                  storedHash = profile.appLockPinHash,
+                  hindi = profile.hindi,
+                  onUnlocked = { appUnlocked = true },
+                  onGetHelp = { lockHelp = true },
+              )
+          }
           return@BloomTheme
       }
       Surface(
@@ -250,12 +364,20 @@ fun MaaApp(routeRequest: String? = null) {
         color = MaterialTheme.colorScheme.background
       ) {
         CompositionLocalProvider(LocalDensity provides scaled) {
-          val tabRoutes = setOf(Route.Today, Route.Learn, Route.Care, Route.Prepare)
+          val showBottomBar = (profile.onboarded || profile.demoMode) &&
+              route !in tabRoutes && route !in NavigationModel.onboardingRoutes
+          val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
+          Box(Modifier.fillMaxSize()) {
+          Box(
+              Modifier.fillMaxSize()
+                  .padding(bottom = if (showBottomBar) 92.dp else 0.dp)
+          ) {
           BloomRouteTransition(
             targetState = route,
             rise = route !in tabRoutes,
             reverse = lastWasBack,
           ) { currentRoute ->
+            stateHolder.SaveableStateProvider(currentRoute.name) {
             when (currentRoute) {
             Route.OnboardingLanguage -> OnboardingLanguageScreen(env)
             Route.OnboardingDate -> OnboardingDateScreen(env)
@@ -304,6 +426,43 @@ fun MaaApp(routeRequest: String? = null) {
             Route.UniversalSearch -> UniversalSearchScreen(env)
             Route.QuickTips -> QuickTipsScreen(env)
             }
+            }
+          }
+          }
+          if (showBottomBar && !keyboardVisible) {
+              val owner = NavigationModel.ownerTab(route)
+              BloomBottomBar(
+                  selected = when (owner) {
+                      Route.Today -> MaaDestination.Today
+                      Route.Learn -> MaaDestination.Learn
+                      Route.Care -> MaaDestination.Care
+                      Route.Prepare -> MaaDestination.Prepare
+                      else -> null
+                  },
+                  onDestinationSelected = { dest ->
+                      navigate(
+                          when (dest) {
+                              MaaDestination.Today -> Route.Today
+                              MaaDestination.Learn -> Route.Learn
+                              MaaDestination.Care -> Route.Care
+                              MaaDestination.Prepare -> Route.Prepare
+                          }
+                      )
+                  },
+                  onGetHelp = {
+                      if (route == Route.Danger) navigate(Route.EmergencyCard)
+                      else navigate(Route.Danger)
+                  },
+                  hindi = profile.hindi,
+                  helpLabel = if (route == Route.Danger) {
+                      if (profile.hindi) "कार्ड" else "Card"
+                  } else if (profile.hindi) "मदद" else "Help",
+                  helpDescription = if (route == Route.Danger) {
+                      if (profile.hindi) "आपातकालीन कार्ड" else "Emergency card"
+                  } else if (profile.hindi) "अभी मदद लें" else "Get help now",
+                  modifier = Modifier.align(Alignment.BottomCenter),
+              )
+          }
           }
         }
       }

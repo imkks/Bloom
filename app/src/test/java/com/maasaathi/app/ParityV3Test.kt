@@ -151,7 +151,7 @@ class ParityV3Test {
         assertEquals(8, guideStepsFor(GuideDeckKind.LabourPositions).size)
         assertEquals(6, guideStepsFor(GuideDeckKind.BreastfeedingHolds).size)
         GuideDeckKind.entries.flatMap { guideStepsFor(it) }.forEach { step ->
-            assertTrue(step.placeholderSpecEn.isNotBlank() && step.placeholderSpecHi.isNotBlank())
+            assertTrue(step.titleEn.isNotBlank() && step.howToEn.isNotBlank() && step.howToHi.isNotBlank())
         }
     }
 
