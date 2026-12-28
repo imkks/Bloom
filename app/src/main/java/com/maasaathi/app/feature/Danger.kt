@@ -25,7 +25,6 @@ import com.maasaathi.app.ui.components.DangerSignGrid
 import com.maasaathi.app.ui.components.ListenButton
 import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.SectionRow
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
 import java.time.LocalDate
 
 /**
@@ -192,7 +191,7 @@ fun DangerScreen(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
 
         // Emergency summary last.
-        BloomCard(color = SurfaceContainerLow, corner = 28) {
+        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
             Row(verticalAlignment = Alignment.Top) {
                 Text(
                     env.primary("आपातकालीन जानकारी", "Emergency summary"),

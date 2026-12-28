@@ -137,7 +137,7 @@ fun WeekCardView(env: AppEnv, card: WeekCard, tone: PillTone = PillTone.Sage) {
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BloomOutlinedButton(
-                text = if (isSaved) env.primary("सहेजा गया ♥", "Saved ♥")
+                text = if (isSaved) env.primary("सहेजा गया", "Saved")
                 else env.primary("पसंद · सहेजें", "Like · Save"),
                 icon = MaaIcons.Bookmark,
                 onClick = {

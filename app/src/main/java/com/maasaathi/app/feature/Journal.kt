@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -40,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -353,12 +356,9 @@ private fun JournalEntryCard(
 ) {
     val (typeHi, typeEn) = journalTypeLabel(entry.type)
     val (subHi, subEn) = journalSubtypeLabel(entry.subtype)
-    val tone = when (entry.type) {
-        JournalType.MOOD -> PillTone.Sage
-        JournalType.SYMPTOM -> PillTone.Apricot
-        JournalType.APPOINTMENT -> PillTone.Blush
-        else -> PillTone.Neutral
-    }
+    // Type is named in words on the card; colour keeps its meanings
+    // (sage = done, apricot = milestone, blush = baby).
+    val tone = PillTone.Neutral
     val title = when {
         entry.name.isNotBlank() -> entry.name
         subEn.isNotEmpty() -> env.primary(subHi, subEn)
@@ -547,9 +547,16 @@ private fun JournalCalendar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(
                 onClick = { month = month.minusMonths(1) },
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .semantics { contentDescription = env.primary("पिछला महीना", "Previous month") }
-            ) { Text("‹", style = MaterialTheme.typography.headlineSmall) }
+            ) {
+                Icon(
+                    com.maasaathi.app.ui.components.BloomIcons.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
+                        .graphicsLayer { rotationZ = 180f },
+                )
+            }
             Text(
                 monthTitle,
                 style = MaterialTheme.typography.titleLarge,
@@ -558,9 +565,15 @@ private fun JournalCalendar(
             )
             TextButton(
                 onClick = { month = month.plusMonths(1) },
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .semantics { contentDescription = env.primary("अगला महीना", "Next month") }
-            ) { Text("›", style = MaterialTheme.typography.headlineSmall) }
+            ) {
+                Icon(
+                    com.maasaathi.app.ui.components.BloomIcons.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth()) {
@@ -679,14 +692,20 @@ private fun CalendarDayCell(
     }
 }
 
-private fun markerColor(marker: CalendarMarker): Color = when (marker) {
-    CalendarMarker.Note -> Color(0xFF8E3B52)
-    CalendarMarker.Appointment -> Color(0xFF8A6A2F)
-    CalendarMarker.Mood -> Color(0xFF5F7161)
-    CalendarMarker.Symptom -> Color(0xFFB26A3B)
-    CalendarMarker.Lmp -> Color(0xFF7A5C8E)
-    CalendarMarker.Due -> Color(0xFFA3262E)
-    CalendarMarker.Birth -> Color(0xFF3E7CB1)
+@Composable
+private fun markerColor(marker: CalendarMarker): Color {
+    val scheme = MaterialTheme.colorScheme
+    return when (marker) {
+        CalendarMarker.Note -> scheme.primary
+        CalendarMarker.Appointment -> scheme.tertiary
+        CalendarMarker.Mood -> scheme.secondary
+        // Distinct mid-tone hues for the remaining kinds; visible in
+        // both themes and always named in the day's description.
+        CalendarMarker.Symptom -> Color(0xFFB26A3B)
+        CalendarMarker.Lmp -> Color(0xFF7A5C8E)
+        CalendarMarker.Due -> scheme.error
+        CalendarMarker.Birth -> Color(0xFF3E7CB1)
+    }
 }
 
 private fun markerLabel(env: AppEnv, marker: CalendarMarker): String = when (marker) {

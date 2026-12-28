@@ -129,8 +129,8 @@ fun BabyNamesScreen(env: AppEnv) {
             env,
             "शिशु के नाम (${if (catalog.isEmpty()) 12498 else catalog.size})",
             "Baby names (${if (catalog.isEmpty()) 12498 else catalog.size})",
-            "${origins.size} मूल · अर्थ · पसंदीदा ♥",
-            "${origins.size} origins · meanings · favourites ♥",
+            "${origins.size} मूल · अर्थ · पसंदीदा",
+            "${origins.size} origins · meanings · favourites",
         )
 
         OutlinedTextField(
@@ -152,7 +152,7 @@ fun BabyNamesScreen(env: AppEnv) {
             FilterChip(
                 selected = favouritesOnly,
                 onClick = { favouritesOnly = !favouritesOnly; visibleLimit = 60 },
-                label = { Text(env.primary("पसंदीदा ♥ ($favouriteCount)", "Favourites ♥ ($favouriteCount)")) },
+                label = { Text(env.primary("पसंदीदा ($favouriteCount)", "Favourites ($favouriteCount)")) },
                 modifier = Modifier.heightIn(min = 48.dp),
             )
             listOf(
@@ -253,7 +253,7 @@ fun BabyNamesScreen(env: AppEnv) {
 
         Spacer(Modifier.height(12.dp))
         Text(
-            env.primary("${filtered.size} नाम · दबाएँ = सहेजें ♥", "${filtered.size} names · tap = save ♥"),
+            env.primary("${filtered.size} नाम · दबाएँ = सहेजें", "${filtered.size} names · tap = save"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -284,7 +284,7 @@ fun BabyNamesScreen(env: AppEnv) {
                 val displayName = if (env.hindi && item.nameHi != item.name) "${item.nameHi} (${item.name})" else item.name
                 val meaning = if (env.hindi && item.meaningHi.isNotBlank()) item.meaningHi else item.meaningEn
                 SectionRow(
-                    titleHindi = displayName + if (isSaved) " ♥" else "",
+                    titleHindi = displayName,
                     subtitle = "$meaning · ${item.origin}",
                     icon = MaaIcons.Names,
                     tone = if (isSaved) PillTone.Sage else PillTone.Blush,

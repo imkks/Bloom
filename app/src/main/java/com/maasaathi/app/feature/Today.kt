@@ -421,7 +421,7 @@ private fun TodayActivePregnancyBody(
             if (ritualState != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusPill(
-                        if (ritualState == true) env.primary("हो गया ✓", "Done ✓")
+                        if (ritualState == true) env.primary("हो गया", "Done")
                         else env.primary("बाद में", "Later"),
                         tone = if (ritualState == true) PillTone.Sage
                         else PillTone.Neutral,
@@ -485,7 +485,7 @@ private fun TodayActivePregnancyBody(
                     )
                     Text(
                         when (takenToday) {
-                            true -> env.primary("आज ले ली ✓", "Taken today ✓")
+                            true -> env.primary("आज ले ली", "Taken today")
                             false -> env.primary("बाद में", "Later")
                             null -> env.primary("सलाह के अनुसार", "As advised")
                         },
@@ -508,7 +508,7 @@ private fun TodayActivePregnancyBody(
                     },
                     label = {
                         Text(
-                            if (takenToday == true) env.primary("ले ली ✓", "Taken")
+                            if (takenToday == true) env.primary("ले ली", "Taken")
                             else env.primary("दर्ज करें", "Log"),
                         )
                     },
@@ -533,7 +533,7 @@ private fun TodayActivePregnancyBody(
                     }
                     Spacer(Modifier.width(8.dp))
                     if (topTodoAdded) {
-                        StatusPill(env.primary("सूची में ✓", "In list ✓"), tone = PillTone.Sage)
+                        StatusPill(env.primary("सूची में", "In list"), tone = PillTone.Sage)
                     } else {
                         BloomOutlinedButton(
                             text = env.primary("+ जोड़ें", "+ Add"),

@@ -93,7 +93,7 @@ fun LifecycleScreen(env: AppEnv) {
                         it.write(json.toByteArray(Charsets.UTF_8))
                     }
                     message = env.primary(
-                        "डायरी की फ़ाइल सहेज ली गई ✓", "Journal file saved ✓"
+                        "डायरी की फ़ाइल सहेज ली गई", "Journal file saved"
                     )
                 } catch (_: Exception) {
                     message = env.primary(
@@ -116,8 +116,8 @@ fun LifecycleScreen(env: AppEnv) {
                 onSaved = {
                     viewName = LifecycleView.Main.name
                     message = env.primary(
-                        "बधाई हो ✓ जानकारी सहेज ली गई।",
-                        "Congratulations ✓ Saved."
+                        "बधाई हो जानकारी सहेज ली गई।",
+                        "Congratulations Saved."
                     )
                 }
             )

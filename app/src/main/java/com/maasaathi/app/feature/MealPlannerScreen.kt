@@ -225,7 +225,7 @@ fun MealPlannerScreen(env: AppEnv) {
                     BloomCard(
                         color = if (open) MaterialTheme.colorScheme.surfaceContainerLow
                         else MaterialTheme.colorScheme.surfaceContainerLowest,
-                        corner = 26,
+                        corner = 24,
                         onClick = { plan25OpenId = if (open) "" else item.id },
                     ) {
                         if (item.image.isNotBlank()) {
@@ -249,7 +249,7 @@ fun MealPlannerScreen(env: AppEnv) {
                         ) {
                             StatusPill(item.meal, tone = PillTone.Apricot)
                             Text(
-                                "${item.minutes} min · serves ${item.servings}" + if (isFav) " · ♥" else "",
+                                "${item.minutes} min · serves ${item.servings}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -284,7 +284,7 @@ fun MealPlannerScreen(env: AppEnv) {
                             Spacer(Modifier.height(10.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 BloomOutlinedButton(
-                                    text = if (isFav) env.primary("सहेजा गया ♥", "Saved ♥")
+                                    text = if (isFav) env.primary("सहेजा गया", "Saved")
                                     else env.primary("पसंदीदा बनाएँ", "Save"),
                                     icon = MaaIcons.Bookmark,
                                     onClick = {
@@ -336,7 +336,7 @@ fun MealPlannerScreen(env: AppEnv) {
                             env, recipe, ("recipe:" + recipe.id) in savedIds,
                         ),
                         icon = MaaIcons.Leaf,
-                        tone = listOf(PillTone.Apricot, PillTone.Blush, PillTone.Sage)[index % 3],
+                        tone = PillTone.Neutral,
                         cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         onClick = { env.openRecipe(recipe.id) },
                         onListen = { speakRecipe(env, recipe) },
@@ -531,7 +531,7 @@ fun MealPlannerScreen(env: AppEnv) {
                         subtitle = mealMetaLine(env, recipe, isFavourite) +
                             " · " + env.primary(recipe.noteHi, recipe.noteEn),
                         icon = MaaIcons.Leaf,
-                        tone = if (index % 2 == 0) PillTone.Sage else PillTone.Apricot,
+                        tone = PillTone.Neutral,
                         cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         onClick = { allOpenId = if (open) "" else recipe.id },
                         onListen = { speakRecipe(env, recipe) },
@@ -710,12 +710,7 @@ private fun PlanMealRow(
     ) {
         IconBadge(
             MaaIcons.Leaf,
-            tone = when (kind) {
-                MealKind.Breakfast -> PillTone.Apricot
-                MealKind.Lunch -> PillTone.Sage
-                MealKind.Dinner -> PillTone.Blush
-                MealKind.Snack -> PillTone.Apricot
-            },
+            tone = PillTone.Neutral,
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

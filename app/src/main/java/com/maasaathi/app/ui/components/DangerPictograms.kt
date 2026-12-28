@@ -29,15 +29,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.maasaathi.app.ui.theme.Berry
-import com.maasaathi.app.ui.theme.Ink
-import com.maasaathi.app.ui.theme.MarigoldThread
-import com.maasaathi.app.ui.theme.SurfaceWhite
-import com.maasaathi.app.ui.theme.Teal
-import com.maasaathi.app.ui.theme.UrgentRed
+import com.maasaathi.app.ui.theme.BloomElevation
+import com.maasaathi.app.ui.theme.BloomRadii
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -63,14 +57,14 @@ enum class DangerSign(val labelHindi: String, val labelEnglish: String) {
 private fun DrawScope.pt(o: Offset, u: Float, x: Float, y: Float) =
     Offset(o.x + x * u, o.y + y * u)
 
-private fun DrawScope.head(o: Offset, u: Float, cx: Float, cy: Float, r: Float, color: Color = Ink) {
+private fun DrawScope.head(o: Offset, u: Float, cx: Float, cy: Float, r: Float, color: Color) {
     drawCircle(color = color, radius = r * u, center = pt(o, u, cx, cy))
     // Hair bun keeps every figure recognisably the same woman.
     drawCircle(color = color, radius = r * 0.42f * u, center = pt(o, u, cx + r * 0.85f, cy - r * 0.55f))
 }
 
 /** Standing figure: head, dress trapezoid, two legs. Centre x = [cx]. */
-private fun DrawScope.standingWoman(o: Offset, u: Float, cx: Float, color: Color = Ink) {
+private fun DrawScope.standingWoman(o: Offset, u: Float, cx: Float, color: Color) {
     head(o, u, cx, 18f, 10f, color)
     val dress = Path().apply {
         moveTo(o.x + (cx - 7f) * u, o.y + 30f * u)
@@ -142,26 +136,36 @@ private fun DrawScope.wavyLine(
 fun DangerPictogram(
     sign: DangerSign,
     modifier: Modifier = Modifier,
-    silhouette: Color = Ink,
 ) {
+    // Scheme roles, not light hexes: the plum silhouette and accents
+    // must stay visible on the plum-night card at 3 a.m.
+    val scheme = MaterialTheme.colorScheme
+    val silhouette = scheme.onSurface
+    val urgent = scheme.error
+    val rosewood = scheme.primary
+    val gold = scheme.tertiary
+    val cutout = scheme.surfaceContainerLowest
     Canvas(
         modifier = modifier.size(72.dp)
-            .clearAndSetSemantics { contentDescription = sign.labelEnglish },
+            // The cell's visible label (chosen language) names the sign;
+            // the pictogram itself stays silent so Hindi users do not
+            // hear the English label read over it.
+            .clearAndSetSemantics { },
     ) {
         val u = size.minDimension / 100f
         val o = Offset((size.width - 100f * u) / 2f, (size.height - 100f * u) / 2f)
         when (sign) {
             DangerSign.Bleeding -> {
                 standingWoman(o, u, cx = 38f, color = silhouette)
-                drop(o, u, cx = 74f, cy = 62f, s = 15f, color = UrgentRed)
-                drop(o, u, cx = 88f, cy = 82f, s = 7f, color = UrgentRed)
+                drop(o, u, cx = 74f, cy = 62f, s = 15f, color = urgent)
+                drop(o, u, cx = 88f, cy = 82f, s = 7f, color = urgent)
             }
             DangerSign.LeakingFluid -> {
                 standingWoman(o, u, cx = 42f, color = silhouette)
-                drop(o, u, cx = 72f, cy = 48f, s = 9f, color = Teal)
-                drop(o, u, cx = 84f, cy = 66f, s = 7f, color = Teal)
+                drop(o, u, cx = 72f, cy = 48f, s = 9f, color = rosewood)
+                drop(o, u, cx = 84f, cy = 66f, s = 7f, color = rosewood)
                 drawOval(
-                    color = Teal,
+                    color = rosewood,
                     topLeft = pt(o, u, 58f, 88f), size = Size(38f * u, 7f * u),
                 )
             }
@@ -173,14 +177,14 @@ fun DangerPictogram(
                     topLeft = pt(o, u, 14f, 72f), size = Size(52f * u, 20f * u),
                     cornerRadius = CornerRadius(10f * u, 10f * u),
                 )
-                starburst(o, u, cx = 78f, cy = 26f, r = 15f, color = UrgentRed)
+                starburst(o, u, cx = 78f, cy = 26f, r = 15f, color = urgent)
                 // Blurred vision: two overlapping eye outlines.
                 drawCircle(
-                    color = Color.White, radius = 6f * u, center = pt(o, u, 33f, 42f),
+                    color = cutout, radius = 6f * u, center = pt(o, u, 33f, 42f),
                     style = Stroke(width = 2.6f * u),
                 )
                 drawCircle(
-                    color = Color.White, radius = 6f * u, center = pt(o, u, 42f, 42f),
+                    color = cutout, radius = 6f * u, center = pt(o, u, 42f, 42f),
                     style = Stroke(width = 2.6f * u),
                 )
                 // Hand pressed to forehead.
@@ -211,7 +215,7 @@ fun DangerPictogram(
                     lineTo(o.x + 74f * u, o.y + 18f * u)
                     lineTo(o.x + 86f * u, o.y + 30f * u)
                 }
-                drawPath(zig, color = MarigoldThread,
+                drawPath(zig, color = gold,
                     style = Stroke(width = 3.4f * u, cap = StrokeCap.Round))
             }
             DangerSign.SeverePain -> {
@@ -238,7 +242,7 @@ fun DangerPictogram(
                     strokeWidth = 7f * u, cap = StrokeCap.Round)
                 drawLine(silhouette, pt(o, u, 52f, 72f), pt(o, u, 58f, 92f),
                     strokeWidth = 7f * u, cap = StrokeCap.Round)
-                starburst(o, u, cx = 80f, cy = 52f, r = 14f, color = UrgentRed)
+                starburst(o, u, cx = 80f, cy = 52f, r = 14f, color = urgent)
             }
             DangerSign.HighFever -> {
                 head(o, u, cx = 38f, cy = 46f, r = 22f, color = silhouette)
@@ -248,13 +252,13 @@ fun DangerPictogram(
                     cornerRadius = CornerRadius(9f * u, 9f * u),
                 )
                 // Heat waves rising.
-                wavyLine(o, u, x = 24f, yTop = 4f, yBottom = 20f, color = UrgentRed)
-                wavyLine(o, u, x = 40f, yTop = 2f, yBottom = 18f, color = UrgentRed)
-                wavyLine(o, u, x = 56f, yTop = 4f, yBottom = 20f, color = UrgentRed)
+                wavyLine(o, u, x = 24f, yTop = 4f, yBottom = 20f, color = urgent)
+                wavyLine(o, u, x = 40f, yTop = 2f, yBottom = 18f, color = urgent)
+                wavyLine(o, u, x = 56f, yTop = 4f, yBottom = 20f, color = urgent)
                 // Thermometer at the mouth, red bulb.
                 drawLine(silhouette, pt(o, u, 56f, 56f), pt(o, u, 82f, 76f),
                     strokeWidth = 6f * u, cap = StrokeCap.Round)
-                drawCircle(color = UrgentRed, radius = 7f * u, center = pt(o, u, 86f, 80f))
+                drawCircle(color = urgent, radius = 7f * u, center = pt(o, u, 86f, 80f))
             }
             DangerSign.BreathingTrouble -> {
                 head(o, u, cx = 36f, cy = 20f, r = 11f, color = silhouette)
@@ -267,16 +271,16 @@ fun DangerPictogram(
                 }
                 drawPath(chest, color = silhouette)
                 // Two lungs in teal on the chest.
-                drawOval(color = Teal, topLeft = pt(o, u, 18f, 46f),
+                drawOval(color = rosewood, topLeft = pt(o, u, 18f, 46f),
                     size = Size(15f * u, 30f * u))
-                drawOval(color = Teal, topLeft = pt(o, u, 39f, 46f),
+                drawOval(color = rosewood, topLeft = pt(o, u, 39f, 46f),
                     size = Size(15f * u, 30f * u))
                 // Short, effortful breath lines from the mouth.
-                drawLine(Teal, pt(o, u, 50f, 18f), pt(o, u, 72f, 12f),
+                drawLine(rosewood, pt(o, u, 50f, 18f), pt(o, u, 72f, 12f),
                     strokeWidth = 3.4f * u, cap = StrokeCap.Round)
-                drawLine(Teal, pt(o, u, 52f, 26f), pt(o, u, 80f, 26f),
+                drawLine(rosewood, pt(o, u, 52f, 26f), pt(o, u, 80f, 26f),
                     strokeWidth = 3.4f * u, cap = StrokeCap.Round)
-                drawLine(Teal, pt(o, u, 50f, 34f), pt(o, u, 70f, 40f),
+                drawLine(rosewood, pt(o, u, 50f, 34f), pt(o, u, 70f, 40f),
                     strokeWidth = 3.4f * u, cap = StrokeCap.Round)
             }
             DangerSign.SuddenSwelling -> {
@@ -321,17 +325,18 @@ fun DangerPictogram(
                 drawLine(silhouette, pt(o, u, 38f, 40f), pt(o, u, 56f, 56f),
                     strokeWidth = 6.5f * u, cap = StrokeCap.Round)
                 // Crescent moon + two quiet dots: the baby is still.
-                drawCircle(color = Berry, radius = 11f * u, center = pt(o, u, 82f, 26f))
-                drawCircle(color = Color(0xFFFFF9F0), radius = 9.5f * u, center = pt(o, u, 87f, 22f))
-                drawCircle(color = Berry, radius = 2.6f * u, center = pt(o, u, 80f, 52f))
-                drawCircle(color = Berry, radius = 2.6f * u, center = pt(o, u, 90f, 62f))
+                drawCircle(color = rosewood, radius = 11f * u, center = pt(o, u, 82f, 26f))
+                drawCircle(color = cutout, radius = 9.5f * u, center = pt(o, u, 87f, 22f))
+                drawCircle(color = rosewood, radius = 2.6f * u, center = pt(o, u, 80f, 52f))
+                drawCircle(color = rosewood, radius = 2.6f * u, center = pt(o, u, 90f, 62f))
             }
         }
     }
 }
 
 /**
- * One warning-sign card (Stitch 07): white surface, pictogram top-left,
+ * One warning-sign card (Stitch 07): scheme surface (plum-night safe),
+ * pictogram top-left,
  * speaker top-right, plain label below in the chosen language only.
  * The whole card is one target; the speaker is its own 48dp target.
  */
@@ -345,14 +350,13 @@ fun DangerSignCell(
 ) {
     val label = if (hindi) sign.labelHindi else sign.labelEnglish
     Surface(
-        modifier = modifier.clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        shape = RoundedCornerShape(20.dp),
-        color = SurfaceWhite,
+        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+        shape = RoundedCornerShape(BloomRadii.row),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 0.dp,
+        shadowElevation = BloomElevation.flat,
     ) {
-        Column(Modifier.padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 18.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 DangerPictogram(sign, modifier = Modifier.size(56.dp))
                 Spacer(Modifier.weight(1f))
@@ -360,7 +364,7 @@ fun DangerSignCell(
                     RowListenButton(onListen, contentDescription = "Listen: $label")
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 label,
                 style = MaterialTheme.typography.titleMedium,

@@ -290,8 +290,8 @@ fun TimelineScreen(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
         OfflineLine(
             text = env.primary(
-                "कैलेंडर में तभी, जब आप बटन दबाएँ",
-                "Bloom stays offline · Goes to your calendar only when you tap the button"
+                "रिकॉर्ड इसी फ़ोन में रहते हैं। कैलेंडर में तभी, जब आप बटन दबाएँ।",
+                "Records stay on this phone. Calendar only when you tap the button."
             )
         )
         Spacer(Modifier.height(28.dp))

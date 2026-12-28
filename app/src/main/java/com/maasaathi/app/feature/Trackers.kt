@@ -34,7 +34,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.data.ContractionEvent
@@ -220,7 +222,9 @@ fun MovementScreen(env: AppEnv) {
         if (notice.isNotEmpty()) {
             Text(notice, style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 10.dp))
+                modifier = Modifier.padding(top = 10.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                })
         }
         Spacer(Modifier.height(18.dp))
 
@@ -308,7 +312,7 @@ fun MovementScreen(env: AppEnv) {
                         }
                         TrackerNotifications.cancelKicks(env.context)
                         currentId = 0
-                        notice = env.primary("सहेज लिया गया ✓", "Saved ✓")
+                        notice = env.primary("सहेज लिया गया", "Saved")
                     }
                 },
                 modifier = Modifier.weight(1f)
@@ -412,7 +416,7 @@ fun MovementScreen(env: AppEnv) {
                 TextButton(
                     onClick = { confirmReset = false },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text(env.primary("रहने दें", "Cancel")) }
+                ) { Text(env.primary("रद्द करें", "Cancel")) }
             }
         )
     }
@@ -442,7 +446,7 @@ fun MovementScreen(env: AppEnv) {
                     }
                 }
                 showManual = false
-                notice = env.primary("सहेज लिया गया ✓", "Saved ✓")
+                notice = env.primary("सहेज लिया गया", "Saved")
             },
             onDelete = existing?.let { record ->
                 {
@@ -456,6 +460,7 @@ fun MovementScreen(env: AppEnv) {
 
 @Composable
 private fun KickRing(env: AppEnv, count: Int) {
+    val scheme = MaterialTheme.colorScheme
     val fraction = KickLogic.progressFraction(count)
     val description = env.primary(
         "लक्ष्य ${KickLogic.GOAL} में से $count हलचल",
@@ -468,14 +473,14 @@ private fun KickRing(env: AppEnv, count: Int) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 13f
             drawArc(
-                color = Color(0xFFF6DCE2), startAngle = -90f, sweepAngle = 360f,
+                color = scheme.primaryContainer, startAngle = -90f, sweepAngle = 360f,
                 useCenter = false,
                 topLeft = Offset(stroke / 2, stroke / 2),
                 size = Size(size.width - stroke, size.height - stroke),
                 style = Stroke(width = stroke)
             )
             drawArc(
-                color = Color(0xFF8E3B52), startAngle = -90f, sweepAngle = 360f * fraction,
+                color = scheme.primary, startAngle = -90f, sweepAngle = 360f * fraction,
                 useCenter = false,
                 topLeft = Offset(stroke / 2, stroke / 2),
                 size = Size(size.width - stroke, size.height - stroke),
@@ -606,7 +611,7 @@ private fun ManualKickDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(env.primary("रहने दें", "Cancel"))
+                Text(env.primary("रद्द करें", "Cancel"))
             }
         }
     )
@@ -703,7 +708,9 @@ fun ContractionScreen(env: AppEnv) {
         if (notice.isNotEmpty()) {
             Text(notice, style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 10.dp))
+                modifier = Modifier.padding(top = 10.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                })
         }
         Spacer(Modifier.height(18.dp))
 
@@ -817,7 +824,7 @@ fun ContractionScreen(env: AppEnv) {
                     }
                     TrackerNotifications.cancelContractions(env.context)
                     sessionId = 0
-                    notice = env.primary("सत्र सहेज लिया गया ✓", "Session saved ✓")
+                    notice = env.primary("सत्र सहेज लिया गया", "Session saved")
                 },
                 modifier = Modifier.weight(1f)
             )
@@ -924,7 +931,7 @@ fun ContractionScreen(env: AppEnv) {
                 TextButton(
                     onClick = { deleteEventId = null },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text(env.primary("रहने दें", "Cancel")) }
+                ) { Text(env.primary("रद्द करें", "Cancel")) }
             }
         )
     }
@@ -957,7 +964,7 @@ fun ContractionScreen(env: AppEnv) {
                 TextButton(
                     onClick = { deleteSessionId = null },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text(env.primary("रहने दें", "Cancel")) }
+                ) { Text(env.primary("रद्द करें", "Cancel")) }
             }
         )
     }
@@ -970,7 +977,8 @@ fun ContractionScreen(env: AppEnv) {
  */
 @Composable
 private fun BreathingRing(env: AppEnv, contracting: Boolean, phaseSec: Long) {
-    val reducedMotion = env.profile.reducedMotion
+    val reducedMotion = com.maasaathi.app.ui.components.rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
     val fraction = (phaseSec % 60) / 60f
     val wobble = if (reducedMotion) 0f
     else 0.03f * sin(phaseSec * 2f * PI.toFloat() / 8f)
@@ -990,7 +998,7 @@ private fun BreathingRing(env: AppEnv, contracting: Boolean, phaseSec: Long) {
             val centre = Offset(size.width / 2, size.height / 2)
             val maxR = size.minDimension / 2 - 8f
             drawCircle(
-                color = if (contracting) Color(0xFFF6DCE2) else Color(0xFFDCE5D8),
+                color = if (contracting) scheme.primaryContainer else scheme.secondaryContainer,
                 radius = maxR * (0.86f + wobble),
                 center = centre
             )
@@ -1010,7 +1018,9 @@ private fun BreathingRing(env: AppEnv, contracting: Boolean, phaseSec: Long) {
         Text(
             ContractionLogic.formatTimer(phaseSec),
             style = MaterialTheme.typography.titleLarge,
-            color = Color.White
+            // onPrimary/onSecondary: white fails on the lightened
+            // plum-night primary/secondary.
+            color = if (contracting) scheme.onPrimary else scheme.onSecondary
         )
     }
 }
@@ -1024,6 +1034,7 @@ private fun ContractionChart(env: AppEnv, events: List<ContractionEvent>, nowMs:
         "पिछले $shown दर्द का चार्ट। सबसे लंबा दर्द ${bars.maxOfOrNull { it.durationSec } ?: 0} सेकंड।",
         "Chart of the last $shown contractions. Longest contraction ${bars.maxOfOrNull { it.durationSec } ?: 0} seconds."
     )
+    val scheme = MaterialTheme.colorScheme
     Canvas(
         Modifier.fillMaxWidth().height(170.dp).padding(top = 10.dp)
             .semantics { contentDescription = summary }
@@ -1036,7 +1047,7 @@ private fun ContractionChart(env: AppEnv, events: List<ContractionEvent>, nowMs:
             val restH = (bar.restSec / yMax * size.height).toFloat()
             if (restH > 0f) {
                 drawRoundRect(
-                    color = Color(0xFFDCE5D8),
+                    color = scheme.secondaryContainer,
                     topLeft = Offset(x, size.height - durationH - restH),
                     size = Size(barW, restH),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2, barW / 2)
@@ -1044,14 +1055,14 @@ private fun ContractionChart(env: AppEnv, events: List<ContractionEvent>, nowMs:
             }
             if (durationH > 0f) {
                 drawRoundRect(
-                    color = Color(0xFF8E3B52),
+                    color = scheme.primary,
                     topLeft = Offset(x, size.height - durationH),
                     size = Size(barW, durationH),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2, barW / 2)
                 )
             } else if (bar.totalSec == 0L) {
                 drawRoundRect(
-                    color = Color(0xFFF6DCE2),
+                    color = scheme.primaryContainer,
                     topLeft = Offset(x, size.height - 4f),
                     size = Size(barW, 4f),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f)
@@ -1147,10 +1158,12 @@ fun HealthLogsScreen(env: AppEnv) {
             modifier = Modifier.fillMaxWidth()
         )
         if (saved) {
-            Text(env.primary("सहेज लिया गया ✓", "Saved ✓"),
+            Text(env.primary("सहेज लिया गया", "Saved"),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 12.dp))
+                modifier = Modifier.padding(top = 12.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                })
         }
         Spacer(Modifier.height(20.dp))
         Text(env.primary("पुराने रिकॉर्ड", "Past records"),
@@ -1249,10 +1262,12 @@ fun SymptomLogScreen(env: AppEnv) {
             modifier = Modifier.fillMaxWidth()
         )
         if (saved) {
-            Text(env.primary("सहेज लिया गया ✓", "Saved ✓"),
+            Text(env.primary("सहेज लिया गया", "Saved"),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 12.dp))
+                modifier = Modifier.padding(top = 12.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                })
         }
         Spacer(Modifier.height(20.dp))
         Text(env.primary("पुराने रिकॉर्ड", "Past records"),

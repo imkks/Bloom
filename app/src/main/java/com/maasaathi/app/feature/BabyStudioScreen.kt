@@ -539,8 +539,8 @@ private fun ActualSizeStage(env: AppEnv, week: Int, imperial: Boolean) {
         Spacer(Modifier.height(12.dp))
         Text(
             env.primary(
-                "यह आपके फ़ोन की स्क्रीन घनत्व के अनुसार लगभग वास्तविक आकार दिखाता है। अंतिम चित्र बाद में यहाँ जोड़ा जाएगा।",
-                "Scaled to your phone's reported screen DPI as an approximate real-size guide. Final artwork slots in here.",
+                "यह आपके फ़ोन की स्क्रीन के अनुसार लगभग वास्तविक आकार दिखाता है।",
+                "About real size, scaled to your phone's screen.",
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant,

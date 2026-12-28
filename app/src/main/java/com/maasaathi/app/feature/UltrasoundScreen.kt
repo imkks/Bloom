@@ -316,7 +316,7 @@ fun UltrasoundScreen(env: AppEnv) {
             )
             if (saved) {
                 Text(
-                    env.primary("सहेज लिया गया ✓", "Saved ✓"),
+                    env.primary("सहेज लिया गया", "Saved"),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 12.dp),
@@ -419,9 +419,7 @@ fun UltrasoundScreen(env: AppEnv) {
             ) {
                 StatusPill(
                     env.primary(info.windowHi, info.windowEn),
-                    tone = listOf(
-                        PillTone.Sage, PillTone.Blush, PillTone.Apricot, PillTone.Neutral,
-                    )[index % 4],
+                    tone = PillTone.Neutral,
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(

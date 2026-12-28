@@ -178,12 +178,11 @@ fun QuickTipsScreen(env: AppEnv) {
         Spacer(Modifier.height(16.dp))
         tips.forEach { tip ->
             val tone = when (tip.theme) {
+                // Blush = baby only; sage/apricot keep their meanings.
                 QuickTipTheme.YourBaby -> PillTone.Blush
-                QuickTipTheme.DidYouKnow -> PillTone.Apricot
-                QuickTipTheme.Activity, QuickTipTheme.Nutrition -> PillTone.Sage
                 else -> PillTone.Neutral
             }
-            BloomCard(corner = 26) {
+            BloomCard(corner = 24) {
                 StatusPill(env.primary(tip.theme.labelHi, tip.theme.labelEn), tone = tone)
                 Spacer(Modifier.height(10.dp))
                 Text(env.primary(tip.textHi, tip.textEn), style = MaterialTheme.typography.bodyLarge)
@@ -533,7 +532,7 @@ fun PracticalGuidesScreen(env: AppEnv) {
                 BloomCard(
                     color = if (open) MaterialTheme.colorScheme.surfaceContainerLow
                     else MaterialTheme.colorScheme.surfaceContainerLowest,
-                    corner = 26,
+                    corner = 24,
                     onClick = { openArticleId = if (open) "" else art.id },
                 ) {
                     if (open && art.image.isNotBlank()) {
@@ -571,7 +570,7 @@ fun PracticalGuidesScreen(env: AppEnv) {
                             ) {
                                 StatusPill(cat.title, tone = PillTone.Neutral)
                                 if (isSaved) {
-                                    StatusPill(env.primary("सहेजा ♥", "Saved ♥"), tone = PillTone.Sage)
+                                    StatusPill(env.primary("सहेजा", "Saved"), tone = PillTone.Sage)
                                 }
                             }
                             Spacer(Modifier.height(6.dp))

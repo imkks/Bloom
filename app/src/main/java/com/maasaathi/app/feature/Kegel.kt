@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -274,6 +275,7 @@ private fun Last14DaysChart(env: AppEnv, stats: List<KegelStatistics>) {
         "पिछले 14 दिन का चार्ट। कुल ${days.sumOf { it.second } / 60} मिनट।",
         "Chart of the last 14 days. ${days.sumOf { it.second } / 60} minutes in total."
     )
+    val scheme = MaterialTheme.colorScheme
     Text(env.primary("पिछले 14 दिन", "Last 14 days"),
         style = MaterialTheme.typography.titleMedium)
     Canvas(
@@ -285,7 +287,7 @@ private fun Last14DaysChart(env: AppEnv, stats: List<KegelStatistics>) {
         days.forEachIndexed { i, (_, sec) ->
             val h = (sec.toFloat() / maxSec) * (size.height - 8f)
             drawRoundRect(
-                color = if (sec > 0) Color(0xFF5F7161) else Color(0xFFDCE5D8),
+                color = if (sec > 0) scheme.secondary else scheme.secondaryContainer,
                 topLeft = Offset(i * slot + (slot - barW) / 2, size.height - maxOf(h, 4f)),
                 size = androidx.compose.ui.geometry.Size(barW, maxOf(h, 4f)),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2, barW / 2)
@@ -321,7 +323,7 @@ private fun KegelLevels(
         Spacer(Modifier.height(14.dp))
         for (lvl in 1..KegelLogic.LEVELS) {
             val status = when (KegelLogic.levelStatus(lvl, trainings)) {
-                KegelLogic.LevelStatus.COMPLETE -> env.primary("पूरा हुआ ✓", "Complete ✓")
+                KegelLogic.LevelStatus.COMPLETE -> env.primary("पूरा हुआ", "Complete")
                 KegelLogic.LevelStatus.IN_PROGRESS -> env.primary("चल रहा है", "In progress")
                 KegelLogic.LevelStatus.NOT_STARTED -> env.primary("शुरू नहीं हुआ", "Not started")
             }
@@ -368,7 +370,7 @@ private fun KegelDays(
         for (d in 1..KegelLogic.daysInLevel(level)) {
             val workout = KegelLogic.day(level, d)
             val marks = buildList {
-                if (d in doneDays) add(env.primary("किया हुआ ✓", "done ✓"))
+                if (d in doneDays) add(env.primary("किया हुआ", "done"))
                 if (level == currentLevel && d == currentDay)
                     add(env.primary("आज का दिन", "current day"))
             }.joinToString(" · ")
@@ -466,7 +468,7 @@ private fun KegelPlayer(
         KegelLogic.PhaseKind.PULSES ->
             if (state.pulseSqueezing) env.primary("कसें", "Squeeze")
             else env.primary("छोड़ें", "Relax")
-        KegelLogic.PhaseKind.FINISHED -> env.primary("हो गया ✓", "Finished ✓")
+        KegelLogic.PhaseKind.FINISHED -> env.primary("हो गया", "Finished")
     }
     val phaseDetail = when (state.phase.kind) {
         KegelLogic.PhaseKind.SQUEEZE, KegelLogic.PhaseKind.RELAX ->
@@ -614,7 +616,8 @@ private fun BreathingOrb(
     label: String,
     remainingSec: Long
 ) {
-    val reducedMotion = env.profile.reducedMotion
+    val reducedMotion = com.maasaathi.app.ui.components.rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
     val progress = state.phaseProgress
     val squeezeAmount = when (state.phase.kind) {
         KegelLogic.PhaseKind.SQUEEZE -> progress
@@ -626,11 +629,10 @@ private fun BreathingOrb(
             else 0.25f + 0.15f * sin(progress * 2f * PI.toFloat() * 2f)
         KegelLogic.PhaseKind.FINISHED -> 0.4f
     }.coerceIn(0f, 1f)
-    val orbColor: Color = when (state.phase.kind) {
-        KegelLogic.PhaseKind.SQUEEZE, KegelLogic.PhaseKind.PULSES -> MaterialTheme.colorScheme.primary
-        KegelLogic.PhaseKind.FINISHED -> MaterialTheme.colorScheme.secondary
-        else -> MaterialTheme.colorScheme.secondary
-    }
+    val squeezing = state.phase.kind == KegelLogic.PhaseKind.SQUEEZE ||
+        state.phase.kind == KegelLogic.PhaseKind.PULSES
+    val orbColor: Color = if (squeezing) scheme.primary else scheme.secondary
+    val onOrbColor: Color = if (squeezing) scheme.onPrimary else scheme.onSecondary
     val description = env.primary(
         "$label, $remainingSec सेकंड बाकी",
         "$label, $remainingSec seconds left"
@@ -644,7 +646,7 @@ private fun BreathingOrb(
             val maxR = size.minDimension / 2 - 14f
             // Soft halo (static when reduced motion).
             drawCircle(
-                color = Color(0xFFF6DCE2),
+                color = scheme.primaryContainer,
                 radius = maxR * (0.92f - 0.10f * squeezeAmount),
                 center = centre
             )
@@ -661,7 +663,7 @@ private fun BreathingOrb(
             )
             // True phase-progress arc.
             drawArc(
-                color = Color(0xFF8E3B52),
+                color = scheme.primary,
                 startAngle = -90f,
                 sweepAngle = 360f * progress,
                 useCenter = false,
@@ -674,10 +676,14 @@ private fun BreathingOrb(
             Text(
                 "$remainingSec",
                 style = MaterialTheme.typography.displayMedium,
-                color = Color.White
+                color = onOrbColor
             )
         } else {
-            Text("✓", style = MaterialTheme.typography.displayMedium, color = Color.White)
+            Icon(
+                com.maasaathi.app.ui.components.BloomIcons.Check,
+                contentDescription = null, tint = onOrbColor,
+                modifier = Modifier.size(56.dp),
+            )
         }
     }
 }

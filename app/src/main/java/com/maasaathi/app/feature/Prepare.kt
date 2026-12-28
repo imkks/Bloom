@@ -672,7 +672,7 @@ fun HospitalBagScreen(env: AppEnv) {
             }
             section.items.forEach { tpl ->
                 val added = tpl.key in existingKeys
-                BloomCard(corner = 22) {
+                BloomCard(corner = 24) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(env.primary(tpl.labelHi, tpl.labelEn), style = MaterialTheme.typography.bodyLarge)
@@ -686,7 +686,7 @@ fun HospitalBagScreen(env: AppEnv) {
                         }
                         Spacer(Modifier.width(8.dp))
                         if (added) {
-                            StatusPill(env.primary("जुड़ा ✓", "Added ✓"), tone = PillTone.Sage)
+                            StatusPill(env.primary("जुड़ा", "Added"), tone = PillTone.Sage)
                         } else {
                             BloomOutlinedButton(
                                 text = env.primary("+ जोड़ें", "+ Add"),
@@ -797,7 +797,7 @@ fun HospitalBagScreen(env: AppEnv) {
                 visibleItems.forEach { item ->
                     val tpl = hospitalBagTemplateByKey(item.templateKey)
                     val displayLabel = if (tpl != null) env.primary(tpl.labelHi, tpl.labelEn) else item.label
-                    BloomCard(corner = 22) {
+                    BloomCard(corner = 24) {
                         ChecklistRow(
                             labelHindi = displayLabel + if (item.optional)
                                 " (" + env.primary("वैकल्पिक", "optional") + ")" else "",

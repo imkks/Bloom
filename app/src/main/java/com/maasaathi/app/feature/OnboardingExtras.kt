@@ -301,8 +301,8 @@ fun AboutDisclaimerScreen(env: AppEnv) {
             BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
                 Text(
                     env.primary(
-                        "गोपनीयता, शर्तें, चिकित्सा जानकारी — शुरुआत में स्वीकृत ✓",
-                        "Privacy, terms, medical information — accepted at the start ✓",
+                        "गोपनीयता, शर्तें, चिकित्सा जानकारी — शुरुआत में स्वीकृत",
+                        "Privacy, terms, medical information — accepted at the start",
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                 )

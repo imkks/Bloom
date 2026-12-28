@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.SizeLens
 import com.maasaathi.app.content.supportedLanguages
@@ -116,13 +120,13 @@ fun SettingsScreen(env: AppEnv) {
                 "सब कुछ पहले से मौजूद था — कुछ नया नहीं जोड़ा गया ($skipped दोहराए रिकॉर्ड छोड़े गए)।",
                 "Everything was already here — nothing new was added ($skipped duplicates skipped)."
             )
-            env.hindi -> "जानकारी वापस आ गई ✓ $added रिकॉर्ड जोड़े गए" +
+            env.hindi -> "जानकारी वापस आ गई $added रिकॉर्ड जोड़े गए" +
                 (if (detail.isNotEmpty()) " ($detail)" else "") +
                 (if (result.bumpPhotosWritten > 0)
                     ", ${result.bumpPhotosWritten} फ़ोटो" else "") +
                 (if (skipped > 0) "; $skipped दोहराए रिकॉर्ड छोड़े गए" else "") +
                 "। आयात से पहले की जानकारी का बैकअप अपने आप सहेज लिया गया है।"
-            else -> "Data restored ✓ $added records added" +
+            else -> "Data restored $added records added" +
                 (if (detail.isNotEmpty()) " ($detail)" else "") +
                 (if (result.bumpPhotosWritten > 0)
                     ", ${result.bumpPhotosWritten} photos" else "") +
@@ -159,7 +163,7 @@ fun SettingsScreen(env: AppEnv) {
                     env.context.contentResolver.openOutputStream(uri)?.use {
                         it.write(json.toByteArray(Charsets.UTF_8))
                     }
-                    message = env.primary("बैकअप सहेज लिया गया ✓", "Backup saved ✓")
+                    message = env.primary("बैकअप सहेज लिया गया", "Backup saved")
                 } catch (e: Exception) {
                     message = env.primary("बैकअप नहीं बन पाया। फिर कोशिश करें।",
                         "Backup failed. Please try again.")
@@ -422,7 +426,7 @@ fun SettingsScreen(env: AppEnv) {
                         localHealthDay = localDay.trim(), country = country.trim(),
                         emergencyNumber = emergencyNumber.trim())
                 }
-                message = env.primary("सहेज लिया गया ✓", "Saved ✓")
+                message = env.primary("सहेज लिया गया", "Saved")
             },
             modifier = Modifier.fillMaxWidth()
         )
@@ -455,8 +459,8 @@ fun SettingsScreen(env: AppEnv) {
         )
         Text(
             env.primary(
-                "⚠ सादा पाठ, कोई पासवर्ड नहीं। सुरक्षित जगह रखें।",
-                "⚠ Plain text, no password. Keep it somewhere safe."
+                "सादा पाठ, कोई पासवर्ड नहीं। सुरक्षित जगह रखें।",
+                "Plain text, no password. Keep it somewhere safe."
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error
@@ -546,7 +550,9 @@ fun SettingsScreen(env: AppEnv) {
         if (message.isNotEmpty()) {
             Text(message, style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 12.dp))
+                modifier = Modifier.padding(top = 12.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                })
         }
         Spacer(Modifier.height(20.dp))
         // Lane D: partner page, doctor summary, about/disclaimer.
@@ -651,7 +657,7 @@ fun SettingsScreen(env: AppEnv) {
             onConfirmHash = { hash ->
                 showSetPin = false
                 env.updateProfile { it.copy(appLockEnabled = true, appLockPinHash = hash) }
-                message = env.primary("गोपनीयता पिन चालू हो गया ✓", "Privacy PIN lock enabled ✓")
+                message = env.primary("गोपनीयता पिन चालू हो गया", "Privacy PIN lock enabled")
             },
         )
     }
@@ -687,7 +693,7 @@ fun SettingsScreen(env: AppEnv) {
             },
             dismissButton = {
                 TextButton(onClick = { showDelete = false }) {
-                    Text(env.primary("नहीं", "No"))
+                    Text(env.primary("जानकारी रखें", "Keep my data"))
                 }
             }
         )
@@ -700,7 +706,13 @@ private fun SettingSwitch(
     checked: Boolean, onChange: (Boolean) -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        Modifier.fillMaxWidth()
+            .toggleable(
+                value = checked,
+                role = androidx.compose.ui.semantics.Role.Switch,
+                onValueChange = onChange,
+            )
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -708,6 +720,6 @@ private fun SettingSwitch(
             Text(env.primary(subHi, subEn), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

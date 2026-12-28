@@ -602,7 +602,7 @@ fun VisitFormScreen(env: AppEnv) {
         )
         if (saved) {
             Text(
-                env.primary("सहेज लिया गया ✓", "Saved ✓"),
+                env.primary("सहेज लिया गया", "Saved"),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(top = 12.dp),
@@ -873,7 +873,7 @@ fun QuestionsScreen(env: AppEnv) {
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         if (alreadyAdded) {
-                            StatusPill(env.primary("सूची में जुड़ा ✓", "Added ✓"), tone = PillTone.Sage)
+                            StatusPill(env.primary("सूची में जुड़ा", "Added"), tone = PillTone.Sage)
                         } else {
                             BloomOutlinedButton(
                                 text = env.primary("+ मेरे सवालों में जोड़ें", "+ Add to my questions"),

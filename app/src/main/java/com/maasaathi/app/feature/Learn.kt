@@ -409,7 +409,7 @@ fun LearnScreen(env: AppEnv) {
                         val isDone = w < currentWeek
                         Surface(
                             onClick = { env.openWeek(w) },
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = when {
                                 isCurrent -> MaterialTheme.colorScheme.tertiaryContainer
                                 isDone -> MaterialTheme.colorScheme.secondaryContainer
@@ -427,7 +427,18 @@ fun LearnScreen(env: AppEnv) {
                             ),
                             modifier = Modifier.size(width = 72.dp, height = 64.dp)
                                 .semantics {
-                                    contentDescription = env.primary("सप्ताह $w", "Week $w")
+                                    contentDescription = env.primary(
+                                        "सप्ताह $w" + when {
+                                            isCurrent -> ", यह सप्ताह"
+                                            isDone -> ", बीता हुआ"
+                                            else -> ""
+                                        },
+                                        "Week $w" + when {
+                                            isCurrent -> ", this week"
+                                            isDone -> ", done"
+                                            else -> ""
+                                        },
+                                    )
                                 },
                         ) {
                             Column(
@@ -440,11 +451,7 @@ fun LearnScreen(env: AppEnv) {
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                                 Text(
-                                    when {
-                                        isCurrent -> "● $w"
-                                        isDone -> "✓ $w"
-                                        else -> "$w"
-                                    },
+                                    "$w",
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                             }
@@ -617,10 +624,10 @@ fun WeekGuideScreen(env: AppEnv, week: Int) {
             FruitSizeCard(env, size)
             Spacer(Modifier.height(8.dp))
         }
-        GuideSection(env, "आपका शरीर", "Your body", guide.bodyHi, guide.bodyEn, PillTone.Blush)
+        GuideSection(env, "आपका शरीर", "Your body", guide.bodyHi, guide.bodyEn, PillTone.Neutral)
         GuideSection(env, "पोषण और आराम", "Nourish and rest", guide.nutritionHi, guide.nutritionEn, PillTone.Neutral)
-        GuideSection(env, "इस सप्ताह का काम", "Care action this week", guide.careActionHi, guide.careActionEn, PillTone.Apricot)
-        GuideSection(env, "अपनी दाई या डॉक्टर से पूछें", "Ask your midwife or doctor", guide.questionHi, guide.questionEn, PillTone.Blush)
+        GuideSection(env, "इस सप्ताह का काम", "Care action this week", guide.careActionHi, guide.careActionEn, PillTone.Neutral)
+        GuideSection(env, "अपनी दाई या डॉक्टर से पूछें", "Ask your midwife or doctor", guide.questionHi, guide.questionEn, PillTone.Neutral)
         GuideSection(env, "आपके साथी के लिए", "A note for your birth partner", guide.familyTaskHi, guide.familyTaskEn, PillTone.Neutral)
         if (!extras?.twins.isNullOrBlank()) {
             GuideSection(
@@ -639,11 +646,11 @@ fun WeekGuideScreen(env: AppEnv, week: Int) {
                 "Recommended tests & analyses",
                 extras!!.analyses,
                 extras.analyses,
-                PillTone.Sage,
+                PillTone.Neutral,
             )
         }
         Spacer(Modifier.height(16.dp))
-        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 26) {
+        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BloomMediaImage(
                     relativePath = devMonthPath,

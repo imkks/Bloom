@@ -29,7 +29,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.data.HealthLog
@@ -180,7 +182,7 @@ fun WeightScreen(env: AppEnv) {
                             env.updateProfile {
                                 it.copy(momPreWeightKg = pre, momHeightM = height?.div(100.0))
                             }
-                            env.primary("सहेज लिया गया ✓", "Saved ✓")
+                            env.primary("सहेज लिया गया", "Saved")
                         }
                     }
                 },
@@ -307,7 +309,7 @@ fun WeightScreen(env: AppEnv) {
                                 )
                             }
                             recordWeight = ""
-                            env.primary("सहेज लिया गया ✓", "Saved ✓")
+                            env.primary("सहेज लिया गया", "Saved")
                         }
                     }
                 },
@@ -327,7 +329,9 @@ fun WeightScreen(env: AppEnv) {
                 message,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 12.dp)
+                modifier = Modifier.padding(top = 12.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                }
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -406,7 +410,7 @@ fun WeightScreen(env: AppEnv) {
                 TextButton(
                     onClick = { deleteTarget = null },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text(env.primary("रहने दें", "Cancel")) }
+                ) { Text(env.primary("रद्द करें", "Cancel")) }
             }
         )
     }
@@ -444,6 +448,7 @@ private fun WeightChart(
         "Weight chart: usual range ${fmtW(bandMin)} to ${fmtW(bandMax)} from week 0 to 42. ${points.size} records."
     )
 
+    val scheme = MaterialTheme.colorScheme
     Text(env.primary("चार्ट — सामान्य सीमा और आपके रिकॉर्ड", "Chart — usual range and your records"),
         style = MaterialTheme.typography.titleMedium)
     Canvas(
@@ -465,7 +470,7 @@ private fun WeightChart(
             }
             close()
         }
-        drawPath(band, color = Color(0xFFDCE5D8))
+        drawPath(band, color = scheme.secondaryContainer)
         // Band edges.
         val upper = Path().apply {
             table.forEachIndexed { week, b ->
@@ -479,11 +484,11 @@ private fun WeightChart(
                 if (week == 0) moveTo(px, py) else lineTo(px, py)
             }
         }
-        drawPath(upper, color = Color(0xFF5F7161), style = Stroke(width = 2.5f))
-        drawPath(lower, color = Color(0xFF5F7161), style = Stroke(width = 2.5f))
+        drawPath(upper, color = scheme.secondary, style = Stroke(width = 2.5f))
+        drawPath(lower, color = scheme.secondary, style = Stroke(width = 2.5f))
         // Pre-pregnancy baseline.
         drawLine(
-            color = Color(0xFF5F7161).copy(alpha = 0.5f),
+            color = scheme.secondary.copy(alpha = 0.5f),
             start = Offset(0f, y(preKg)), end = Offset(size.width, y(preKg)),
             strokeWidth = 2f
         )
@@ -494,11 +499,11 @@ private fun WeightChart(
                     if (i == 0) moveTo(x(week), y(kg)) else lineTo(x(week), y(kg))
                 }
             }
-            drawPath(line, color = Color(0xFF8E3B52), style = Stroke(width = 4f))
+            drawPath(line, color = scheme.primary, style = Stroke(width = 4f))
         }
         points.forEach { (week, kg) ->
-            drawCircle(color = Color(0xFF8E3B52), radius = 7f, center = Offset(x(week), y(kg)))
-            drawCircle(color = androidx.compose.ui.graphics.Color.White, radius = 3f,
+            drawCircle(color = scheme.primary, radius = 7f, center = Offset(x(week), y(kg)))
+            drawCircle(color = scheme.surfaceContainerLowest, radius = 3f,
                 center = Offset(x(week), y(kg)))
         }
     }

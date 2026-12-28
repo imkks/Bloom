@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -117,6 +121,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Edge-to-edge is enforced at targetSdk 35; opt in explicitly and
+        // let the shell apply status/navigation/IME insets (see MaaApp).
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         requestRoute(intent)
         setContent { MaaApp(routeRequest.value) }
@@ -346,7 +353,7 @@ fun MaaApp(routeRequest: Pair<String, Long>? = null) {
       if (locked) {
           if (lockHelp) {
               Surface(
-                  modifier = Modifier.fillMaxSize(),
+                  modifier = Modifier.fillMaxSize().statusBarsPadding(),
                   color = MaterialTheme.colorScheme.background,
               ) { DangerScreen(lockHelpEnv) }
           } else {
@@ -367,10 +374,15 @@ fun MaaApp(routeRequest: Pair<String, Long>? = null) {
           val showBottomBar = (profile.onboarded || profile.demoMode) &&
               route !in tabRoutes && route !in NavigationModel.onboardingRoutes
           val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
+          val navBarBottom = with(density) {
+              WindowInsets.navigationBars.getBottom(density).toDp()
+          }
           Box(Modifier.fillMaxSize()) {
           Box(
-              Modifier.fillMaxSize()
-                  .padding(bottom = if (showBottomBar) 92.dp else 0.dp)
+              Modifier.fillMaxSize().statusBarsPadding().imePadding()
+                  .padding(
+                      bottom = if (showBottomBar) 92.dp + navBarBottom else 0.dp,
+                  )
           ) {
           BloomRouteTransition(
             targetState = route,

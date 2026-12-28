@@ -153,7 +153,11 @@ fun OnboardingLanguageScreen(env: AppEnv) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        OfflineLine(Modifier.align(Alignment.CenterHorizontally))
+        OfflineLine(
+            Modifier.align(Alignment.CenterHorizontally),
+            text = if (selected == "hi") "आपके रिकॉर्ड इसी फ़ोन में रहते हैं"
+            else "Your records stay on this phone",
+        )
         Spacer(Modifier.height(28.dp))
     }
 }

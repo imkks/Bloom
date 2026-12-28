@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -105,7 +106,7 @@ fun OfflineLine(
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(BloomIcons.Lock, contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(BloomSpacing.xs))
         Text(text, style = MaterialTheme.typography.bodyMedium,
@@ -148,8 +149,7 @@ fun SectionHeader(
         if (onAction != null && actionLabel.isNotEmpty()) {
             Surface(
                 modifier = Modifier.heightIn(min = BloomTargets.minimum)
-                    .bloomClickable(onClick = onAction)
-                    .semantics { contentDescription = actionLabel },
+                    .bloomClickable(onClick = onAction),
                 shape = RoundedCornerShape(BloomRadii.pill),
                 color = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.primary,
@@ -202,7 +202,7 @@ fun IconBadge(
         PillTone.Sage -> scheme.secondaryContainer to scheme.secondary
         PillTone.Blush -> scheme.primaryContainer to scheme.primary
         PillTone.Apricot -> scheme.tertiaryContainer to scheme.tertiary
-        PillTone.Neutral -> scheme.surfaceContainerLow to scheme.primary
+        PillTone.Neutral -> scheme.surfaceContainerLow to scheme.onSurfaceVariant
     }
     Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
         Surface(shape = CircleShape, color = bg, modifier = Modifier.fillMaxSize()) {}
@@ -436,8 +436,7 @@ fun HubSettingsButton(hindi: Boolean, onClick: () -> Unit) {
     val label = if (hindi) "सेटिंग" else "Settings"
     Surface(
         modifier = Modifier.heightIn(min = BloomTargets.primary)
-            .bloomClickable(onClick = onClick)
-            .semantics { contentDescription = label },
+            .bloomClickable(onClick = onClick),
         shape = RoundedCornerShape(BloomRadii.pill),
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.primary,
@@ -498,7 +497,7 @@ fun BloomBottomBar(
     val scheme = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     Row(
-        modifier.fillMaxWidth()
+        modifier.fillMaxWidth().navigationBarsPadding()
             .padding(horizontal = BloomSpacing.md, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -534,8 +533,7 @@ fun BloomBottomBar(
                             .selectable(
                                 selected = isSelected, role = Role.Tab,
                                 onClick = { onDestinationSelected(destination) },
-                            )
-                            .semantics { contentDescription = label },
+                            ),
                         shape = RoundedCornerShape(BloomRadii.pill),
                         color = pillColor,
                         contentColor = if (isSelected) scheme.onPrimary
@@ -554,6 +552,7 @@ fun BloomBottomBar(
                                 fontWeight = if (isSelected) FontWeight.Bold
                                 else FontWeight.Medium,
                                 maxLines = 1, textAlign = TextAlign.Center,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -602,6 +601,8 @@ fun MaaScaffold(
     val scheme = MaterialTheme.colorScheme
     Scaffold(
         modifier = modifier, containerColor = scheme.background,
+        // Shell owns the status inset, the bar owns the navigation inset.
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
         bottomBar = {
             BloomBottomBar(
                 selected = selected,
@@ -754,7 +755,7 @@ fun ChecklistRow(
     )
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(BloomRadii.row),
         color = containerColor,
         border = BorderStroke(1.dp, scheme.outlineVariant),
         shadowElevation = BloomElevation.flat,
@@ -929,7 +930,7 @@ fun CallRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val sub = listOf(labelEnglish, numberText)
-        .filter { it.isNotEmpty() && it != labelHindi }.joinToString(" · ")
+        .filter { it.isNotEmpty() && it != labelHindi }.joinToString(", ")
     Surface(
         modifier = modifier.fillMaxWidth().heightIn(min = 76.dp)
             .bloomClickable(onClick = onClick)
@@ -1061,8 +1062,7 @@ fun EmptyState(
 fun BloomBackButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         modifier = modifier.heightIn(min = BloomTargets.primary)
-            .bloomClickable(onClick = onClick)
-            .semantics { contentDescription = label },
+            .bloomClickable(onClick = onClick),
         shape = RoundedCornerShape(BloomRadii.pill), color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.primary,
     ) {

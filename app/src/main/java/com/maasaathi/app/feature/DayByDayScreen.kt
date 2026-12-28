@@ -227,9 +227,10 @@ fun DayByDayScreen(env: AppEnv) {
                         style = MaterialTheme.typography.headlineMedium,
                     )
                     if (isToday) {
-                        StatusPill(env.primary("आज", "Today"), tone = PillTone.Sage)
+                        // Apricot = current; sage = saved/done.
+                        StatusPill(env.primary("आज", "Today"), tone = PillTone.Apricot)
                     } else if (isSaved) {
-                        StatusPill(env.primary("सहेजा गया", "Saved"), tone = PillTone.Apricot)
+                        StatusPill(env.primary("सहेजा गया", "Saved"), tone = PillTone.Sage)
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -489,15 +490,14 @@ fun DayByDayScreen(env: AppEnv) {
             titleHindi = env.primary("आपका शरीर — इस सप्ताह", "Your body — this week"),
             subtitle = env.primary(weekGuide.bodyHi, weekGuide.bodyEn),
             icon = MaaIcons.Leaf,
-            tone = PillTone.Sage,
-            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            tone = PillTone.Neutral,
             onListen = { env.speak(weekGuide.bodyHi, weekGuide.bodyEn) },
         )
         SectionRow(
             titleHindi = env.primary("आज का सुझाव", "Tip of the day"),
             subtitle = env.primary(guide.tip.hi, guide.tip.en),
             icon = MaaIcons.Today,
-            tone = PillTone.Apricot,
+            tone = PillTone.Neutral,
             
             onListen = { env.speak(guide.tip.hi, guide.tip.en) },
         )
@@ -505,8 +505,7 @@ fun DayByDayScreen(env: AppEnv) {
             titleHindi = env.primary(guide.focus.titleHi, guide.focus.titleEn),
             subtitle = env.primary(guide.focus.bodyHi, guide.focus.bodyEn),
             icon = MaaIcons.Learn,
-            tone = PillTone.Sage,
-            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            tone = PillTone.Neutral,
             onListen = {
                 env.speak(
                     guide.focus.titleHi + "। " + guide.focus.bodyHi,
@@ -518,7 +517,7 @@ fun DayByDayScreen(env: AppEnv) {
             titleHindi = env.primary("खान-पान — इस सप्ताह", "Food and nutrition — this week"),
             subtitle = env.primary(weekGuide.nutritionHi, weekGuide.nutritionEn),
             icon = MaaIcons.Leaf,
-            tone = PillTone.Apricot,
+            tone = PillTone.Neutral,
             
             onListen = { env.speak(weekGuide.nutritionHi, weekGuide.nutritionEn) },
         )
@@ -526,8 +525,7 @@ fun DayByDayScreen(env: AppEnv) {
             titleHindi = env.primary("देखभाल का कदम — इस सप्ताह", "Care action — this week"),
             subtitle = env.primary(weekGuide.careActionHi, weekGuide.careActionEn),
             icon = MaaIcons.Prepare,
-            tone = PillTone.Blush,
-            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            tone = PillTone.Neutral,
             onListen = { env.speak(weekGuide.careActionHi, weekGuide.careActionEn) },
         )
 

@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -28,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -262,7 +266,7 @@ fun ListsScreen(env: AppEnv) {
                     val deleteLabel = env.primary("हटाएँ", "Delete")
                     TextButton(
                         onClick = { env.scope.launch { env.listsDao.delete(item) } },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .semantics { contentDescription = "$deleteLabel: $label" },
                     ) {
                         Text("$deleteLabel · $label")
@@ -297,7 +301,7 @@ fun ListsScreen(env: AppEnv) {
             val currentWeek = PregnancyMath.contentWeek(due, LocalDate.now()).coerceIn(4, 40)
             var todoWeek by rememberSaveable { mutableIntStateOf(currentWeek) }
             val weekItems = weeklyTodosForWeek(todoWeek)
-            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 26) {
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         env.primary("सप्ताह $todoWeek के सुझाए काम", "Week $todoWeek suggested tasks"),
@@ -306,12 +310,35 @@ fun ListsScreen(env: AppEnv) {
                     )
                     TextButton(
                         onClick = { if (todoWeek > 4) todoWeek -= 1 },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text("←") }
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics {
+                                contentDescription = env.primary(
+                                    "पिछला सप्ताह", "Previous week",
+                                )
+                            },
+                    ) {
+                        Icon(
+                            com.maasaathi.app.ui.components.BloomIcons.ChevronRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
+                                .graphicsLayer { rotationZ = 180f },
+                        )
+                    }
                     TextButton(
                         onClick = { if (todoWeek < 40) todoWeek += 1 },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text("→") }
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics {
+                                contentDescription = env.primary(
+                                    "अगला सप्ताह", "Next week",
+                                )
+                            },
+                    ) {
+                        Icon(
+                            com.maasaathi.app.ui.components.BloomIcons.ChevronRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 weekItems.forEach { wt ->
@@ -326,7 +353,7 @@ fun ListsScreen(env: AppEnv) {
                             modifier = Modifier.weight(1f),
                         )
                         if (added) {
-                            StatusPill(env.primary("जुड़ा ✓", "Added"), tone = PillTone.Sage)
+                            StatusPill(env.primary("जुड़ा", "Added"), tone = PillTone.Sage)
                         } else {
                             TextButton(
                                 onClick = {
@@ -417,7 +444,7 @@ fun ListsScreen(env: AppEnv) {
                             modifier = Modifier.weight(1f),
                         )
                         if (added) {
-                            StatusPill(env.primary("जुड़ा ✓", "Added"), tone = PillTone.Sage)
+                            StatusPill(env.primary("जुड़ा", "Added"), tone = PillTone.Sage)
                         } else {
                             TextButton(
                                 onClick = {
