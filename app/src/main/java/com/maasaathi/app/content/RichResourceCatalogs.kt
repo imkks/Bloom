@@ -7,8 +7,8 @@ import com.maasaathi.app.data.JsonValue
 /**
  * Pure-Kotlin loaders & models for Bloom's enriched offline JSON catalogs
  * under `app/src/main/assets/data/`:
- *  - `week_media_extras.json` (weeks 1..42 fetal/belly/2D/3D/fruit image paths + twins + analyses)
- *  - `daily_articles.json`    (days 1..294 unique daily articles + hero image + daily to-do)
+ *  - `week_media_extras.json` (weeks 1..42 fetal/belly/2D/fruit image paths + twins + analyses)
+ *  - `daily_articles.json`    (days 1..294 unique daily articles + weekly hero image + daily to-do)
  *  - `practical_guides.json`  (7 categories, 51 practical pregnancy guides + hero image)
  *  - `meal_plan_25d.json`     (25-day x 5-meal = 125 international recipes + dish photos)
  *
@@ -19,13 +19,12 @@ data class WeekMediaExtras(
     val week: Int,
     /** Core tier path, e.g. `weeks/week_20.webp`. */
     val fetalImage: String,
-    /** CDN tier path, e.g. `belly/belly19.webp`. */
+    /** CDN tier path, e.g. `v2/belly/belly20.webp`. */
     val bellyImage: String,
     /** Core tier path, e.g. `ultrasound_2d/uzi2d_week19.webp`. */
     val us2dImage: String,
-    /** Core tier path, e.g. `ultrasound_3d/uzi3d_week19.webp`. */
-    val us3dImage: String,
-    /** CDN tier path, e.g. `baby_size/grapefruit.webp`. */
+    /** Core tier path, e.g. `ultrasound_2d/uzi2d_week19.webp`. */
+    /** CDN tier path, e.g. `v2/fruit/grapefruit.webp`. */
     val babySizeImage: String,
     val twins: String,
     val analyses: String,
@@ -35,7 +34,7 @@ data class DailyArticle(
     val day: Int,
     val title: String,
     val body: String,
-    /** CDN tier path, e.g. `days/day100.webp`. */
+    /** CDN tier path, e.g. `v2/heroes/week15.webp`. */
     val image: String,
     val todo: String,
     val todoWeek: Int,
@@ -45,7 +44,7 @@ data class PracticalGuideArticle(
     val id: String,
     val title: String,
     val body: String,
-    /** CDN tier path, e.g. `guide/yoga.webp` or `days/day76.webp`. */
+    /** CDN tier path, e.g. `v2/guides/yoga.webp`. */
     val image: String,
 )
 
@@ -62,7 +61,7 @@ data class MealPlan25Recipe(
     val slot: Int,
     val meal: String,
     val title: String,
-    /** CDN tier path, e.g. `meal_plan/mp_bf_01.webp`. */
+    /** CDN tier path, e.g. `v2/meals/day01.webp`. */
     val image: String,
     val minutes: Int,
     val servings: Int,
@@ -98,7 +97,6 @@ object RichResourceCatalogs {
                 fetalImage = obj.str("fetal"),
                 bellyImage = obj.str("belly"),
                 us2dImage = obj.str("us2d"),
-                us3dImage = obj.str("us3d"),
                 babySizeImage = obj.str("babySize"),
                 twins = obj.str("twins"),
                 analyses = obj.str("analyses"),
@@ -221,63 +219,47 @@ object RichResourceCatalogs {
         return list
     }
 
-    /** Core-tier monthly development illustration for a pregnancy week (1..42 -> months 1..9). */
-    fun developmentMonthAsset(week: Int): String {
-        val month = when {
-            week <= 4 -> 1
-            week <= 8 -> 2
-            week <= 13 -> 3
-            week <= 17 -> 4
-            week <= 21 -> 5
-            week <= 26 -> 6
-            week <= 30 -> 7
-            week <= 35 -> 8
-            else -> 9
-        }
-        return "development/dev_month_$month.webp"
-    }
-
     /** CDN-tier fruit photo path mapped to Bloom's exact FruitSize weeks (4..42). */
     fun fruitPhotoAssetForWeek(week: Int): String? = when (week) {
-        4 -> "baby_size/poppy_seed.webp"
-        5 -> "baby_size/sesame_seed.webp"
-        6 -> "baby_size/rice_seed.webp"
-        7 -> "baby_size/blueberry.webp"
-        8 -> "baby_size/raspberry.webp"
-        9 -> "baby_size/cherry.webp"
-        10 -> "baby_size/strawberry.webp"
-        11 -> "baby_size/figs.webp"
-        12 -> "baby_size/lime.webp"
-        13 -> "baby_size/peach.webp"
-        14 -> "baby_size/plum.webp"
-        15 -> "baby_size/apple.webp"
-        16 -> "baby_size/avocado.webp"
-        17 -> "baby_size/orange.webp"
-        18 -> "baby_size/pomegranate.webp"
-        19 -> "baby_size/pomegranate.webp"
-        20 -> "baby_size/corn.webp"
-        21 -> "baby_size/grapefruit.webp"
-        22 -> "baby_size/zuchini.webp"
-        23 -> "baby_size/mango.webp"
-        24 -> "baby_size/papaya.webp"
-        25 -> "baby_size/pomelo.webp"
-        26 -> "baby_size/eggplant.webp"
-        27 -> "baby_size/cauliflower.webp"
-        28 -> "baby_size/nutmeg_pumpkin.webp"
-        29 -> "baby_size/nutmeg_pumpkin.webp"
-        30 -> "baby_size/banana.webp"
-        31 -> "baby_size/coconut.webp"
-        32 -> "baby_size/broccoli.webp"
-        33 -> "baby_size/pineapple.webp"
-        34 -> "baby_size/cantaloupe.webp"
-        35 -> "baby_size/melon_torpeda.webp"
-        36 -> "baby_size/chinese_cabbage.webp"
-        37 -> "baby_size/coconut.webp"
-        38 -> "baby_size/cabbage.webp"
-        39 -> "baby_size/pumpkin.webp"
-        40 -> "baby_size/watermelon.webp"
-        41 -> "baby_size/jackfruit.webp"
-        42 -> "baby_size/durian.webp"
+        4 -> "v2/fruit/poppy_seed.webp"
+        5 -> "v2/fruit/sesame_seed.webp"
+        6 -> "v2/fruit/rice_seed.webp"
+        7 -> "v2/fruit/blueberry.webp"
+        8 -> "v2/fruit/raspberry.webp"
+        9 -> "v2/fruit/cherry.webp"
+        10 -> "v2/fruit/strawberry.webp"
+        11 -> "v2/fruit/figs.webp"
+        12 -> "v2/fruit/lime.webp"
+        13 -> "v2/fruit/peach.webp"
+        14 -> "v2/fruit/plum.webp"
+        15 -> "v2/fruit/apple.webp"
+        16 -> "v2/fruit/avocado.webp"
+        17 -> "v2/fruit/orange.webp"
+        18 -> "v2/fruit/pomegranate.webp"
+        19 -> "v2/fruit/pomegranate.webp"
+        20 -> "v2/fruit/corn.webp"
+        21 -> "v2/fruit/grapefruit.webp"
+        22 -> "v2/fruit/zuchini.webp"
+        23 -> "v2/fruit/mango.webp"
+        24 -> "v2/fruit/papaya.webp"
+        25 -> "v2/fruit/pomelo.webp"
+        26 -> "v2/fruit/eggplant.webp"
+        27 -> "v2/fruit/cauliflower.webp"
+        28 -> "v2/fruit/nutmeg_pumpkin.webp"
+        29 -> "v2/fruit/nutmeg_pumpkin.webp"
+        30 -> "v2/fruit/banana.webp"
+        31 -> "v2/fruit/coconut.webp"
+        32 -> "v2/fruit/broccoli.webp"
+        33 -> "v2/fruit/pineapple.webp"
+        34 -> "v2/fruit/cantaloupe.webp"
+        35 -> "v2/fruit/melon_torpeda.webp"
+        36 -> "v2/fruit/chinese_cabbage.webp"
+        37 -> "v2/fruit/coconut.webp"
+        38 -> "v2/fruit/cabbage.webp"
+        39 -> "v2/fruit/pumpkin.webp"
+        40 -> "v2/fruit/watermelon.webp"
+        41 -> "v2/fruit/jackfruit.webp"
+        42 -> "v2/fruit/durian.webp"
         else -> null
     }
 

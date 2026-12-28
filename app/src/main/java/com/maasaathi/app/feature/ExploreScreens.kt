@@ -338,7 +338,7 @@ fun IllustratedGuidesScreen(env: AppEnv) {
     val steps = guideStepsFor(deck)
     // Both deck illustrations download ahead, so switching decks is instant.
     LaunchedEffect(Unit) {
-        BloomMedia.prefetch(env.context, listOf("days/day209.webp", "days/day233.webp"))
+        BloomMedia.prefetch(env.context, listOf("v2/guides/labour-prep.webp", "v2/guides/partner-support.webp"))
     }
 
     Column(
@@ -366,7 +366,7 @@ fun IllustratedGuidesScreen(env: AppEnv) {
         // would imply a position they do not show, so steps stay numbered.
         BloomMediaImage(
             relativePath = if (deck == GuideDeckKind.LabourPositions)
-                "days/day209.webp" else "days/day233.webp",
+                "v2/guides/labour-prep.webp" else "v2/guides/partner-support.webp",
             tier = MediaTier.Cdn,
             contentDescription = env.primary(deck.titleHi, deck.titleEn),
             contentScale = ContentScale.Crop,

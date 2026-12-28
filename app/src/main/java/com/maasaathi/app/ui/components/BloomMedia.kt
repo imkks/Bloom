@@ -43,11 +43,11 @@ import kotlin.math.sin
  * Unified local-first media loader backed by APK core assets + Cloudflare R2 CDN.
  *
  *  - [MediaTier.Core] -> bundled in `app/src/main/assets/media/core/<relPath>`
- *      weeks/, ultrasound_2d/, ultrasound_3d/, development/, flags/
+ *      weeks/, ultrasound_2d/, flags/
  *  - [MediaTier.Cdn]  -> downloaded once from [CDN_BASE_URL] (Cloudflare R2
  *      `bloom-media`), then served from the on-device disk cache so viewed
- *      and prefetched images work offline. days/, guide/, belly/,
- *      baby_size/, meal_plan/
+ *      and prefetched images work offline. v2/heroes/, v2/belly/, v2/fruit/,
+ *      v2/meals/, v2/guides/
  *
  * Hardening (policy in [BloomMediaPolicy], unit-tested): validated catalog
  * paths only, in-flight request coalescing, at most
@@ -72,9 +72,11 @@ enum class MediaTier(val assetPrefix: String) {
 }
 
 object BloomMedia {
-    const val CDN_BASE_URL: String = "https://bloom-media.evertraillabs.in/v1"
+    const val CDN_BASE_URL: String = "https://bloom-media.evertraillabs.in"
 
-    private const val DISK_CACHE_DIR = "bloom_cdn"
+    // Versioned: v2 image set lives here; any poisoned/partial entries an
+    // earlier build cached under bloom_cdn are abandoned to OS eviction.
+    private const val DISK_CACHE_DIR = "bloom_cdn_v2"
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 15_000
     private const val MAX_REDIRECTS = 3
@@ -120,6 +122,7 @@ object BloomMedia {
         tier: MediaTier,
         relativePath: String,
         maxDimensionPx: Int = 960,
+        forceRetry: Boolean = false,
     ): Bitmap? {
         val clean = BloomMediaPolicy.normalizeRelativePath(relativePath) ?: return null
         val key = cacheKey(tier, clean, maxDimensionPx)
@@ -129,7 +132,7 @@ object BloomMedia {
             val decoded = when (tier) {
                 MediaTier.Core ->
                     decodeSampledFromAssets(context, assetPath(tier, clean), maxDimensionPx)
-                MediaTier.Cdn -> loadCdnBitmap(context, clean, maxDimensionPx)
+                MediaTier.Cdn -> loadCdnBitmap(context, clean, maxDimensionPx, forceRetry)
             }
             if (decoded != null) {
                 memoryCache.put(key, decoded)
@@ -160,8 +163,9 @@ object BloomMedia {
         context: Context,
         cleanPath: String,
         maxDimensionPx: Int,
+        forceRetry: Boolean = false,
     ): Bitmap? {
-        val file = ensureDownloaded(context, cleanPath) ?: return null
+        val file = ensureDownloaded(context, cleanPath, forceRetry) ?: return null
         decodeSampledFromFile(file, maxDimensionPx)?.let { return it }
         // Downloaded/cached bytes do not decode (e.g. an HTML error page
         // that slipped past content-type): drop the entry and negative-cache
@@ -175,17 +179,18 @@ object BloomMedia {
      * Returns the cached file for [cleanPath], downloading it once if
      * needed. Concurrent callers for the same path join one download.
      */
-    private suspend fun ensureDownloaded(context: Context, cleanPath: String): File? {
+    private suspend fun ensureDownloaded(context: Context, cleanPath: String, forceRetry: Boolean = false): File? {
         val target = diskCacheFile(context, cleanPath) ?: return null
         sweepOrphanTmpOnce(context)
         if (target.isFile && target.length() > 0L) {
             touch(target)
             return target
         }
-        if (BloomMediaPolicy.isNegativeCacheFresh(
+        if (!forceRetry && BloomMediaPolicy.isNegativeCacheFresh(
                 negativeCache[cleanPath], System.currentTimeMillis(),
             )
         ) return null
+        if (forceRetry) negativeCache.remove(cleanPath)
 
         val deferred = inFlight.computeIfAbsent(cleanPath) { path ->
             prefetchScope.async {
@@ -457,6 +462,19 @@ fun BloomMediaImage(
         if (bitmap == null) {
             bitmap = BloomMedia.loadBitmap(context, tier, relativePath, maxDimensionPx)
             loaded = true
+            // One failed download must not pin the fallback all session
+            // (device report 2026-12-28: Today hero never appeared).
+            // Retry on the policy schedule, bypassing the negative cache;
+            // fallback stays visible meanwhile, image swaps in on success.
+            if (bitmap == null && tier == MediaTier.Cdn) {
+                for (delayMs in BloomMediaPolicy.VISIBLE_RETRY_DELAYS_MS) {
+                    kotlinx.coroutines.delay(delayMs)
+                    bitmap = BloomMedia.loadBitmap(
+                        context, tier, relativePath, maxDimensionPx, forceRetry = true,
+                    )
+                    if (bitmap != null) break
+                }
+            }
         }
     }
 

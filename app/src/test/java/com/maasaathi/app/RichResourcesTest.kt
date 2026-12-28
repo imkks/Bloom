@@ -36,7 +36,6 @@ class RichResourcesTest {
         weeks.forEach { w ->
             assertAssetExists("core", w.fetalImage)
             assertAssetExists("core", w.us2dImage)
-            assertAssetExists("core", w.us3dImage)
             if (cdnDirExists) {
                 assertAssetExists("cdn", w.bellyImage)
                 assertAssetExists("cdn", w.babySizeImage)
@@ -46,7 +45,6 @@ class RichResourcesTest {
         val wk20 = weeks.first { it.week == 20 }
         assertTrue(wk20.fetalImage.isNotBlank())
         assertTrue(wk20.us2dImage.isNotBlank())
-        assertTrue(wk20.us3dImage.isNotBlank())
         assertTrue(wk20.twins.isNotBlank())
         assertTrue(wk20.analyses.isNotBlank())
     }
@@ -94,17 +92,11 @@ class RichResourcesTest {
     }
 
     @Test
-    fun developmentMonthsFruitsAndOriginFlags_resolveOnDisk() {
-        for (w in 1..42) {
-            assertAssetExists("core", RichResourceCatalogs.developmentMonthAsset(w))
-        }
-        val cdnDirExists = File(assetsRoot(), "media/cdn").isDirectory
-        if (cdnDirExists) {
-            for (w in 4..42) {
-                val fruitPath = RichResourceCatalogs.fruitPhotoAssetForWeek(w)
-                assertNotNull("Week $w should map to a fruit photo", fruitPath)
-                assertAssetExists("cdn", fruitPath!!)
-            }
+    fun fruitsAndOriginFlags_resolve() {
+        for (w in 4..42) {
+            val fruitPath = RichResourceCatalogs.fruitPhotoAssetForWeek(w)
+            assertNotNull("Week $w should map to a fruit image", fruitPath)
+            assertTrue(fruitPath!!.startsWith("v2/fruit/"))
         }
         val bnJson = File(assetsRoot(), "data/baby_names.json").readText(Charsets.UTF_8)
         val names = BabyNamesCatalog.parseBabyNamesJson(bnJson)
@@ -119,12 +111,12 @@ class RichResourcesTest {
     @Test
     fun cloudflareCdnUrls_areConfiguredAndWellFormed() {
         assertEquals(
-            "https://bloom-media.evertraillabs.in/v1/days/day1.webp",
-            com.maasaathi.app.ui.components.BloomMedia.remoteUrl("days/day1.webp"),
+            "https://bloom-media.evertraillabs.in/v2/heroes/week01.webp",
+            com.maasaathi.app.ui.components.BloomMedia.remoteUrl("v2/heroes/week01.webp"),
         )
         assertEquals(
-            "https://bloom-media.evertraillabs.in/v1/meal_plan/mp_bf_01.webp",
-            com.maasaathi.app.ui.components.BloomMedia.remoteUrl("/meal_plan/mp_bf_01.webp"),
+            "https://bloom-media.evertraillabs.in/v2/meals/day01.webp",
+            com.maasaathi.app.ui.components.BloomMedia.remoteUrl("/v2/meals/day01.webp"),
         )
     }
 }

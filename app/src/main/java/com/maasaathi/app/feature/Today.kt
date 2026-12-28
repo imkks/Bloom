@@ -32,9 +32,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.LIST_KIND_TODO
+import com.maasaathi.app.content.FruitSize
 import com.maasaathi.app.content.RichResourceCatalogs
 import com.maasaathi.app.content.SizeLens
 import com.maasaathi.app.content.dailyCardForDate
@@ -63,6 +67,7 @@ import com.maasaathi.app.ui.components.BloomHeroVisual
 import com.maasaathi.app.ui.components.BloomMedia
 import com.maasaathi.app.ui.components.BloomMediaPolicy
 import com.maasaathi.app.ui.components.BloomMediaImage
+import com.maasaathi.app.ui.components.BloomMediaPlaceholder
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomRing
 import com.maasaathi.app.ui.components.IconBadge
@@ -187,7 +192,7 @@ private fun TodayActivePregnancyBody(
     val topTodoAdded = topTodo != null && todoItems.any { it.templateKey == topTodo.key }
     val quickTips = quickTipsForWeek(contentWeek)
 
-    // Auto-download ahead: tomorrow's day image + current/next week belly
+    // Auto-download ahead: this/next week hero + current/next week belly
     // and baby-size images land in cache before they are shown. Only from
     // a real due date in active tracking — never a guessed week, never in
     // paused/loss (this body does not run there) or demo mode.
@@ -245,7 +250,7 @@ private fun TodayActivePregnancyBody(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 BloomMediaImage(
-                    relativePath = "days/day$dayOfPregnancy.webp",
+                    relativePath = "v2/heroes/week${contentWeek.toString().padStart(2, '0')}.webp",
                     tier = MediaTier.Cdn,
                     contentDescription = env.primary(
                         "आज के शिशु का चित्र, सप्ताह $displayWeek",
@@ -258,7 +263,7 @@ private fun TodayActivePregnancyBody(
                         // Offline before first download: bundled week image,
                         // then the drawn hero. Never a blank hole.
                         BloomMediaImage(
-                            relativePath = "weeks/week_$contentWeek.webp",
+                            relativePath = "weeks/week_${contentWeek.coerceIn(2, 42)}.webp", // bundled renders start at week 2
                             tier = MediaTier.Core,
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
@@ -331,15 +336,25 @@ private fun TodayActivePregnancyBody(
                 },
                 weightLabel(fruitSize, env.profile.weightUnit == "lb"),
             ).joinToString(", ")
-            Text(phrase, style = MaterialTheme.typography.titleLarge)
-            if (dims.isNotEmpty()) {
-                Text(
-                    (if (env.hindi) "लगभग " else "About ") + dims,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SizeImageHolder(env = env, fruitSize = fruitSize, lens = lens)
+                Column(Modifier.weight(1f)) {
+                    Text(phrase, style = MaterialTheme.typography.titleLarge)
+                    if (dims.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            (if (env.hindi) "लगभग " else "About ") + dims,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SizeLens.entries.forEach { option ->
                     FilterChip(
@@ -847,6 +862,62 @@ private fun QuickShortcutChip(
             )
             Spacer(Modifier.width(6.dp))
             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+        }
+    }
+}
+
+/**
+ * Fixed-size image holder for the Today size section — always present so
+ * switching Fruit/Sweets/Animals never makes the layout jump. Fruit lens
+ * shows this week's fruit illustration (CDN v2/fruit, prefetched above);
+ * Sweets/Animals have no image set, so they get the designed petal
+ * placeholder with the lens icon + label — no fake imagery.
+ */
+@Composable
+private fun SizeImageHolder(env: AppEnv, fruitSize: FruitSize, lens: SizeLens) {
+    val description = when (lens) {
+        SizeLens.Fruit -> env.primary(
+            "सप्ताह ${fruitSize.week} के आकार का फल चित्र: ${fruitSize.fruitHi}",
+            "Week ${fruitSize.week} size illustration: ${fruitSize.fruitEn}",
+        )
+        SizeLens.Sweet -> env.primary("मिठाई आकार तुलना", "Sweets size comparison")
+        SizeLens.Animal -> env.primary("नन्हा जीव आकार तुलना", "Animals size comparison")
+    }
+    Surface(
+        modifier = Modifier.size(132.dp)
+            .semantics { contentDescription = description },
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        if (lens == SizeLens.Fruit) {
+            BloomMediaImage(
+                relativePath = RichResourceCatalogs
+                    .fruitPhotoAssetForWeek(fruitSize.week).orEmpty(),
+                tier = MediaTier.Cdn,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                maxDimensionPx = 480,
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)),
+            )
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                BloomMediaPlaceholder(Modifier.fillMaxSize())
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = if (lens == SizeLens.Sweet) MaaIcons.Meal
+                        else MaaIcons.Leaf,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        env.primary(lens.labelHi, lens.labelEn),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

@@ -148,7 +148,7 @@ fun UltrasoundScreen(env: AppEnv) {
             Spacer(Modifier.height(20.dp))
         }
 
-        // ---- Weekly 2D / 3D Ultrasound Reference Viewer --------------------
+        // ---- Weekly 2D Ultrasound Reference Viewer --------------------
         UltrasoundReferenceGallery(env, today)
         Spacer(Modifier.height(20.dp))
 
@@ -613,9 +613,8 @@ private fun UltrasoundReferenceGallery(env: AppEnv, today: LocalDate) {
     val due = env.profile.dueDate
     val initialWeek = due?.let { PregnancyMath.contentWeek(it, today).coerceIn(4, 40) } ?: 20
     var refWeek by rememberSaveable { mutableIntStateOf(initialWeek) }
-    var show3d by rememberSaveable { mutableStateOf(false) }
     val extras = RichResourceCatalogs.weekExtrasFor(env.context, refWeek)
-    val imagePath = if (show3d) extras?.us3dImage.orEmpty() else extras?.us2dImage.orEmpty()
+    val imagePath = extras?.us2dImage.orEmpty()
 
     BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
         StatusPill(
@@ -623,21 +622,6 @@ private fun UltrasoundReferenceGallery(env: AppEnv, today: LocalDate) {
             tone = PillTone.Blush,
         )
         Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = !show3d,
-                onClick = { show3d = false },
-                label = { Text(env.primary("2D स्कैन", "2D scan")) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            )
-            FilterChip(
-                selected = show3d,
-                onClick = { show3d = true },
-                label = { Text(env.primary("3D स्कैन", "3D scan")) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = Color(0xFF0E0E10),
@@ -647,8 +631,8 @@ private fun UltrasoundReferenceGallery(env: AppEnv, today: LocalDate) {
                 relativePath = imagePath,
                 tier = MediaTier.Core,
                 contentDescription = env.primary(
-                    "सप्ताह $refWeek का ${if (show3d) "3D" else "2D"} संदर्भ अल्ट्रासाउंड",
-                    "Week $refWeek ${if (show3d) "3D" else "2D"} reference ultrasound",
+                    "सप्ताह $refWeek का संदर्भ अल्ट्रासाउंड",
+                    "Week $refWeek reference ultrasound",
                 ),
                 contentScale = ContentScale.Fit,
                 maxDimensionPx = 800,
@@ -656,10 +640,7 @@ private fun UltrasoundReferenceGallery(env: AppEnv, today: LocalDate) {
                 fallback = {
                     Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            if (show3d) env.primary(
-                                "सप्ताह $refWeek के लिए 3D संदर्भ स्कैन उपलब्ध नहीं है। 2D देखें या सप्ताह 8+ चुनें।",
-                                "3D reference scan is not available for week $refWeek. Switch to 2D or browse week 8+.",
-                            ) else env.primary(
+                            env.primary(
                                 "इस सप्ताह के लिए संदर्भ स्कैन उपलब्ध नहीं है।",
                                 "Reference scan is not available for this week.",
                             ),

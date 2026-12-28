@@ -530,7 +530,6 @@ private fun ExploreTileRow(left: ExploreTileSpec, right: ExploreTileSpec) {
 fun WeekGuideScreen(env: AppEnv, week: Int) {
     val guide = weekGuides.firstOrNull { it.week == week } ?: weekGuides.last()
     val extras = RichResourceCatalogs.weekExtrasFor(env.context, guide.week)
-    val devMonthPath = RichResourceCatalogs.developmentMonthAsset(guide.week)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
@@ -648,35 +647,6 @@ fun WeekGuideScreen(env: AppEnv, week: Int) {
                 extras.analyses,
                 PillTone.Neutral,
             )
-        }
-        Spacer(Modifier.height(16.dp))
-        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BloomMediaImage(
-                    relativePath = devMonthPath,
-                    tier = MediaTier.Core,
-                    contentDescription = env.primary("मासिक विकास दृश्य", "Monthly development view"),
-                    contentScale = ContentScale.Fit,
-                    maxDimensionPx = 320,
-                    modifier = Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)),
-                )
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        env.primary("गर्भ में शिशु की स्थिति", "Womb stage overview"),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        env.primary(
-                            "2D/3D अल्ट्रासाउंड और पेट के बदलाव देखने के लिए शिशु स्टूडियो या अल्ट्रासाउंड खोलें।",
-                            "Open Baby studio for belly progression & anatomy pins, or Ultrasound for 2D/3D reference scans.",
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
         Spacer(Modifier.height(20.dp))
         Text(

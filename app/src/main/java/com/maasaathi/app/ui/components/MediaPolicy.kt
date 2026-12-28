@@ -31,6 +31,16 @@ object BloomMediaPolicy {
     /** One prefetch call never queues more than this many paths. */
     const val MAX_PREFETCH_BATCH: Int = 16
 
+    /**
+     * Visible-image retry schedule after a failed load (ms between
+     * attempts). A single failed first download (offline at first open,
+     * slow DNS, captive portal) must not pin the designed fallback for
+     * the whole session: the composable retries on this schedule,
+     * bypassing the negative cache, so the hero appears once the
+     * network works without leaving the screen.
+     */
+    val VISIBLE_RETRY_DELAYS_MS: List<Long> = listOf(4_000L, 12_000L, 30_000L, 75_000L)
+
     /** Visible-list thumbnail prefetch window. */
     const val THUMBNAIL_PREFETCH_LIMIT: Int = 12
 
@@ -121,8 +131,8 @@ object BloomMediaPolicy {
     }
 
     /**
-     * Prefetch set for the current pregnancy moment: today's and tomorrow's
-     * day illustration plus current/next week belly and baby-size images.
+     * Prefetch set for the current pregnancy moment: this week's and next week's
+     * hero illustration plus current/next week belly and baby-size images.
      * Callers pass nulls for anything unknown (no due date, paused/loss) —
      * this never invents a day or week.
      */
@@ -135,8 +145,9 @@ object BloomMediaPolicy {
     ): List<String> {
         val paths = mutableListOf<String>()
         if (currentDay != null && currentDay in 1..294) {
-            paths += "days/day$currentDay.webp"
-            if (currentDay + 1 <= 294) paths += "days/day${currentDay + 1}.webp"
+            val week = ((currentDay - 1) / 7 + 1).coerceIn(1, 42)
+            paths += "v2/heroes/week${week.toString().padStart(2, '0')}.webp"
+            if (week < 42) paths += "v2/heroes/week${(week + 1).toString().padStart(2, '0')}.webp"
         }
         listOf(bellyCurrentWeek, bellyNextWeek, babySizeCurrentWeek, babySizeNextWeek)
             .forEach { raw -> normalizeRelativePath(raw)?.let { paths += it } }

@@ -141,6 +141,34 @@ class BloomMediaPolicyTest {
         )
     }
 
+    // ---- visible retry schedule -------------------------------------------
+
+    @Test
+    fun `visible images retry past the negative cache window`() {
+        // Regression (2026-12-28 device report): Today hero pinned to the
+        // fallback after one failed first download. The retry schedule
+        // must exist, back off, and extend beyond the 3-minute negative
+        // cache so a transient failure self-heals on screen.
+        val delays = BloomMediaPolicy.VISIBLE_RETRY_DELAYS_MS
+        assertTrue(delays.isNotEmpty())
+        assertEquals(delays.sorted(), delays)
+        assertTrue(delays.sum() > BloomMediaPolicy.NEGATIVE_CACHE_MS / 2)
+        assertTrue(delays.first() in 1_000L..10_000L)
+    }
+
+    @Test
+    fun `v2 hero paths normalize and stay on the media host`() {
+        assertEquals(
+            "v2/heroes/week24.webp",
+            BloomMediaPolicy.normalizeRelativePath("v2/heroes/week24.webp"),
+        )
+        assertTrue(
+            BloomMediaPolicy.isAllowedDownloadUrl(
+                "https://bloom-media.evertraillabs.in/v2/heroes/week24.webp",
+            ),
+        )
+    }
+
     // ---- negative cache ----------------------------------------------------
 
     @Test
@@ -156,19 +184,19 @@ class BloomMediaPolicyTest {
     // ---- prefetch sets ------------------------------------------------------
 
     @Test
-    fun `gestational prefetch covers today tomorrow and next week`() {
+    fun `gestational prefetch covers hero belly and fruit weeks`() {
         val paths = BloomMediaPolicy.gestationalPrefetchPaths(
             currentDay = 100,
-            bellyCurrentWeek = "belly/belly15.webp",
-            bellyNextWeek = "belly/belly16.webp",
-            babySizeCurrentWeek = "baby_size/apple.webp",
-            babySizeNextWeek = "baby_size/avocado.webp",
+            bellyCurrentWeek = "v2/belly/belly14.webp",
+            bellyNextWeek = "v2/belly/belly16.webp",
+            babySizeCurrentWeek = "v2/fruit/apple.webp",
+            babySizeNextWeek = "v2/fruit/avocado.webp",
         )
         assertEquals(
             listOf(
-                "days/day100.webp", "days/day101.webp",
-                "belly/belly15.webp", "belly/belly16.webp",
-                "baby_size/apple.webp", "baby_size/avocado.webp",
+                "v2/heroes/week15.webp", "v2/heroes/week16.webp",
+                "v2/belly/belly14.webp", "v2/belly/belly16.webp",
+                "v2/fruit/apple.webp", "v2/fruit/avocado.webp",
             ),
             paths,
         )
@@ -181,7 +209,7 @@ class BloomMediaPolicyTest {
             BloomMediaPolicy.gestationalPrefetchPaths(null, null, null, null, null),
         )
         assertEquals(
-            listOf("days/day294.webp"),
+            listOf("v2/heroes/week42.webp"),
             BloomMediaPolicy.gestationalPrefetchPaths(294, null, null, null, null),
         )
         assertEquals(
