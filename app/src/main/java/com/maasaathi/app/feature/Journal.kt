@@ -708,7 +708,7 @@ private fun markerColor(marker: CalendarMarker): Color {
         CalendarMarker.Symptom -> Color(0xFFB26A3B)
         CalendarMarker.Lmp -> Color(0xFF7A5C8E)
         CalendarMarker.Due -> scheme.error
-        CalendarMarker.Birth -> Color(0xFF3E7CB1)
+        CalendarMarker.Birth -> Color(0xFF2F6F6A) // teal-sage, harmonized
     }
 }
 

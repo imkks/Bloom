@@ -24,6 +24,11 @@ import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.FruitShape
 import com.maasaathi.app.content.FruitSize
 import com.maasaathi.app.content.RichResourceCatalogs
+import com.maasaathi.app.ui.theme.Blush
+import com.maasaathi.app.ui.theme.OutlineVariant
+import com.maasaathi.app.ui.theme.Plum
+import com.maasaathi.app.ui.theme.Sage
+import com.maasaathi.app.ui.theme.SurfaceWhite
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -62,15 +67,15 @@ fun FruitVisual(
                 val py = centre.y + kotlin.math.sin(angle) * ringR * 0.88f
                 val isFilled = i < filled
                 drawCircle(
-                    color = if (isFilled) Color(0xFF8E3B52) else Color(0xFFF6DCE2),
+                    color = if (isFilled) Plum else Blush,
                     radius = ringR * 0.085f,
                     center = Offset(px, py),
                 )
             }
             // Inner disc the fruit sits on.
-            drawCircle(Color(0xFFFFFFFF), radius = ringR * 0.76f, center = centre)
+            drawCircle(SurfaceWhite, radius = ringR * 0.76f, center = centre)
             drawCircle(
-                Color(0xFFE3D2D8), radius = ringR * 0.76f, center = centre,
+                OutlineVariant, radius = ringR * 0.76f, center = centre,
                 style = Stroke(width = ringR * 0.02f),
             )
         }
@@ -100,7 +105,7 @@ fun FruitVisual(
 
 private fun DrawScope.drawFruit(size: FruitSize, c: Offset, r: Float) {
     val body = Color(size.colorArgb)
-    val leaf = Color(0xFF5F7161)
+    val leaf = Sage
     val stem = Color(0xFF6B4226)
     when (size.shape) {
         FruitShape.Seed -> {

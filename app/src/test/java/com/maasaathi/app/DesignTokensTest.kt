@@ -45,6 +45,8 @@ class DesignTokensTest {
             s.onBackground to s.background,
             s.onSurface to s.surface,
             s.onSurfaceVariant to s.background,
+            s.onSurfaceVariant to s.surfaceContainerHigh,
+            s.onSurface to s.surfaceContainerLowest,
             s.primary to s.background,
             s.onPrimary to s.primary,
             s.onPrimaryContainer to s.primaryContainer,
@@ -63,6 +65,16 @@ class DesignTokensTest {
         }
         // Interactive borders clear the 3:1 non-text floor.
         assertTrue(contrast(s.outline, s.background) >= 3.0)
+    }
+
+    @Test
+    fun warmIvoryPlumPaletteLocked() {
+        // Approved 2026-12-29: assets blend into warm ivory, plum primary.
+        val s = BloomLightColorScheme
+        assertEquals(Color(0xFFFBF6EF), s.background)
+        assertEquals(Color(0xFF7C3A5E), s.primary)
+        assertEquals(Color(0xFF4A2440), s.onBackground)
+        assertEquals(Color(0xFFE9DCC8), s.surfaceContainerHigh)
     }
 
     @Test

@@ -16,6 +16,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.ui.theme.BloomIllustration
+import com.maasaathi.app.ui.theme.Blush
+import com.maasaathi.app.ui.theme.GoldBright
+import com.maasaathi.app.ui.theme.Plum
+import com.maasaathi.app.ui.theme.SurfaceWhite
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -69,7 +73,7 @@ fun BloomHeroVisual(
         )
         // Window light panel, left.
         drawRoundRect(
-            color = Color(0xFFFFFDF9),
+            color = SurfaceWhite,
             topLeft = Offset(x(0.14f), y(0.14f)),
             size = Size(x(0.26f), y(0.58f)),
             cornerRadius = CornerRadius(x(0.13f), x(0.13f)),
@@ -226,20 +230,20 @@ fun BloomHeroVisual(
         drawArc(color = hair, startAngle = 25f, sweepAngle = 110f, useCenter = false,
             topLeft = Offset(cx - x(0.024f), y(0.248f)), size = Size(x(0.048f), y(0.036f)),
             style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
-        drawCircle(color = Color(0xFFF6DCE2), radius = x(0.020f),
+        drawCircle(color = Blush, radius = x(0.020f),
             center = Offset(cx - x(0.048f), y(0.252f)))
-        drawCircle(color = Color(0xFFF6DCE2), radius = x(0.020f),
+        drawCircle(color = Blush, radius = x(0.020f),
             center = Offset(cx + x(0.048f), y(0.252f)))
 
         // Small fruit bowl on the floor, left — nourishment cue.
         drawArc(color = BloomIllustration.Vase, startAngle = 0f, sweepAngle = 180f,
             useCenter = true, topLeft = Offset(x(0.15f), y(0.86f)),
             size = Size(x(0.16f), y(0.10f)))
-        drawCircle(color = Color(0xFFE0A458), radius = x(0.032f),
+        drawCircle(color = GoldBright, radius = x(0.032f),
             center = Offset(x(0.20f), y(0.865f)))
         drawCircle(color = BloomIllustration.Leaf, radius = x(0.028f),
             center = Offset(x(0.255f), y(0.86f)))
-        drawCircle(color = Color(0xFF8E3B52), radius = x(0.024f),
+        drawCircle(color = Plum, radius = x(0.024f),
             center = Offset(x(0.228f), y(0.845f)))
     }
 }
