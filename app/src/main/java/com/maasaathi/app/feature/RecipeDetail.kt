@@ -1,6 +1,7 @@
 package com.maasaathi.app.feature
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,9 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +23,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.DietKind
 import com.maasaathi.app.content.MealKind
@@ -27,19 +34,20 @@ import com.maasaathi.app.content.timingFor
 import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
-import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.IconBadge
 import com.maasaathi.app.ui.components.ListenButton
 import com.maasaathi.app.ui.components.MaaIcons
+import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.StatusPill
 import kotlinx.coroutines.launch
 
 /**
- * Lane D: full recipe detail screen (all 58 recipes) — prep/cook time,
- * servings, tags, ingredients, steps, note, favourite, listen, share.
- * DRAFT content; general information, not a diet prescription.
+ * Full recipe detail: total time + servings + diet, listen/save up top,
+ * ingredients, steps, note, share. General information, not a diet
+ * prescription.
  */
 @Composable
 fun RecipeDetailScreen(env: AppEnv, recipeId: String) {
@@ -53,18 +61,18 @@ fun RecipeDetailScreen(env: AppEnv, recipeId: String) {
             .padding(horizontal = 22.dp)
     ) {
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
-            Spacer(Modifier.weight(1f))
-            BloomWordmark()
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(72.dp))
-        }
+        BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
         if (recipe == null) {
             Spacer(Modifier.height(24.dp))
             Text(
                 env.primary("यह व्यंजन नहीं मिला।", "Recipe not found."),
                 style = MaterialTheme.typography.bodyLarge,
+            )
+            Spacer(Modifier.height(16.dp))
+            BloomOutlinedButton(
+                text = env.primary("भोजन पर वापस", "Back to meals"),
+                onClick = { env.goBack() },
+                modifier = Modifier.fillMaxWidth(),
             )
             return@Column
         }
@@ -86,26 +94,48 @@ fun RecipeDetailScreen(env: AppEnv, recipeId: String) {
             style = MaterialTheme.typography.displaySmall,
         )
         Spacer(Modifier.height(14.dp))
+        // Generic illustration mapped by meal kind, never presented as
+        // this dish: the v2 meal set is all vegetarian thalis (egg/meat
+        // originals were adapted to paneer/besan), so it cannot imply
+        // egg or meat for a Veg recipe. Caption says so on screen.
+        BloomMediaImage(
+            relativePath = when (recipe.meal) {
+                MealKind.Breakfast -> "v2/meals/day20.webp" // millet porridge thali
+                MealKind.Lunch -> "v2/meals/day13.webp" // chole thali
+                MealKind.Dinner -> "v2/meals/day01.webp" // rajma + paneer thali
+                MealKind.Snack -> "v2/meals/day17.webp" // smoothie-bowl thali
+            },
+            tier = MediaTier.Cdn,
+            contentDescription = env.primary(
+                "भोजन का सामान्य चित्र — यह व्यंजन नहीं है",
+                "Generic meal illustration — not this dish",
+            ),
+            contentScale = ContentScale.Crop,
+            maxDimensionPx = 960,
+            modifier = Modifier.fillMaxWidth().aspectRatio(1.7f)
+                .clip(RoundedCornerShape(24.dp)),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            env.primary(
+                "चित्र केवल उदाहरण है — यह व्यंजन नहीं है।",
+                "Illustration only — not this dish.",
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusPill(
                 env.primary(
-                    "तैयारी ${timing.prepMinutes} मिनट",
-                    "Prep ${timing.prepMinutes} min",
+                    "${timing.prepMinutes + timing.cookMinutes} मिनट",
+                    "${timing.prepMinutes + timing.cookMinutes} min",
                 ), tone = PillTone.Apricot,
-            )
-            StatusPill(
-                env.primary(
-                    "पकाना ${timing.cookMinutes} मिनट",
-                    "Cook ${timing.cookMinutes} min",
-                ), tone = PillTone.Sage,
             )
             StatusPill(
                 env.primary("${recipe.serves} लोगों के लिए", "Serves ${recipe.serves}"),
                 tone = PillTone.Blush,
             )
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusPill(
                 when (meta.diet) {
                     DietKind.Veg -> env.primary("शाकाहारी", "Veg")
@@ -116,12 +146,54 @@ fun RecipeDetailScreen(env: AppEnv, recipeId: String) {
             if (meta.lowCost) {
                 StatusPill(env.primary("कम खर्च", "Low-cost"), tone = PillTone.Neutral)
             }
-            StatusPill(
-                env.primary(
-                    "तिमाही ${meta.trimesters.sorted().joinToString(", ")}",
-                    "Trimester ${meta.trimesters.sorted().joinToString(", ")}",
-                ), tone = PillTone.Neutral,
+        }
+        Spacer(Modifier.height(16.dp))
+        // Listen + Save up top, where cooking starts.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ListenButton(
+                onClick = {
+                    env.speak(
+                        recipe.titleHi + "। " + recipe.stepsHi,
+                        recipe.titleEn + ". " + recipe.stepsEn,
+                    )
+                },
+                modifier = Modifier.weight(1f),
+                labelHindi = env.primary("सुनें", "Listen"),
+                durationText = env.listenDuration(recipe.stepsHi, recipe.stepsEn),
             )
+            BloomOutlinedButton(
+                text = if (isFavourite) env.primary("सहेजा गया", "Saved")
+                else env.primary("सहेजें", "Save"),
+                icon = if (isFavourite) MaaIcons.BookmarkFilled else MaaIcons.Bookmark,
+                onClick = {
+                    env.scope.launch {
+                        if (isFavourite) env.dao.unsaveTopic(saveId)
+                        else env.dao.saveTopic(SavedTopic(saveId, System.currentTimeMillis()))
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = {
+                    val title = env.primary(recipe.titleHi, recipe.titleEn)
+                    val ingredients = (if (env.hindi) recipe.ingredientsHi else recipe.ingredientsEn)
+                        .joinToString("\n") { "• $it" }
+                    val steps = env.primary(recipe.stepsHi, recipe.stepsEn)
+                    shareText(
+                        env.context,
+                        "$title\n$ingredients\n$steps\n" +
+                            env.primary("— Bloom से साझा किया गया", "— shared from Bloom"),
+                        env.primary("व्यंजन साझा करें", "Share recipe"),
+                    )
+                },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    MaaIcons.Share,
+                    contentDescription = env.primary("साझा करें", "Share"),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
         Spacer(Modifier.height(20.dp))
         BloomCard( corner = 28) {
@@ -150,61 +222,18 @@ fun RecipeDetailScreen(env: AppEnv, recipeId: String) {
                 env.primary(recipe.stepsHi, recipe.stepsEn),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                env.primary(recipe.noteHi, recipe.noteEn),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BloomOutlinedButton(
-                text = if (isFavourite) env.primary("पसंदीदा हटाएँ", "Remove favourite")
-                else env.primary("पसंदीदा बनाएँ", "Save favourite"),
-                icon = MaaIcons.Bookmark,
-                onClick = {
-                    env.scope.launch {
-                        if (isFavourite) env.dao.unsaveTopic(saveId)
-                        else env.dao.saveTopic(SavedTopic(saveId, System.currentTimeMillis()))
-                    }
-                },
-                modifier = Modifier.weight(1f),
-            )
-            ListenButton(
-                onClick = {
-                    env.speak(
-                        recipe.titleHi + "। " + recipe.stepsHi,
-                        recipe.titleEn + ". " + recipe.stepsEn,
-                    )
-                },
-                modifier = Modifier.weight(1f),
-                labelHindi = env.primary("सुनें", "Listen"),
-            )
         }
         Spacer(Modifier.height(12.dp))
-        BloomOutlinedButton(
-            text = env.primary("व्यंजन साझा करें", "Share recipe"),
-            icon = MaaIcons.Care,
-            onClick = {
-                val title = env.primary(recipe.titleHi, recipe.titleEn)
-                val ingredients = (if (env.hindi) recipe.ingredientsHi else recipe.ingredientsEn)
-                    .joinToString("\n") { "• $it" }
-                val steps = env.primary(recipe.stepsHi, recipe.stepsEn)
-                shareText(
-                    env.context,
-                    "$title\n$ingredients\n$steps\n" +
-                        env.primary("— Bloom से साझा किया गया", "— shared from Bloom"),
-                    env.primary("व्यंजन साझा करें", "Share recipe"),
-                )
-            },
-            modifier = Modifier.fillMaxWidth(),
+        Text(
+            env.primary(recipe.noteHi, recipe.noteEn),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
         Text(
             env.primary(
-                "सामान्य जानकारी, आहार-योजना नहीं। अंडा/मांस/मछली पूरी तरह पकाएँ, सब्ज़ियाँ धोएँ।",
-                "This is general information, not a diet plan. Cook eggs, meat and fish thoroughly, and wash vegetables before use.",
+                "अंडा, मांस, मछली पूरी तरह पकाएँ, सब्ज़ियाँ धोएँ।",
+                "Cook eggs, meat and fish through; wash vegetables.",
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

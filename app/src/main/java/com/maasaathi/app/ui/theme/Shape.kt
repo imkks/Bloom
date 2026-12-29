@@ -18,7 +18,7 @@ val BloomShapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp),
     small = RoundedCornerShape(16.dp),
     medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
+    large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(36.dp),
 )
 val MaaShapes = BloomShapes
@@ -27,7 +27,7 @@ object BloomRadii {
     val control = 12.dp
     val inner = 16.dp
     val row = 24.dp
-    val card = 28.dp
+    val card = 24.dp
     val hero = 32.dp
     val arch = 160.dp
     val pill = 999.dp
@@ -44,9 +44,9 @@ object BloomRadii {
 object BloomSpacing {
     val xxs = 4.dp; val xs = 8.dp; val sm = 12.dp; val md = 16.dp
     val lg = 20.dp; val xl = 24.dp; val xxl = 32.dp; val xxxl = 40.dp
-    val gutter = 16.dp; val screenMargin = 22.dp
-    val sectionTop = 32.dp; val sectionHeaderGap = 12.dp
-    val siblingGap = 12.dp; val cardPadding = 20.dp; val blockGap = 24.dp
+    val gutter = 16.dp; val screenMargin = 20.dp
+    val sectionTop = 24.dp; val sectionHeaderGap = 8.dp
+    val siblingGap = 8.dp; val cardPadding = 16.dp; val blockGap = 20.dp
 }
 val MaaSpacing = BloomSpacing
 
@@ -59,7 +59,7 @@ object BloomElevation {
 /** Touch-target floors: 56dp primary, 48dp minimum, >=8dp between targets. */
 object BloomTargets {
     val primary = 56.dp; val minimum = 48.dp
-    val row = 64.dp; val gap = 8.dp
+    val row = 56.dp; val gap = 8.dp
 }
 val MaaTargets = BloomTargets
 

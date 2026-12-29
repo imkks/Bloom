@@ -504,7 +504,7 @@ object BackupJson {
             remindersEnabled = o.optBool("remindersEnabled") ?: current.remindersEnabled,
             anniversaryEnabled = o.optBool("anniversaryEnabled")
                 ?: current.anniversaryEnabled,
-            textScale = (o.optDouble("textScale", 0.5..3.0)
+            textScale = (o.optDouble("textScale", 0.85..1.45)
                 ?: current.textScale.toDouble()).toFloat(),
             localHealthDay = o.optStr("localHealthDay", 500) ?: current.localHealthDay,
             weightUnit = (o.optStr("weightUnit", 10) ?: current.weightUnit).let {

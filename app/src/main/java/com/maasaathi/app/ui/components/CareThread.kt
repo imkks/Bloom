@@ -177,10 +177,10 @@ fun VerticalCareThread(
     Column(modifier.clearAndSetSemantics { this.contentDescription = description }) {
         steps.forEachIndexed { index, step ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Canvas(Modifier.width(40.dp).height(60.dp)) {
+                Canvas(Modifier.width(40.dp).height(48.dp)) {
                     val cx = size.width / 2f; val cy = size.height / 2f
                     val top = if (index == 0) cy else 0f
                     val bottom = if (index == steps.lastIndex) cy else size.height
@@ -197,14 +197,14 @@ fun VerticalCareThread(
                         upcoming = scheme.outlineVariant,
                     )
                 }
-                val rowModifier = Modifier.weight(1f).padding(vertical = 4.dp)
+                val rowModifier = Modifier.weight(1f).padding(vertical = 2.dp)
                 if (step.state == KnotState.Current) {
                     Surface(
                         modifier = rowModifier,
                         shape = RoundedCornerShape(16.dp),
                         color = scheme.surfaceContainerLowest,
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.primary),
-                    ) { TimelineStepText(step, word(step.state), Modifier.padding(16.dp)) }
+                    ) { TimelineStepText(step, word(step.state), Modifier.padding(10.dp)) }
                 } else {
                     TimelineStepText(step, word(step.state), rowModifier.padding(start = 4.dp))
                 }

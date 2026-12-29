@@ -58,9 +58,10 @@ import java.time.LocalDate
 /** Inputs for the doctor/family summary (all already on-device data). */
 data class DoctorSummaryInput(
     val name: String,
-    val week: Int,
-    val trimester: Int,
-    val dueDateText: String,
+    /** Null when no due date is saved — omitted, never invented. */
+    val week: Int?,
+    val trimester: Int?,
+    val dueDateText: String?,
     val bloodGroup: String,
     val facilityName: String,
     val recentBp: List<String>,
@@ -79,9 +80,12 @@ fun doctorSummaryText(input: DoctorSummaryInput): String {
     val lines = mutableListOf<String>()
     lines += if (hi) "गर्भावस्था सारांश — Bloom" else "Pregnancy summary — Bloom"
     if (input.name.isNotBlank()) lines += (if (hi) "नाम: " else "Name: ") + input.name
-    lines += if (hi) "सप्ताह ${input.week} · तिमाही ${input.trimester}"
-    else "Week ${input.week} · Trimester ${input.trimester}"
-    lines += (if (hi) "संभावित तारीख़: " else "Due date (estimate): ") + input.dueDateText
+    if (input.week != null && input.trimester != null) {
+        lines += if (hi) "सप्ताह ${input.week} · तिमाही ${input.trimester}"
+        else "Week ${input.week} · Trimester ${input.trimester}"
+    }
+    if (input.dueDateText != null)
+        lines += (if (hi) "संभावित तारीख़: " else "Due date (estimate): ") + input.dueDateText
     if (input.bloodGroup.isNotBlank())
         lines += (if (hi) "रक्त समूह: " else "Blood group: ") + input.bloodGroup
     if (input.facilityName.isNotBlank())
@@ -104,9 +108,9 @@ fun doctorSummaryText(input: DoctorSummaryInput): String {
     section("पूछने वाले सवाल", "Questions to ask", input.questions)
     lines += ""
     lines += if (hi)
-        "यह सारांश फ़ोन में दर्ज जानकारी से बना है; यह चिकित्सा सलाह नहीं है।"
+        "Bloom नोट्स से — चिकित्सा सलाह नहीं।"
     else
-        "This summary was made from notes on the phone; it is not medical advice."
+        "From Bloom notes — not medical advice."
     return lines.joinToString("\n")
 }
 
@@ -135,14 +139,70 @@ private fun LaneHeader(env: AppEnv, titleHi: String, titleEn: String, subHi: Str
 @Composable
 fun PartnerScreen(env: AppEnv) {
     val today = LocalDate.now()
-    val due = env.profile.dueDate ?: today.plusWeeks(16)
+    // No saved date: show the add-your-date state (as Timeline does).
+    // Never invent a week or due date.
+    val due = env.profile.dueDate
+    val questions by env.dao.questions().collectAsState(initial = emptyList())
+    val openQuestions = questions.filter { !it.asked }.take(5)
+    if (due == null) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp)
+        ) {
+            LaneHeader(
+                env,
+                "साथी के लिए", "For your partner",
+                "साथी या परिवार को दिखाएँ — इसी फ़ोन पर",
+                "Show your partner or family — on this phone",
+            )
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
+                Text(
+                    env.primary(
+                        "अभी आपकी संभावित तारीख़ दर्ज नहीं है",
+                        "Your estimated due date is not saved yet",
+                    ),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    env.primary(
+                        "तारीख़ डालते ही सप्ताह और साथ देने के सुझाव यहाँ दिखेंगे।",
+                        "Add the date and the week and support ideas appear here.",
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(14.dp))
+                MaaPrimaryButton(
+                    textHindi = env.primary("तारीख़ दर्ज करें", "Add your date"),
+                    icon = MaaIcons.Calendar,
+                    onClick = { env.navigate(Route.Settings) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (openQuestions.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
+                    Text(
+                        env.primary("पूछने वाले सवाल", "Questions to ask"),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    openQuestions.forEach { q ->
+                        Text("•  ${q.text}", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(Modifier.height(4.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+        return
+    }
     val week = PregnancyMath.contentWeek(due, today)
     val guide = weekGuideFor(week)
     val size = fruitSizeForWeek(week)
     val daysLeft = PregnancyCalendar.daysLeft(PregnancyMath.lmpFromDueDate(due), today)
     val nextAnc = PregnancyMath.nextAncContact(due, today)
-    val questions by env.dao.questions().collectAsState(initial = emptyList())
-    val openQuestions = questions.filter { !it.asked }.take(5)
     val movement = weekCardsFor(week).first { it.category == CardCategory.MomMovement }
 
     Column(
@@ -214,13 +274,6 @@ fun PartnerScreen(env: AppEnv) {
             Text(env.primary(movement.bodyHi, movement.bodyEn),
                 style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(8.dp))
-            Text(
-                env.primary(
-                    "काम बाँटें · खाना देखें · बात सुनें।",
-                    "Share the housework, arrange nourishing food, and make time to listen — that is the biggest help.",
-                ),
-                style = MaterialTheme.typography.bodyLarge,
-            )
         }
         Spacer(Modifier.height(16.dp))
         SectionRow(
@@ -270,8 +323,10 @@ fun PartnerScreen(env: AppEnv) {
 @Composable
 fun DoctorSummaryScreen(env: AppEnv) {
     val today = LocalDate.now()
-    val due = env.profile.dueDate ?: today.plusWeeks(16)
-    val week = PregnancyMath.contentWeek(due, today)
+    // No saved date: week/due-date lines are left out of the summary,
+    // never filled with an invented date.
+    val due = env.profile.dueDate
+    val week = due?.let { PregnancyMath.contentWeek(it, today) }
     val healthLogs by env.dao.healthLogs().collectAsState(initial = emptyList())
     val symptoms by env.dao.symptomLogs().collectAsState(initial = emptyList())
     val visits by env.dao.visits().collectAsState(initial = emptyList())
@@ -301,7 +356,7 @@ fun DoctorSummaryScreen(env: AppEnv) {
     val nextVisit = visits.mapNotNull { it.nextDateEpochDay }
         .filter { it >= today.toEpochDay() }.minOrNull()
         ?.let { dateText(it) }
-        ?: PregnancyMath.nextAncContact(due, today)?.let { env.fmtDate(it) }
+        ?: due?.let { PregnancyMath.nextAncContact(it, today) }?.let { env.fmtDate(it) }
 
     val recentBabyHr = visits.filter { it.babyHeartRateBpm != null }.take(3).map {
         "${dateText(it.dateEpochDay)}: ${it.babyHeartRateBpm} bpm"
@@ -321,8 +376,8 @@ fun DoctorSummaryScreen(env: AppEnv) {
         DoctorSummaryInput(
             name = env.profile.name,
             week = week,
-            trimester = PregnancyCalendar.trimesterForWeek(week),
-            dueDateText = env.fmtDate(due),
+            trimester = week?.let { PregnancyCalendar.trimesterForWeek(it) },
+            dueDateText = due?.let { env.fmtDate(it) },
             bloodGroup = env.profile.bloodGroup,
             facilityName = env.profile.facilityName,
             recentBp = recentBp,
@@ -343,26 +398,39 @@ fun DoctorSummaryScreen(env: AppEnv) {
         LaneHeader(
             env,
             "डॉक्टर / परिवार के लिए सारांश", "Summary for doctor / family",
-            "जाँच या परिवार के लिए। पहले देखें, फिर साझा करें।",
-            "To show at a check-up or send to family. Preview everything first — sharing is up to you.",
+            "पहले देखें, फिर साझा करें।",
+            "Preview first — sharing is up to you.",
         )
+        if (due == null) {
+            Text(
+                env.primary(
+                    "तारीख़ दर्ज नहीं है, इसलिए सप्ताह और संभावित तारीख़ सारांश में नहीं हैं।",
+                    "No due date saved, so week and due date are left out of the summary.",
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            MaaSecondaryButton(
+                textHindi = env.primary("तारीख़ दर्ज करें", "Add your date"),
+                onClick = { env.navigate(Route.Settings) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+        }
         BloomCard( corner = 28) {
             Text(summary, style = MaterialTheme.typography.bodyLarge)
         }
         Spacer(Modifier.height(16.dp))
-        BloomCard(color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f), corner = 24) {
-            Row(verticalAlignment = Alignment.Top) {
-                IconBadge(MaaIcons.Lock, tone = PillTone.Apricot)
-                Spacer(Modifier.width(14.dp))
-                Text(
-                    env.primary(
-                        "स्वास्थ्य जानकारी है — सिर्फ़ भरोसेमंद लोगों को। Bloom कुछ नहीं भेजता; साझा आप करती हैं।",
-                        "Health information — trusted people only. Bloom sends nothing; you share.",
-                    ),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-        }
+        // One quiet line; the full warning lives in the share dialog.
+        Text(
+            env.primary(
+                "स्वास्थ्य जानकारी — सिर्फ़ भरोसेमंद लोगों को।",
+                "Health information — trusted people only.",
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(20.dp))
         MaaPrimaryButton(
             textHindi = env.primary("सारांश साझा करें", "Share summary"),

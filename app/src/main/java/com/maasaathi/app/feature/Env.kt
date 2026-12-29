@@ -22,7 +22,7 @@ import java.util.Locale
 
 enum class Route {
     OnboardingLanguage, OnboardingDate, Today, Learn, WeekGuide, TopicDetail,
-    Care, AncPlanner, VisitForm, Questions, Trackers, Movement, Contractions,
+    Care, AncPlanner, VisitForm, Questions, Movement, Contractions,
     HealthLogs, SymptomLog, Prepare, HospitalBag, EmergencyCard, Danger, Settings,
     MealPlans, BabyNames, DayByDay, Lists, Ultrasound, Timeline,
     OnboardingConsent, OnboardingNotify, Partner, ShareWeek,

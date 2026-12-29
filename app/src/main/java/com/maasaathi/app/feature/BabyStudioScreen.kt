@@ -2,7 +2,6 @@ package com.maasaathi.app.feature
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,10 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +40,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -68,11 +67,9 @@ import com.maasaathi.app.ui.components.BloomMedia
 import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomMediaPlaceholder
 import com.maasaathi.app.ui.components.BloomOutlinedButton
-import com.maasaathi.app.ui.components.BloomWordmark
-import com.maasaathi.app.ui.components.ListenButton
+import com.maasaathi.app.ui.components.ListenCircleButton
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MediaTier
-import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.StatusPill
 import java.time.LocalDate
@@ -89,8 +86,10 @@ import kotlin.math.roundToInt
 @Composable
 fun BabyStudioScreen(env: AppEnv) {
     val today = LocalDate.now()
-    val due = env.profile.dueDate ?: today.plusWeeks(16)
-    val initialWeek = PregnancyMath.contentWeek(due, today).coerceIn(4, 40)
+    val due = env.profile.dueDate
+    // No date: browse from week 12 (as Day by day) with an add-date
+    // banner — never present an invented week as the user's own.
+    val initialWeek = due?.let { PregnancyMath.contentWeek(it, today).coerceIn(4, 40) } ?: 12
     var week by rememberSaveable { mutableIntStateOf(initialWeek) }
     // 0 = Baby (fetal + anatomy POIs), 1 = Belly progression, 2 = Actual size on screen
     var studioMode by rememberSaveable { mutableIntStateOf(0) }
@@ -131,30 +130,53 @@ fun BabyStudioScreen(env: AppEnv) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
             Spacer(Modifier.weight(1f))
-            BloomWordmark()
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                onClick = { env.openWeek(week) },
-                modifier = Modifier.heightIn(min = 48.dp),
+            // Share is the filled primary, in the header — not below the fold.
+            Surface(
+                onClick = { env.navigate(Route.ShareWeek) },
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.heightIn(min = 48.dp).semantics {
+                    contentDescription = env.primary("सप्ताह का कार्ड साझा करें", "Share week card")
+                },
             ) {
-                Text(env.primary("गाइड", "Guide"))
+                Row(
+                    Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(MaaIcons.Share, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        env.primary("साझा करें", "Share"),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            env.primary("शिशु स्टूडियो · सप्ताह $week", "Baby studio · Week $week"),
+            env.primary("शिशु स्टूडियो", "Baby studio"),
             style = MaterialTheme.typography.displaySmall,
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            env.primary(
-                "हर सप्ताह विकास के 3 बिंदु · वास्तविक आकार। चित्र एक बार डाउनलोड, फिर ऑफ़लाइन।",
-                "3 development points each week · actual-size scale. Illustrations download once, then offline.",
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(14.dp))
+        if (due == null) {
+            Spacer(Modifier.height(12.dp))
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
+                Text(
+                    env.primary(
+                        "सप्ताह 12 से देख रहे हैं — अपने सप्ताह के लिए संभावित तारीख़ दें।",
+                        "Browsing from week 12 — add your due date to start at your week.",
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Spacer(Modifier.height(12.dp))
+                BloomOutlinedButton(
+                    text = env.primary("तारीख़ दें", "Add due date"),
+                    onClick = { env.navigate(Route.OnboardingDate) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
 
         // Mode toggle: Baby Anatomy vs Belly Growth vs Actual Size on Screen
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -162,36 +184,39 @@ fun BabyStudioScreen(env: AppEnv) {
                 selected = studioMode == 0,
                 onClick = { studioMode = 0 },
                 label = { Text(env.primary("शिशु", "Baby")) },
-                modifier = Modifier.weight(1f).height(52.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             )
             FilterChip(
                 selected = studioMode == 1,
                 onClick = { studioMode = 1 },
                 label = { Text(env.primary("पेट का आकार", "Belly")) },
-                modifier = Modifier.weight(1f).height(52.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             )
             FilterChip(
                 selected = studioMode == 2,
                 onClick = { studioMode = 2 },
                 label = { Text(env.primary("वास्तविक आकार", "Actual size")) },
-                modifier = Modifier.weight(1f).height(52.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             )
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
         if (studioMode == 0) {
             // Weekly fetal visual stage + 3 interactive anatomy POI pins
             val scheme = MaterialTheme.colorScheme
-            BloomCard(color = scheme.surfaceContainerLow, corner = 32) {
+            BloomCard(
+                color = scheme.surfaceContainerLow, corner = 32,
+                contentPadding = PaddingValues(12.dp),
+            ) {
                 BoxWithConstraints(
-                    Modifier.fillMaxWidth().aspectRatio(1.04f)
+                    Modifier.fillMaxWidth().aspectRatio(1.15f)
                 ) {
                     val stageW = constraints.maxWidth.toFloat()
                     val stageH = constraints.maxHeight.toFloat()
                     val fetalPath = extras?.fetalImage.orEmpty()
                     Surface(
                         shape = RoundedCornerShape(24.dp),
-                        color = Color.White,
+                        color = scheme.surfaceContainerLowest,
                         modifier = Modifier.fillMaxSize().padding(4.dp),
                     ) {
                         BloomMediaImage(
@@ -203,7 +228,7 @@ fun BabyStudioScreen(env: AppEnv) {
                             ),
                             contentScale = ContentScale.Fit,
                             maxDimensionPx = 900,
-                            modifier = Modifier.fillMaxSize().padding(12.dp),
+                            modifier = Modifier.fillMaxSize().padding(8.dp),
                             fallback = {
                                 val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 10f))
                                 Box(Modifier.fillMaxSize()) {
@@ -255,74 +280,50 @@ fun BabyStudioScreen(env: AppEnv) {
                                 },
                         ) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("${idx + 1}", style = MaterialTheme.typography.titleMedium)
+                                Text("${idx + 1}", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-
-            // Numbered POI selector row for easy thumb access / screen readers
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                points.forEachIndexed { idx, pt ->
-                    FilterChip(
-                        selected = idx == selectedPinIndex,
-                        onClick = { selectedPinIndex = idx },
-                        label = {
-                            Text(
-                                "${idx + 1}. " + env.primary(pt.titleHi, pt.titleEn),
-                                maxLines = 1,
-                            )
-                        },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
 
             if (activePoint != null) {
                 BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 28) {
-                    StatusPill(
-                        text = env.primary("विकास बिंदु ${selectedPinIndex + 1} / ${points.size}", "Point ${selectedPinIndex + 1} of ${points.size}"),
-                        tone = PillTone.Apricot,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        env.primary(activePoint.titleHi, activePoint.titleEn),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            env.primary(activePoint.titleHi, activePoint.titleEn),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ListenCircleButton(
+                            onClick = {
+                                env.speak(
+                                    "${activePoint.titleHi}। ${activePoint.bodyHi}",
+                                    "${activePoint.titleEn}. ${activePoint.bodyEn}",
+                                )
+                            },
+                            contentDescription = env.primary("सुनें", "Listen"),
+                        )
+                    }
                     Spacer(Modifier.height(6.dp))
                     Text(
                         env.primary(activePoint.bodyHi, activePoint.bodyEn),
                         style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    ListenButton(
-                        onClick = {
-                            env.speak(
-                                "${activePoint.titleHi}। ${activePoint.bodyHi}",
-                                "${activePoint.titleEn}. ${activePoint.bodyEn}",
-                            )
-                        },
-                        labelHindi = env.primary("सुनें", "Listen"),
-                        durationText = env.listenDuration(activePoint.bodyHi, activePoint.bodyEn),
                     )
                 }
             }
         } else if (studioMode == 1) {
             // Belly progression view (CDN-tier WebP)
             val scheme = MaterialTheme.colorScheme
-            BloomCard(color = scheme.surfaceContainerLow, corner = 32) {
-                StatusPill(
-                    text = env.primary("सप्ताह $week · पेट का बदलाव", "Week $week · Belly progression"),
-                    tone = PillTone.Blush,
-                )
-                Spacer(Modifier.height(12.dp))
+            BloomCard(
+                color = scheme.surfaceContainerLow, corner = 32,
+                contentPadding = PaddingValues(12.dp),
+            ) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = Color.White,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(0.92f).clip(RoundedCornerShape(24.dp)),
+                    color = scheme.surfaceContainerLowest,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1.0f).clip(RoundedCornerShape(24.dp)),
                 ) {
                     BloomMediaImage(
                         relativePath = extras?.bellyImage.orEmpty(),
@@ -339,8 +340,8 @@ fun BabyStudioScreen(env: AppEnv) {
                                 BloomMediaPlaceholder(Modifier.fillMaxSize())
                                 Text(
                                     env.primary(
-                                        "पेट का चित्र अभी उपलब्ध नहीं — ऑनलाइन होते ही डाउनलोड होगा।",
-                                        "Belly illustration not downloaded yet — it will fetch when online.",
+                                        "ऑनलाइन होते ही चित्र डाउनलोड होगा।",
+                                        "Image will download when online.",
                                     ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = scheme.onSurfaceVariant,
@@ -349,24 +350,15 @@ fun BabyStudioScreen(env: AppEnv) {
                         },
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    env.primary(
-                        "हर शरीर और गर्भावस्था अलग दिखती है — यह केवल एक सामान्य अनुमान है।",
-                        "Every body and pregnancy looks different — this is only a general illustration.",
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
-                )
             }
         } else {
             // DPI-calibrated Actual Size mode
             ActualSizeStage(env, week, imperialLen)
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // Week stepper + horizontal quick week ribbon
+        // Week stepper (prev/next; no 37-chip ribbon)
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -387,77 +379,30 @@ fun BabyStudioScreen(env: AppEnv) {
                 modifier = Modifier.heightIn(min = 48.dp),
             )
         }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            (4..40).forEach { w ->
-                FilterChip(
-                    selected = w == week,
-                    onClick = { week = w },
-                    label = { Text("$w") },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-
-        // 3-Lens Size Guide Switcher (Fruit · Sweets · Animals)
-        if (size != null) {
-            BloomCard(corner = 28) {
-                Text(
-                    env.primary("तुलना का तरीका चुनें", "Compare baby's size as"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SizeLens.entries.forEach { option ->
-                        FilterChip(
-                            selected = lens == option,
-                            onClick = { env.updateProfile { it.copy(sizeGuideLens = option.key) } },
-                            label = { Text(env.primary(option.labelHi, option.labelEn)) },
-                            modifier = Modifier.weight(1f).height(48.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                val phrase = if (env.hindi) sizeComparisonPhraseHi(size, lens)
-                else sizeComparisonPhraseEn(size, lens)
-                Text(phrase, style = MaterialTheme.typography.titleLarge)
-                val dims = listOfNotNull(
-                    lengthLabel(size, imperialLen)?.let {
-                        "$it " + if (env.hindi) lengthKindHi(size) else lengthKindEn(size)
-                    },
-                    weightLabel(size, imperialWt),
-                ).joinToString(" · ")
-                if (dims.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        (if (env.hindi) "लगभग " else "About ") + dims,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                BloomOutlinedButton(
-                    text = env.primary("सप्ताह का कार्ड साझा करें", "Share week card"),
-                    icon = MaaIcons.Share,
-                    onClick = { env.navigate(Route.ShareWeek) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
         Spacer(Modifier.height(16.dp))
-        OfflineLine(
-            text = env.primary(
-                "औसत अनुमान · हर शिशु अलग होता है · रिकॉर्ड इसी फ़ोन में",
-                "Average estimates · Every baby differs · Records stay on this phone",
-            )
-        )
-        Spacer(Modifier.height(28.dp))
+
+        // Size as one quiet line in the lens chosen on Today — no second
+        // lens selector here. Share lives in the header, above the fold.
+        if (size != null) {
+            val phrase = if (env.hindi) sizeComparisonPhraseHi(size, lens)
+            else sizeComparisonPhraseEn(size, lens)
+            Text(phrase, style = MaterialTheme.typography.titleLarge)
+            val dims = listOfNotNull(
+                lengthLabel(size, imperialLen)?.let {
+                    "$it " + if (env.hindi) lengthKindHi(size) else lengthKindEn(size)
+                },
+                weightLabel(size, imperialWt),
+            ).joinToString(" · ")
+            if (dims.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    (if (env.hindi) "लगभग " else "About ") + dims,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
 

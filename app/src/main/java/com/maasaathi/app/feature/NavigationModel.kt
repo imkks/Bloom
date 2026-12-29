@@ -27,7 +27,7 @@ object NavigationModel {
         Route.DayByDay, Route.BabyStudio, Route.FaqHub, Route.QuickTips,
         Route.IllustratedGuides, Route.PracticalGuides, Route.UniversalSearch,
         Route.ShareWeek, Route.RecipeDetail -> Route.Learn
-        Route.AncPlanner, Route.VisitForm, Route.Questions, Route.Trackers,
+        Route.AncPlanner, Route.VisitForm, Route.Questions,
         Route.Movement, Route.Contractions, Route.HealthLogs, Route.SymptomLog,
         Route.Ultrasound, Route.Timeline, Route.Kegel, Route.Weight,
         Route.Journal, Route.Bump, Route.Appointments, Route.DoctorSummary ->
@@ -38,6 +38,17 @@ object NavigationModel {
         Route.OnboardingNotify, Route.Settings, Route.Danger,
         Route.AboutDisclaimer -> null
     }
+
+    /**
+     * The one Help rule: every subpage gets the shell bottom bar with
+     * the 1-tap Help (Danger) door — Explore/Library/Meal sub-screens
+     * included, even though their own files contain no Help code.
+     * Tab roots get the same bar from MaaScaffold instead, and
+     * onboarding gets neither (consent/urgent core lives on the gate).
+     * Screens must not add a second in-screen Help button.
+     */
+    fun showsShellHelpDoor(route: Route): Boolean =
+        route !in tabRoutes && route !in onboardingRoutes
 
     /**
      * Routes an external intent (notification, widget) may open. Anything

@@ -11,28 +11,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
-import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.IconBadge
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaSecondaryButton
-import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import java.time.LocalDate
 
@@ -65,9 +56,52 @@ fun requestNotificationPermissionStub(env: AppEnv, userWantsReminders: Boolean) 
     env.updateProfile { it.copy(remindersEnabled = userWantsReminders) }
 }
 
-/** Privacy/terms + medical disclaimer text, shared by consent + About. */
+/**
+ * Privacy/terms + medical disclaimer text, shared by consent + About.
+ * [shortForm] is the consent gate: privacy in one line, the urgent medical
+ * core verbatim in meaning, and a link to the full text in About.
+ */
 @Composable
-fun DisclaimerCard(env: AppEnv) {
+fun DisclaimerCard(env: AppEnv, shortForm: Boolean = false) {
+    if (shortForm) {
+        // Consent gate, visual first: three icon rows, ~45 visible words.
+        // The full CDN sentence (IP / user-agent / file / time) lives
+        // behind "Privacy and terms" in About; the urgent medical core
+        // and draft line stay here verbatim, both languages.
+        BloomCard(corner = 28) {
+            ConsentIconRow(
+                icon = MaaIcons.Lock, tone = PillTone.Sage,
+                text = env.primary(
+                    "केवल इसी फ़ोन में। कोई खाता नहीं।",
+                    "On this phone only. No account.",
+                ),
+            )
+            Spacer(Modifier.height(16.dp))
+            ConsentIconRow(
+                icon = MaaIcons.Camera, tone = PillTone.Apricot,
+                text = env.primary(
+                    "चित्र CDN से डाउनलोड होते हैं।",
+                    "Pictures download from a CDN.",
+                ),
+            )
+            Spacer(Modifier.height(16.dp))
+            ConsentIconRow(
+                icon = MaaIcons.Warning, tone = PillTone.Blush,
+                text = env.primary(
+                    "मसौदा — चिकित्सकीय समीक्षा बाकी है। सामान्य जानकारी, इलाज या निदान नहीं। तकलीफ़, ख़ून, तेज़ दर्द या हलचल कम लगे तो इंतज़ार न करें: दाई, डॉक्टर या स्थानीय आपातकालीन सेवा से तुरंत संपर्क करें।",
+                    "Draft pending clinical review. General information, not treatment or diagnosis. For pain, bleeding, severe headache or reduced movements, do not wait: contact your midwife, doctor or local emergency services at once.",
+                ),
+            )
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                onClick = { env.navigate(Route.AboutDisclaimer) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(env.primary("गोपनीयता और शर्तें", "Privacy and terms"))
+            }
+        }
+        return
+    }
     BloomCard(corner = 28) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(MaaIcons.Lock, tone = PillTone.Sage)
@@ -80,8 +114,8 @@ fun DisclaimerCard(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
         Text(
             env.primary(
-                "मुफ़्त · कोई खाता नहीं · कोई विज्ञापन नहीं। आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं। कुछ तभी बाहर जाता है जब आप खुद साझा करें या बैकअप बनाएँ।",
-                "Free · no account · no ads. Your records stay on this phone. Illustrations download once, then work offline. Nothing leaves unless you share it or back it up yourself.",
+                "मुफ़्त · कोई खाता नहीं · कोई विज्ञापन नहीं। आपके रिकॉर्ड इसी फ़ोन में रहते हैं और कभी अपलोड नहीं होते। चित्र ज़रूरत पर CDN से डाउनलोड होकर फ़ोन में सहेजे जाते हैं; हर डाउनलोड पर CDN आपका IP पता, डिवाइस की user-agent जानकारी, माँगी गई फ़ाइल और समय देख सकता है। रिकॉर्ड तभी बाहर जाते हैं जब आप खुद साझा करें या बैकअप बनाएँ।",
+                "Free · no account · no ads. Your records stay on this phone and are never uploaded. Pictures download as needed from a CDN and are cached on the phone; each download lets the CDN see your IP address, device user-agent, the file requested and the time. Records leave only when you share them or make a backup yourself.",
             ),
             style = MaterialTheme.typography.bodyLarge,
         )
@@ -97,8 +131,8 @@ fun DisclaimerCard(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
         Text(
             env.primary(
-                "सामान्य जानकारी, इलाज या निदान नहीं। आकार और तारीख़ें अनुमान हैं। तकलीफ़, ख़ून, तेज़ दर्द या हलचल कम लगे तो इंतज़ार न करें: दाई, डॉक्टर या स्थानीय आपातकालीन सेवा से तुरंत संपर्क करें।",
-                "General information, not treatment or diagnosis. Sizes and dates are estimates. For pain, bleeding, severe headache or reduced movements, do not wait: contact your midwife, doctor or local emergency services at once.",
+                "मसौदा — चिकित्सकीय समीक्षा बाकी है। सामान्य जानकारी, इलाज या निदान नहीं। आकार और तारीख़ें अनुमान हैं। तकलीफ़, ख़ून, तेज़ दर्द या हलचल कम लगे तो इंतज़ार न करें: दाई, डॉक्टर या स्थानीय आपातकालीन सेवा से तुरंत संपर्क करें।",
+                "Draft pending clinical review. General information, not treatment or diagnosis. Sizes and dates are estimates. For pain, bleeding, severe headache or reduced movements, do not wait: contact your midwife, doctor or local emergency services at once.",
             ),
             style = MaterialTheme.typography.bodyLarge,
         )
@@ -122,10 +156,28 @@ fun DisclaimerCard(env: AppEnv) {
     }
 }
 
+
+/** One consent fact: icon + short line, no heading words. */
+@Composable
+private fun ConsentIconRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tone: PillTone,
+    text: String,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        IconBadge(icon, tone = tone)
+        Spacer(Modifier.width(14.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f).padding(top = 6.dp),
+        )
+    }
+}
+
 /** Consent gate between language choice and the date step. */
 @Composable
 fun OnboardingConsentScreen(env: AppEnv) {
-    var accepted by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
@@ -133,48 +185,19 @@ fun OnboardingConsentScreen(env: AppEnv) {
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
-            Spacer(Modifier.weight(1f))
-            BloomWordmark()
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(72.dp))
         }
         Spacer(Modifier.height(20.dp))
         Text(
             env.primary("शुरू करने से पहले", "Before we begin"),
             style = MaterialTheme.typography.displaySmall,
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            env.primary(
-                "आपकी जानकारी · आपकी सुरक्षा",
-                "Your information · your safety",
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         Spacer(Modifier.height(20.dp))
-        DisclaimerCard(env)
+        DisclaimerCard(env, shortForm = true)
         Spacer(Modifier.height(16.dp))
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                .clickable(role = Role.Checkbox) { accepted = !accepted }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(checked = accepted, onCheckedChange = { accepted = it })
-            Spacer(Modifier.width(8.dp))
-            Text(
-                env.primary(
-                    "मैंने पढ़ लिया और मैं सहमत हूँ।",
-                    "I have read this and I agree.",
-                ),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
+        // One decision, once: the agree button is the consent (its
+        // timestamp is still stored); no checkbox repeating it.
         MaaPrimaryButton(
             textHindi = env.primary("सहमत हूँ, आगे बढ़ें", "I agree, continue"),
-            enabled = accepted,
             onClick = {
                 env.updateProfile {
                     it.copy(consentAcceptedEpochMs = System.currentTimeMillis())
@@ -185,7 +208,7 @@ fun OnboardingConsentScreen(env: AppEnv) {
         )
         Spacer(Modifier.height(12.dp))
         MaaSecondaryButton(
-            textHindi = env.primary("अभी नहीं — पहले देख लूँ (डेमो)", "Not now — let me look first (demo)"),
+            textHindi = env.primary("पहले देख लूँ (डेमो)", "Look first (demo)"),
             onClick = {
                 env.updateProfile {
                     it.copy(
@@ -197,14 +220,6 @@ fun OnboardingConsentScreen(env: AppEnv) {
                 env.resetTo(Route.Today)
             },
             modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(16.dp))
-        OfflineLine(
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            text = env.primary(
-                "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
-                "Your records stay on this phone. Illustrations download once, then work offline.",
-            ),
         )
         Spacer(Modifier.height(28.dp))
     }
@@ -222,8 +237,6 @@ fun OnboardingNotifyScreen(env: AppEnv) {
             .padding(horizontal = 22.dp)
     ) {
         Spacer(Modifier.height(28.dp))
-        BloomWordmark()
-        Spacer(Modifier.height(24.dp))
         BloomCard(color = MaterialTheme.colorScheme.secondaryContainer, corner = 32) {
             IconBadge(MaaIcons.Calendar, tone = PillTone.Sage)
             Spacer(Modifier.height(14.dp))
@@ -234,8 +247,8 @@ fun OnboardingNotifyScreen(env: AppEnv) {
             Spacer(Modifier.height(10.dp))
             Text(
                 env.primary(
-                    "हफ़्ते में एक बार: नया सप्ताह, जाँच की तारीख़। सूचना गोपनीय — बाहर से कुछ पता नहीं चलता। सेटिंग में कभी भी बदलें।",
-                    "Once a week: new week, check-up dates. Discreet — nothing shows outside. Change anytime in Settings.",
+                    "हफ़्ते में एक बार: नया सप्ताह, जाँच। गोपनीय। कभी भी बदलें।",
+                    "Once a week: new week, check-ups. Discreet. Change anytime.",
                 ),
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -275,10 +288,6 @@ fun AboutDisclaimerScreen(env: AppEnv) {
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
-            Spacer(Modifier.weight(1f))
-            BloomWordmark()
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(72.dp))
         }
         Spacer(Modifier.height(16.dp))
         Text(

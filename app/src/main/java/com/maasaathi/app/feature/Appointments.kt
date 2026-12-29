@@ -45,7 +45,6 @@ import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.EmptyState
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
-import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.StatusPill
 import kotlinx.coroutines.launch
@@ -76,8 +75,8 @@ fun AppointmentsScreen(env: AppEnv) {
     ) {
         LaneBHeader(
             env, "मेरी मुलाक़ातें", "My appointments",
-            "जाँच · स्कैन · क्लास — याद के साथ",
-            "Your own check-ups, scans and classes — with a reminder if you like."
+            "जाँच · स्कैन · क्लास",
+            "Check-ups · scans · classes"
         )
 
         MaaPrimaryButton(
@@ -92,11 +91,9 @@ fun AppointmentsScreen(env: AppEnv) {
             EmptyState(
                 titleHindi = env.primary("अभी कोई मुलाक़ात नहीं", "No appointments yet"),
                 messageHindi = env.primary(
-                    "अगली जाँच या स्कैन यहाँ रखें।",
-                    "Keep your next check-up or scan date here so it is easy to remember."
+                    "अगली तारीख़ यहाँ रखें।",
+                    "Keep your next date here."
                 ),
-                actionHindi = env.primary("मुलाक़ात जोड़ें", "Add an appointment"),
-                onAction = { creating = true }
             )
         } else {
             if (upcoming.isNotEmpty()) {
@@ -121,12 +118,6 @@ fun AppointmentsScreen(env: AppEnv) {
         }
 
         Spacer(Modifier.height(8.dp))
-        OfflineLine(
-            text = env.primary(
-                "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
-                "Your records stay on this phone. Illustrations download once, then work offline."
-            )
-        )
         Spacer(Modifier.height(28.dp))
     }
 
@@ -135,7 +126,7 @@ fun AppointmentsScreen(env: AppEnv) {
             env = env,
             initial = UserAppointment(
                 title = "", dateEpochDay = today.toEpochDay(),
-                timeMinutes = 10 * 60, reminderMinutesBefore = 60
+                timeMinutes = 10 * 60, reminderMinutesBefore = 1440
             ),
             isNew = true,
             onDismiss = { creating = false }
@@ -184,7 +175,7 @@ internal fun AppointmentCard(
                     )
                 }
                 if (appointment.notes.isNotBlank()) {
-                    Text(appointment.notes, style = MaterialTheme.typography.bodyLarge)
+                    Text(appointment.notes, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -323,8 +314,8 @@ private fun AppointmentEditor(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     env.primary(
-                        "याद इसी फ़ोन से, चुने समय के आसपास। गोपनीय सूचना चालू हो तो लॉक स्क्रीन पर विवरण नहीं।",
-                        "Reminder from this phone, around your chosen time. Discreet mode hides lock-screen details."
+                        "गोपनीय सूचना चालू हो तो लॉक स्क्रीन पर विवरण नहीं।",
+                        "Discreet mode hides lock-screen details."
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

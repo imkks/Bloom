@@ -6,23 +6,39 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.maasaathi.app.content.FruitSize
@@ -41,10 +57,8 @@ import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.BloomWordmark
-import com.maasaathi.app.ui.components.FruitVisual
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
-import com.maasaathi.app.ui.components.MaaSecondaryButton
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
@@ -62,7 +76,7 @@ fun weekShareText(
     lens: SizeLens = SizeLens.Fruit,
 ): String {
     val lines = mutableListOf<String>()
-    lines += if (hindi) "सप्ताह $week 🌸" else "Week $week 🌸"
+    lines += if (hindi) "सप्ताह $week" else "Week $week"
     if (size != null) {
         lines += if (hindi) sizeComparisonPhraseHi(size, lens) else sizeComparisonPhraseEn(size, lens)
         val dims = listOfNotNull(
@@ -84,7 +98,10 @@ fun weekShareText(
 }
 
 /** Share plain text via the system share sheet (user-initiated only). */
-fun shareText(context: Context, text: String, title: String) {
+fun shareText(
+    context: Context, text: String, title: String,
+    onFailure: () -> Unit = {},
+) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)
@@ -93,7 +110,7 @@ fun shareText(context: Context, text: String, title: String) {
         context.startActivity(
             Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-    } catch (_: Exception) { }
+    } catch (_: Exception) { onFailure() }
 }
 
 /**
@@ -103,12 +120,17 @@ fun shareText(context: Context, text: String, title: String) {
  */
 fun renderWeekCardBitmap(
     week: Int, size: FruitSize?, phrase: String, dimensions: String,
-    countdown: String, weekWord: String,
+    countdown: String, weekWord: String, widthPx: Int = 1080,
 ): Bitmap {
     val w = 1080
     val h = 1350
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val bmp = Bitmap.createBitmap(
+        widthPx, widthPx * h / w, Bitmap.Config.ARGB_8888,
+    )
     val canvas = Canvas(bmp)
+    // Draw in 1080x1350 coordinates at any output size, so the
+    // on-screen preview is the shared image, just smaller.
+    canvas.scale(widthPx / w.toFloat(), widthPx / w.toFloat())
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     // Ivory background + blush arch.
@@ -163,12 +185,15 @@ fun renderWeekCardBitmap(
     canvas.drawText(countdown, cx, 1245f, paint)
     paint.textSize = 40f
     paint.color = 0xFF8A6A2F.toInt()
-    canvas.drawText("Bloom 🌸", cx, 1315f, paint)
+    canvas.drawText("Bloom", cx, 1315f, paint)
     return bmp
 }
 
 /** Render + share the week card image with a text caption. */
-fun shareWeekCardImage(context: Context, bitmap: Bitmap, caption: String, title: String) {
+fun shareWeekCardImage(
+    context: Context, bitmap: Bitmap, caption: String, title: String,
+    onFailure: () -> Unit = {},
+) {
     try {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
         val file = File(dir, "bloom-week-card.png")
@@ -187,21 +212,73 @@ fun shareWeekCardImage(context: Context, bitmap: Bitmap, caption: String, title:
         context.startActivity(
             Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-    } catch (_: Exception) { }
+    } catch (_: Exception) { onFailure() }
 }
 
 /** Share-week screen: preview the card, then share image or text. */
 @Composable
 fun ShareWeekScreen(env: AppEnv) {
     val today = LocalDate.now()
-    val due = env.profile.dueDate ?: today.plusWeeks(16)
+    // No saved date: no invented week card — add-your-date state instead.
+    val due = env.profile.dueDate
+    var shareFailed by rememberSaveable { mutableStateOf(false) }
+    if (due == null) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp)
+        ) {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
+                Spacer(Modifier.weight(1f))
+                BloomWordmark()
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(72.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                env.primary("इस सप्ताह का कार्ड साझा करें", "Share this week's card"),
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Spacer(Modifier.height(16.dp))
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
+                Text(
+                    env.primary(
+                        "अभी आपकी संभावित तारीख़ दर्ज नहीं है",
+                        "Your estimated due date is not saved yet",
+                    ),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    env.primary(
+                        "तारीख़ डालते ही सप्ताह का कार्ड यहाँ बनेगा।",
+                        "Add the date and this week's card appears here.",
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(14.dp))
+                MaaPrimaryButton(
+                    textHindi = env.primary("तारीख़ दर्ज करें", "Add your date"),
+                    icon = MaaIcons.Care,
+                    onClick = { env.navigate(Route.Settings) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+        return
+    }
     val week = PregnancyMath.contentWeek(due, today)
     val size = fruitSizeForWeek(week)
     val lmp = PregnancyMath.lmpFromDueDate(due)
     val daysLeft = PregnancyCalendar.daysLeft(lmp, today)
     val imperialLength = env.profile.lengthUnit == "in"
     val imperialWeight = env.profile.weightUnit == "lb"
-    val lens = SizeLens.fromKey(env.profile.sizeGuideLens)
+    // Lens is local to this card; it must not rewrite the profile setting.
+    var lensKey by rememberSaveable { mutableStateOf(env.profile.sizeGuideLens) }
+    val lens = SizeLens.fromKey(lensKey)
     val caption = weekShareText(week, size, daysLeft, env.hindi, imperialLength, imperialWeight, lens)
     val phrase = size?.let { if (env.hindi) sizeComparisonPhraseHi(it, lens) else sizeComparisonPhraseEn(it, lens) } ?: ""
     val dimensions = size?.let {
@@ -236,51 +313,52 @@ fun ShareWeekScreen(env: AppEnv) {
             env.primary("इस सप्ताह का कार्ड साझा करें", "Share this week's card"),
             style = MaterialTheme.typography.displaySmall,
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            env.primary(
-                "परिवार और दोस्तों के लिए। Bloom कुछ नहीं भेजता — साझा आप करती हैं।",
-                "For family and friends. Bloom sends nothing — you share.",
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         Spacer(Modifier.height(14.dp))
+        // WYSIWYG: the preview is the actual shared bitmap rendered
+        // smaller — same arch, petal ring, fruit and words.
+        val previewBitmap = remember(week, phrase, dimensions, countdown, env.hindi) {
+            renderWeekCardBitmap(
+                week = week, size = size, phrase = phrase,
+                dimensions = if (dimensions.isEmpty()) ""
+                else (if (env.hindi) "लगभग " else "About ") + dimensions,
+                countdown = countdown,
+                weekWord = env.primary("सप्ताह", "Week"),
+                widthPx = 540,
+            )
+        }
+        Image(
+            bitmap = previewBitmap.asImageBitmap(),
+            contentDescription = env.primary(
+                "साझा किए जाने वाले कार्ड का पूर्वावलोकन। $caption",
+                "Preview of the card that will be shared. $caption",
+            ),
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier.fillMaxWidth().aspectRatio(0.8f)
+                .clip(RoundedCornerShape(24.dp)),
+        )
+        Spacer(Modifier.height(16.dp))
+        // Lens choice after the magic, not before it.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SizeLens.entries.forEach { option ->
                 FilterChip(
                     selected = lens == option,
-                    onClick = { env.updateProfile { it.copy(sizeGuideLens = option.key) } },
+                    onClick = { lensKey = option.key },
                     label = { Text(env.primary(option.labelHi, option.labelEn)) },
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
-        BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 36) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (size != null) {
-                    FruitVisual(
-                        size = size,
-                        contentDescription = phrase,
-                        diameter = 180.dp,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    env.primary("सप्ताह $week", "Week $week"),
-                    style = MaterialTheme.typography.displaySmall,
-                )
-                Text(phrase, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                if (dimensions.isNotEmpty()) {
-                    Text(
-                        (if (env.hindi) "लगभग " else "About ") + dimensions,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(countdown, style = MaterialTheme.typography.bodyLarge)
-            }
+        if (shareFailed) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                env.primary(
+                    "साझा नहीं हो पाया। कोई दूसरा ऐप चुनकर फिर कोशिश करें।",
+                    "Sharing did not work. Try again and choose another app.",
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         Spacer(Modifier.height(20.dp))
         MaaPrimaryButton(
@@ -294,21 +372,26 @@ fun ShareWeekScreen(env: AppEnv) {
                     countdown = countdown,
                     weekWord = env.primary("सप्ताह", "Week"),
                 )
+                shareFailed = false
                 shareWeekCardImage(
                     env.context, bmp, caption,
                     env.primary("सप्ताह का कार्ड साझा करें", "Share week card"),
+                    onFailure = { shareFailed = true },
                 )
             },
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
-        MaaSecondaryButton(
-            textHindi = env.primary("केवल शब्द साझा करें", "Share words only"),
+        TextButton(
             onClick = {
-                shareText(env.context, caption, env.primary("साझा करें", "Share"))
+                shareFailed = false
+                shareText(
+                    env.context, caption, env.primary("साझा करें", "Share"),
+                    onFailure = { shareFailed = true },
+                )
             },
-            modifier = Modifier.fillMaxWidth(),
-        )
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text(env.primary("केवल शब्द साझा करें", "Share words only")) }
         Spacer(Modifier.height(28.dp))
     }
 }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -68,7 +67,6 @@ import com.maasaathi.app.feature.SettingsScreen
 import com.maasaathi.app.feature.SymptomLogScreen
 import com.maasaathi.app.feature.TodayScreen
 import com.maasaathi.app.feature.TopicDetailScreen
-import com.maasaathi.app.feature.TrackersScreen
 import com.maasaathi.app.feature.VisitFormScreen
 import com.maasaathi.app.feature.WeekGuideScreen
 import com.maasaathi.app.feature.CareScreen
@@ -372,8 +370,7 @@ fun MaaApp(routeRequest: Pair<String, Long>? = null) {
       ) {
         CompositionLocalProvider(LocalDensity provides scaled) {
           val showBottomBar = (profile.onboarded || profile.demoMode) &&
-              route !in tabRoutes && route !in NavigationModel.onboardingRoutes
-          val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
+              NavigationModel.showsShellHelpDoor(route)
           val navBarBottom = with(density) {
               WindowInsets.navigationBars.getBottom(density).toDp()
           }
@@ -401,7 +398,6 @@ fun MaaApp(routeRequest: Pair<String, Long>? = null) {
             Route.AncPlanner -> AncPlannerScreen(env)
             Route.VisitForm -> VisitFormScreen(env)
             Route.Questions -> QuestionsScreen(env)
-            Route.Trackers -> TrackersScreen(env)
             Route.Movement -> MovementScreen(env)
             Route.Contractions -> ContractionScreen(env)
             Route.HealthLogs -> HealthLogsScreen(env)
@@ -441,7 +437,9 @@ fun MaaApp(routeRequest: Pair<String, Long>? = null) {
             }
           }
           }
-          if (showBottomBar && !keyboardVisible) {
+          // Help stays visible above the keyboard: the bar rides the IME
+          // inset instead of hiding while the user is typing.
+          if (showBottomBar) {
               val owner = NavigationModel.ownerTab(route)
               BloomBottomBar(
                   selected = when (owner) {
@@ -472,7 +470,7 @@ fun MaaApp(routeRequest: Pair<String, Long>? = null) {
                   helpDescription = if (route == Route.Danger) {
                       if (profile.hindi) "आपातकालीन कार्ड" else "Emergency card"
                   } else if (profile.hindi) "अभी मदद लें" else "Get help now",
-                  modifier = Modifier.align(Alignment.BottomCenter),
+                  modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
               )
           }
           }

@@ -6,6 +6,8 @@ import com.maasaathi.app.ui.theme.BloomDarkColorScheme
 import com.maasaathi.app.ui.theme.BloomLightColorScheme
 import com.maasaathi.app.ui.theme.BloomSpacing
 import com.maasaathi.app.ui.theme.BloomThemeMode
+import com.maasaathi.app.ui.theme.BloomTypography
+import androidx.compose.ui.unit.sp
 import com.maasaathi.app.ui.theme.snapToGrid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -103,7 +105,7 @@ class DesignTokensTest {
         )
         tokens.forEach { assertEquals(0f, it.value % 4f, 0.001f) }
         // The one deliberate off-grid token: editorial screen margin.
-        assertEquals(22.dp, BloomSpacing.screenMargin)
+        assertEquals(20.dp, BloomSpacing.screenMargin)
         assertEquals(8.dp, snapToGrid(6.dp))
         assertEquals(12.dp, snapToGrid(10.dp))
         assertEquals(16.dp, snapToGrid(14.dp))
@@ -117,5 +119,16 @@ class DesignTokensTest {
         }
         assertEquals(BloomThemeMode.System, BloomThemeMode.fromStorage("bogus"))
         assertEquals(BloomThemeMode.System, BloomThemeMode.fromStorage(""))
+    }
+
+    @Test
+    fun typeScaleIsRefinedLadder() {
+        // Loop R5/R7: no three styles tied at one size; body readable.
+        assertEquals(16.sp, BloomTypography.bodyLarge.fontSize)
+        assertEquals(15.sp, BloomTypography.bodyMedium.fontSize)
+        assertEquals(15.sp, BloomTypography.labelLarge.fontSize)
+        assertEquals(18.sp, BloomTypography.titleLarge.fontSize)
+        assertTrue(BloomTypography.displayMedium.fontSize <= 32.sp)
+        assertTrue(BloomTypography.labelMedium.fontSize < BloomTypography.labelLarge.fontSize)
     }
 }

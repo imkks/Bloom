@@ -90,6 +90,8 @@ fun UltrasoundScreen(env: AppEnv) {
     var saved by rememberSaveable { mutableStateOf(false) }
     var pickerFor by rememberSaveable { mutableStateOf("") } // "" | scan | next
     var deleteTargetId by rememberSaveable { mutableStateOf(-1L) }
+    var showForm by rememberSaveable { mutableStateOf(false) }
+    var showGuide by rememberSaveable { mutableStateOf(false) }
 
     val upcomingNext = records.mapNotNull { it.nextDateEpochDay }
         .map { LocalDate.ofEpochDay(it) }
@@ -111,13 +113,13 @@ fun UltrasoundScreen(env: AppEnv) {
         Spacer(Modifier.height(8.dp))
         Text(
             env.primary("अल्ट्रासाउंड स्कैन", "Ultrasound scans"),
-            style = MaterialTheme.typography.displaySmall,
+            style = MaterialTheme.typography.headlineMedium,
         )
         Spacer(Modifier.height(6.dp))
         Text(
             env.primary(
-                "कौन-सा स्कैन कब होता है, और आपकी रिपोर्ट के नाप — रिकॉर्ड इसी फ़ोन में रहते हैं।",
-                "Which scan happens when, and your report measurements — records stay on this phone.",
+                "आपके स्कैन रिकॉर्ड, और स्कैन कब होते हैं।",
+                "Your scan records and when scans happen.",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -133,13 +135,13 @@ fun UltrasoundScreen(env: AppEnv) {
                 Spacer(Modifier.height(12.dp))
                 Text(
                     env.fmtDate(upcomingNext),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineMedium,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     env.primary(
-                        "यह तारीख़ आपकी देखभाल की समय-रेखा में भी दिखेगी और Bloom की रोज़ की याद के साथ रहेगी। जाने से पहले केंद्र से तारीख़ पक्की कर लें।",
-                        "This date will also show in your care timeline, alongside Bloom's daily reminder. Confirm the date with the centre before you go.",
+                        "जाने से पहले केंद्र से तारीख़ पक्की कर लें।",
+                        "Confirm the date with the centre before you go.",
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -147,183 +149,6 @@ fun UltrasoundScreen(env: AppEnv) {
             }
             Spacer(Modifier.height(20.dp))
         }
-
-        // ---- Weekly 2D Ultrasound Reference Viewer --------------------
-        UltrasoundReferenceGallery(env, today)
-        Spacer(Modifier.height(20.dp))
-
-        // ---- Add a record -------------------------------------------------
-        Text(
-            env.primary("स्कैन का रिकॉर्ड जोड़ें", "Add a scan record"),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            env.primary(
-                "यह भरना ज़रूरी नहीं है। जो रिपोर्ट में लिखा हो, वही भरें। फ़ोटो जोड़ने की सुविधा नहीं है — काग़ज़ की रिपोर्ट अपने नोट्स के साथ रखें।",
-                "Filling this in is optional. Copy what is written on the report. There is no photo attachment — keep the paper report with your notes.",
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(12.dp))
-        BloomCard( corner = 28) {
-            UltrasoundDateField(
-                env = env,
-                labelHi = "स्कैन की तारीख़",
-                labelEn = "Scan date",
-                isoDate = scanDate,
-                onClick = { pickerFor = "scan" },
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
-                env.primary("कौन-सा स्कैन था?", "Which scan was it?"),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(Modifier.height(8.dp))
-            ultrasoundScanKinds.chunked(2).forEach { rowKinds ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    rowKinds.forEach { kind ->
-                        FilterChip(
-                            selected = kindKey == kind.key,
-                            onClick = { kindKey = kind.key; saved = false },
-                            label = { Text(env.primary(kind.shortHi, kind.shortEn)) },
-                            modifier = Modifier.weight(1f).height(56.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-            UltrasoundField(
-                env, "स्कैन की जगह", "Place of scan", place,
-            ) { place = it; saved = false }
-            Row(Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    UltrasoundField(
-                        env, "सप्ताह (रिपोर्ट से)", "Weeks (from report)", weeks,
-                        numeric = true,
-                    ) { weeks = it.filter { c -> c.isDigit() }.take(2); saved = false }
-                }
-                Spacer(Modifier.padding(6.dp))
-                Column(Modifier.weight(1f)) {
-                    UltrasoundField(
-                        env, "दिन (रिपोर्ट से)", "Days (from report)", days,
-                        numeric = true,
-                    ) { days = it.filter { c -> c.isDigit() }.take(1); saved = false }
-                }
-            }
-            UltrasoundField(
-                env,
-                "नाप, जैसे रिपोर्ट में लिखा है (CRL, BPD, वज़न का अंदाज़ा…)",
-                "Measurements, as written on the report (CRL, BPD, estimated weight…)",
-                measurements,
-                minLines = 2,
-            ) { measurements = it; saved = false }
-            UltrasoundField(
-                env, "कोई और बात", "Anything else", notes, minLines = 2,
-            ) { notes = it; saved = false }
-            Spacer(Modifier.height(8.dp))
-            UltrasoundDateField(
-                env = env,
-                labelHi = "अगले स्कैन की तारीख़ (चाहें तो)",
-                labelEn = "Next scan date (optional)",
-                isoDate = nextDate,
-                onClick = { pickerFor = "next" },
-            )
-            if (nextDate.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                MaaSecondaryButton(
-                    textHindi = env.primary("अगली तारीख़ हटाएँ", "Clear next date"),
-                    onClick = { nextDate = ""; saved = false },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (error.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    error,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            MaaPrimaryButton(
-                textHindi = env.primary("सहेजें", "Save"),
-                textEnglish = env.secondary("सहेजें", "Save"),
-                icon = MaaIcons.Check,
-                onClick = {
-                    val scan = runCatching { LocalDate.parse(scanDate) }.getOrNull()
-                    val next = if (nextDate.isEmpty()) null
-                        else runCatching { LocalDate.parse(nextDate) }.getOrNull()
-                    val w = if (weeks.isBlank()) null else weeks.toIntOrNull()
-                    val d = if (days.isBlank()) null else days.toIntOrNull()
-                    error = when {
-                        scan == null -> env.primary(
-                            "कृपया स्कैन की सही तारीख़ चुनें।",
-                            "Please choose a correct scan date.",
-                        )
-                        scan.isAfter(today) -> env.primary(
-                            "स्कैन की तारीख़ आज से आगे की नहीं हो सकती। आने वाले स्कैन की तारीख़ नीचे ‘अगले स्कैन की तारीख़’ में लिखें।",
-                            "The scan date cannot be after today. Put an upcoming scan in “Next scan date” below.",
-                        )
-                        weeks.isNotBlank() && (w == null || w !in 0..45) -> env.primary(
-                            "सप्ताह 0 से 45 के बीच लिखें, या खाली छोड़ दें।",
-                            "Write weeks between 0 and 45, or leave it blank.",
-                        )
-                        days.isNotBlank() && (d == null || d !in 0..6) -> env.primary(
-                            "दिन 0 से 6 के बीच लिखें, या खाली छोड़ दें।",
-                            "Write days between 0 and 6, or leave it blank.",
-                        )
-                        nextDate.isNotEmpty() && next == null -> env.primary(
-                            "कृपया अगले स्कैन की सही तारीख़ चुनें, या उसे हटा दें।",
-                            "Please choose a correct next scan date, or clear it.",
-                        )
-                        next != null && next.isBefore(today) -> env.primary(
-                            "अगले स्कैन की तारीख़ आज या उसके बाद की होनी चाहिए।",
-                            "The next scan date should be today or later.",
-                        )
-                        else -> ""
-                    }
-                    if (error.isEmpty() && scan != null) {
-                        env.scope.launch {
-                            env.ultrasoundDao.insert(
-                                UltrasoundRecord(
-                                    dateEpochDay = scan.toEpochDay(),
-                                    scanKind = kindKey,
-                                    place = place.trim(),
-                                    gestationalWeeks = w,
-                                    gestationalDays = d,
-                                    measurements = measurements.trim(),
-                                    notes = notes.trim(),
-                                    nextDateEpochDay = next?.toEpochDay(),
-                                    createdEpochMs = System.currentTimeMillis(),
-                                )
-                            )
-                            saved = true
-                            scanDate = today.toString()
-                            nextDate = ""
-                            weeks = ""
-                            days = ""
-                            measurements = ""
-                            notes = ""
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (saved) {
-                Text(
-                    env.primary("सहेज लिया गया", "Saved"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(24.dp))
 
         // ---- Past records -------------------------------------------------
         Text(
@@ -334,8 +159,8 @@ fun UltrasoundScreen(env: AppEnv) {
         if (records.isEmpty()) {
             Text(
                 env.primary(
-                    "अभी कोई रिकॉर्ड नहीं है। स्कैन के बाद रिपोर्ट देखकर ऊपर से जोड़ सकती हैं।",
-                    "No records yet. After a scan, you can add one above from your report.",
+                    "अभी कोई रिकॉर्ड नहीं है।",
+                    "No records yet.",
                 ),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -386,101 +211,293 @@ fun UltrasoundScreen(env: AppEnv) {
         }
         Spacer(Modifier.height(12.dp))
 
-        // ---- Schedule guide ----------------------------------------------
-        Text(
-            env.primary("स्कैन कब-कब होते हैं?", "When do scans usually happen?"),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            env.primary(ultrasoundSafetyNote.first, ultrasoundSafetyNote.second),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        BloomOutlinedButton(
+            text = env.primary("स्कैन का रिकॉर्ड जोड़ें", "Add a scan record"),
+            onClick = { showForm = !showForm },
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
-        val due = env.profile.dueDate
-        if (due == null) {
+        if (showForm) {
+            // ---- Add a record -------------------------------------------------
             Text(
                 env.primary(
-                    "संभावित प्रसव तारीख़ पता हो, तो हर स्कैन की सुझाई तारीख़ें यहाँ दिखेंगी।",
-                    "When your estimated due date is known, suggested dates for each scan will show here.",
+                    "वैकल्पिक। रिपोर्ट से भरें।",
+                    "Optional. Copy from your report.",
                 ),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
-        }
-        val windows = due?.let { suggestedScanWindows(it) }
-        ultrasoundSchedule.forEachIndexed { index, info ->
-            val window = windows?.getOrNull(index)
-            BloomCard(
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                corner = 24,
-            ) {
-                StatusPill(
-                    env.primary(info.windowHi, info.windowEn),
-                    tone = PillTone.Neutral,
+            BloomCard( corner = 28) {
+                UltrasoundDateField(
+                    env = env,
+                    labelHi = "स्कैन की तारीख़",
+                    labelEn = "Scan date",
+                    isoDate = scanDate,
+                    onClick = { pickerFor = "scan" },
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 Text(
-                    env.primary(info.titleHi, info.titleEn),
+                    env.primary("कौन-सा स्कैन था?", "Which scan was it?"),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
+                ultrasoundScanKinds.chunked(2).forEach { rowKinds ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowKinds.forEach { kind ->
+                            FilterChip(
+                                selected = kindKey == kind.key,
+                                onClick = { kindKey = kind.key; saved = false },
+                                label = { Text(env.primary(kind.shortHi, kind.shortEn)) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                UltrasoundField(
+                    env, "स्कैन की जगह", "Place of scan", place,
+                ) { place = it; saved = false }
+                Row(Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        UltrasoundField(
+                            env, "सप्ताह (रिपोर्ट से)", "Weeks (from report)", weeks,
+                            numeric = true,
+                        ) { weeks = it.filter { c -> c.isDigit() }.take(2); saved = false }
+                    }
+                    Spacer(Modifier.padding(6.dp))
+                    Column(Modifier.weight(1f)) {
+                        UltrasoundField(
+                            env, "दिन (रिपोर्ट से)", "Days (from report)", days,
+                            numeric = true,
+                        ) { days = it.filter { c -> c.isDigit() }.take(1); saved = false }
+                    }
+                }
+                UltrasoundField(
+                    env,
+                    "नाप, जैसे रिपोर्ट में लिखा है",
+                    "Measurements, as written on the report",
+                    measurements,
+                    minLines = 2,
+                ) { measurements = it; saved = false }
                 Text(
-                    env.primary(info.purposeHi, info.purposeEn),
-                    style = MaterialTheme.typography.bodyLarge,
+                    env.primary(
+                        "रिपोर्ट के शब्द: CRL = शुरुआत में शिशु की लंबाई (सिर से नीचे तक)। BPD = शिशु के सिर की चौड़ाई। जैसे लिखा है, वैसा ही उतारें — मतलब दाई या डॉक्टर समझाएँगे।",
+                        "Report words: CRL = baby's length (head to bottom) early on. BPD = width across the baby's head. Copy them as written — your midwife or doctor explains what they mean."
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
+                UltrasoundField(
+                    env, "कोई और बात", "Anything else", notes, minLines = 2,
+                ) { notes = it; saved = false }
+                Spacer(Modifier.height(8.dp))
+                UltrasoundDateField(
+                    env = env,
+                    labelHi = "अगले स्कैन की तारीख़ (चाहें तो)",
+                    labelEn = "Next scan date (optional)",
+                    isoDate = nextDate,
+                    onClick = { pickerFor = "next" },
+                )
+                if (nextDate.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    MaaSecondaryButton(
+                        textHindi = env.primary("अगली तारीख़ हटाएँ", "Clear next date"),
+                        onClick = { nextDate = ""; saved = false },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (error.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                MaaPrimaryButton(
+                    textHindi = env.primary("सहेजें", "Save"),
+                    textEnglish = env.secondary("सहेजें", "Save"),
+                    icon = MaaIcons.Check,
+                    onClick = {
+                        val scan = runCatching { LocalDate.parse(scanDate) }.getOrNull()
+                        val next = if (nextDate.isEmpty()) null
+                            else runCatching { LocalDate.parse(nextDate) }.getOrNull()
+                        val w = if (weeks.isBlank()) null else weeks.toIntOrNull()
+                        val d = if (days.isBlank()) null else days.toIntOrNull()
+                        error = when {
+                            scan == null -> env.primary(
+                                "कृपया स्कैन की सही तारीख़ चुनें।",
+                                "Please choose a correct scan date.",
+                            )
+                            scan.isAfter(today) -> env.primary(
+                                "स्कैन की तारीख़ आज से आगे की नहीं हो सकती। आने वाले स्कैन की तारीख़ नीचे ‘अगले स्कैन की तारीख़’ में लिखें।",
+                                "The scan date cannot be after today. Put an upcoming scan in “Next scan date” below.",
+                            )
+                            weeks.isNotBlank() && (w == null || w !in 0..45) -> env.primary(
+                                "सप्ताह 0 से 45 के बीच लिखें, या खाली छोड़ दें।",
+                                "Write weeks between 0 and 45, or leave it blank.",
+                            )
+                            days.isNotBlank() && (d == null || d !in 0..6) -> env.primary(
+                                "दिन 0 से 6 के बीच लिखें, या खाली छोड़ दें।",
+                                "Write days between 0 and 6, or leave it blank.",
+                            )
+                            nextDate.isNotEmpty() && next == null -> env.primary(
+                                "कृपया अगले स्कैन की सही तारीख़ चुनें, या उसे हटा दें।",
+                                "Please choose a correct next scan date, or clear it.",
+                            )
+                            next != null && next.isBefore(today) -> env.primary(
+                                "अगले स्कैन की तारीख़ आज या उसके बाद की होनी चाहिए।",
+                                "The next scan date should be today or later.",
+                            )
+                            else -> ""
+                        }
+                        if (error.isEmpty() && scan != null) {
+                            env.scope.launch {
+                                env.ultrasoundDao.insert(
+                                    UltrasoundRecord(
+                                        dateEpochDay = scan.toEpochDay(),
+                                        scanKind = kindKey,
+                                        place = place.trim(),
+                                        gestationalWeeks = w,
+                                        gestationalDays = d,
+                                        measurements = measurements.trim(),
+                                        notes = notes.trim(),
+                                        nextDateEpochDay = next?.toEpochDay(),
+                                        createdEpochMs = System.currentTimeMillis(),
+                                    )
+                                )
+                                saved = true
+                                scanDate = today.toString()
+                                nextDate = ""
+                                weeks = ""
+                                days = ""
+                                measurements = ""
+                                notes = ""
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (saved) {
+                    Text(
+                        env.primary("सहेज लिया गया", "Saved"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+        BloomOutlinedButton(
+            text = env.primary("स्कैन कब-कब होते हैं?", "When do scans happen?"),
+            onClick = { showGuide = !showGuide },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        if (showGuide) {
+            // ---- Weekly 2D Ultrasound Reference Viewer --------------------
+            UltrasoundReferenceGallery(env, today)
+            Spacer(Modifier.height(20.dp))
+            // ---- Schedule guide ----------------------------------------------
+            Text(
+                env.primary(ultrasoundSafetyNote.first, ultrasoundSafetyNote.second),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            val due = env.profile.dueDate
+            if (due == null) {
                 Text(
-                    env.primary("तैयारी: ", "Getting ready: ") +
-                        env.primary(info.prepHi, info.prepEn),
+                    env.primary(
+                        "संभावित प्रसव तारीख़ पता हो, तो हर स्कैन की सुझाई तारीख़ें यहाँ दिखेंगी।",
+                        "When your estimated due date is known, suggested dates for each scan will show here.",
+                    ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (window != null) {
+                Spacer(Modifier.height(12.dp))
+            }
+            val windows = due?.let { suggestedScanWindows(it) }
+            ultrasoundSchedule.forEachIndexed { index, info ->
+                val window = windows?.getOrNull(index)
+                BloomCard(
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    corner = 24,
+                ) {
+                    StatusPill(
+                        env.primary(info.windowHi, info.windowEn),
+                        tone = PillTone.Neutral,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        env.primary(info.titleHi, info.titleEn),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        env.primary(info.purposeHi, info.purposeEn),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        env.primary(
-                            "आपकी तारीख़ के हिसाब से: ${env.fmtDateShort(window.start)} – ${env.fmtDateShort(window.end)}",
-                            "For your dates: ${env.fmtDateShort(window.start)} – ${env.fmtDateShort(window.end)}",
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
+                        env.primary("तैयारी: ", "Getting ready: ") +
+                            env.primary(info.prepHi, info.prepEn),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (!today.isBefore(window.start) && !today.isAfter(window.end)) {
-                        Spacer(Modifier.height(4.dp))
+                    if (window != null) {
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             env.primary(
-                                "यह समय अभी चल रहा है। अपनी दाई या डॉक्टर से पूछें कि यह स्कैन आपके लिए है या नहीं।",
-                                "This window is open now. Ask your midwife or doctor whether this scan is for you.",
+                                "आपकी तारीख़ के हिसाब से: ${env.fmtDateShort(window.start)} – ${env.fmtDateShort(window.end)}",
+                                "For your dates: ${env.fmtDateShort(window.start)} – ${env.fmtDateShort(window.end)}",
                             ),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
+                        if (!today.isBefore(window.start) && !today.isAfter(window.end)) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                env.primary(
+                                    "यह समय अभी चल रहा है। अपनी दाई या डॉक्टर से पूछें कि यह स्कैन आपके लिए है या नहीं।",
+                                    "This window is open now. Ask your midwife or doctor whether this scan is for you.",
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(12.dp))
+                    ListenButton(
+                        labelHindi = env.primary("सुनें", "Listen"),
+                        onClick = {
+                            env.speak(
+                                info.titleHi + "। " + info.windowHi + "। " +
+                                    info.purposeHi + " तैयारी: " + info.prepHi,
+                                info.titleEn + ". " + info.windowEn + ". " +
+                                    info.purposeEn + " Getting ready: " + info.prepEn,
+                            )
+                        },
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
-                ListenButton(
-                    labelHindi = env.primary("सुनें", "Listen"),
-                    onClick = {
-                        env.speak(
-                            info.titleHi + "। " + info.windowHi + "। " +
-                                info.purposeHi + " तैयारी: " + info.prepHi,
-                            info.titleEn + ". " + info.windowEn + ". " +
-                                info.purposeEn + " Getting ready: " + info.prepEn,
-                        )
-                    },
-                )
             }
-            Spacer(Modifier.height(12.dp))
-        }
 
-        Spacer(Modifier.height(8.dp))
-        Text(
-            env.primary(ultrasoundDisclaimer.first, ultrasoundDisclaimer.second),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                env.primary(ultrasoundDisclaimer.first, ultrasoundDisclaimer.second),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(28.dp))
     }
 
@@ -625,7 +642,7 @@ private fun UltrasoundReferenceGallery(env: AppEnv, today: LocalDate) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = Color(0xFF0E0E10),
-            modifier = Modifier.fillMaxWidth().aspectRatio(1.28f).clip(RoundedCornerShape(22.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1.45f).clip(RoundedCornerShape(22.dp)),
         ) {
             BloomMediaImage(
                 relativePath = imagePath,

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,9 +79,11 @@ val suggestedQuestionCount: Int get() = questionCategories.sumOf { it.questions.
 @Composable
 fun CareScreen(env: AppEnv) {
     val today = LocalDate.now()
-    val due = env.profile.dueDate ?: today.plusWeeks(16)
-    val displayWeek = PregnancyMath.weekForDisplay(due, today)
-    val nextAnc = PregnancyMath.nextAncContact(due, today)
+    // No due date saved = no week, no check-up dates. Never invent one
+    // (the old plusWeeks(16) fallback showed a made-up week 24).
+    val due = env.profile.dueDate
+    val displayWeek = due?.let { PregnancyMath.weekForDisplay(it, today) }
+    val nextAnc = due?.let { PregnancyMath.nextAncContact(it, today) }
     val healthLogs by env.dao.healthLogs().collectAsState(initial = emptyList())
     val movements by env.dao.movementSessions().collectAsState(initial = emptyList())
     val contractions by env.dao.contractionSessions().collectAsState(initial = emptyList())
@@ -91,6 +94,7 @@ fun CareScreen(env: AppEnv) {
     val myAppointments by env.appointmentDao.appointments().collectAsState(initial = emptyList())
     val upcomingMine = upcomingAppointments(myAppointments, today)
     var showEverything by rememberSaveable { mutableStateOf(false) }
+    var showMoreTools by rememberSaveable { mutableStateOf(false) }
     val fenced = lifecycleOf(env.profile) == Lifecycle.PAUSED && !showEverything
 
     MaaScaffold(
@@ -114,7 +118,7 @@ fun CareScreen(env: AppEnv) {
             Modifier.fillMaxSize().padding(padding)
                 .verticalScroll(scrollState).padding(horizontal = 22.dp)
         ) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     env.primary("देखभाल", "Care"),
@@ -122,11 +126,11 @@ fun CareScreen(env: AppEnv) {
                     modifier = Modifier.weight(1f),
                 )
                 HubSettingsButton(env.hindi) { env.navigate(Route.Settings) }
-                if (!fenced) {
+                if (!fenced) displayWeek?.let { week ->
                     BloomRingMini(
-                        currentWeek = displayWeek,
+                        currentWeek = week,
                         contentDescription = env.primary(
-                            "सप्ताह $displayWeek, कुल 40", "Week $displayWeek of 40",
+                            "सप्ताह $week, कुल 40", "Week $week of 40",
                         ),
                     )
                 }
@@ -169,12 +173,14 @@ fun CareScreen(env: AppEnv) {
                 Spacer(Modifier.height(16.dp))
                 OverdueCard(env)
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
 
             // Clinic card: next date large, care thread under it.
             BloomCard(
                 color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 32,
-                onClick = { env.navigate(Route.AncPlanner) },
+                onClick = {
+                    env.navigate(if (due == null) Route.OnboardingDate else Route.AncPlanner)
+                },
             ) {
                 Text(
                     env.primary("अगली जाँच", "Next check-up"),
@@ -183,10 +189,27 @@ fun CareScreen(env: AppEnv) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    nextAnc?.let { env.fmtDate(it) }
-                        ?: env.primary("दाई या डॉक्टर से तारीख़ पूछें", "Ask your midwife or doctor"),
+                    when {
+                        due == null -> env.primary(
+                            "संभावित तारीख़ जोड़ें", "Add your due date",
+                        )
+                        nextAnc != null -> env.fmtDate(nextAnc)
+                        else -> env.primary(
+                            "दाई या डॉक्टर से तारीख़ पूछें", "Ask your midwife or doctor",
+                        )
+                    },
                     style = MaterialTheme.typography.headlineMedium,
                 )
+                if (due == null) {
+                    Text(
+                        env.primary(
+                            "जाँच की तारीख़ें उसी से बनती हैं — Bloom अंदाज़ा नहीं लगाता।",
+                            "Check-up dates come from it — Bloom does not guess.",
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
                     env.profile.facilityName.ifBlank {
                         env.primary("क्लीनिक या अस्पताल", "Clinic or hospital")
@@ -194,7 +217,8 @@ fun CareScreen(env: AppEnv) {
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(14.dp))
+                if (due != null) {
+                Spacer(Modifier.height(10.dp))
                 val schedule = PregnancyMath.ancSchedule(due)
                 val nextIndex = schedule.indexOfFirst { it == nextAnc }
                     .takeIf { it >= 0 } ?: schedule.lastIndex
@@ -218,20 +242,23 @@ fun CareScreen(env: AppEnv) {
                     nextWord = env.primary("अगली", "Next"),
                     upcomingWord = env.primary("आने वाली", "Upcoming"),
                 )
-                Spacer(Modifier.height(14.dp))
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    env.primary("देखभाल योजना देखें", "See the care plan"),
+                    if (due == null) env.primary("तारीख़ जोड़ें", "Add the date")
+                    else env.primary("देखभाल योजना देखें", "See the care plan"),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                // Visit artefact, grouped with the visit — not a rival hero.
+                QuietRow(
+                    title = env.primary("डॉक्टर के सवाल", "Questions for the doctor"),
+                    icon = MaaIcons.Learn,
+                    onClick = { env.navigate(Route.Questions) },
+                    showDivider = false,
+                )
             }
-            Spacer(Modifier.height(10.dp))
-            BloomOutlinedButton(
-                text = env.primary("डॉक्टर के सवाल चुनें", "Pick doctor questions"),
-                onClick = { env.navigate(Route.Questions) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(16.dp))
 
             // Trackers: last real value on each tile, one tap to log.
             SectionHeader(env.primary("आज दर्ज करें", "Log today"))
@@ -252,7 +279,7 @@ fun CareScreen(env: AppEnv) {
                     MaaIcons.Contraction, PillTone.Neutral,
                 ) { env.navigate(Route.Contractions) },
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             CareToolGridRow(
                 left = CareToolTile(
                     env.primary("BP और शुगर", "BP & sugar"),
@@ -268,6 +295,19 @@ fun CareScreen(env: AppEnv) {
                 ) { env.navigate(Route.Weight) },
             )
             Spacer(Modifier.height(8.dp))
+            // Journal/Scans/Kegel/Bump/Symptoms grouped behind one row:
+            // Care shows 10 destinations by default, not 13.
+            QuietRow(
+                title = env.primary("आपके लिए और", "More for you"),
+                subtitle = env.primary(
+                    "डायरी · अल्ट्रासाउंड · कीगल · बढ़ता पेट · लक्षण",
+                    "Journal · Scans · Kegel · Bump · Symptoms",
+                ),
+                icon = MaaIcons.Leaf,
+                onClick = { showMoreTools = !showMoreTools },
+                showDivider = !showMoreTools,
+            )
+            if (showMoreTools) {
             QuietRow(
                 title = env.primary("डायरी", "Journal"),
                 subtitle = env.primary("नोट और मन की बात", "Notes and how you feel"),
@@ -283,8 +323,8 @@ fun CareScreen(env: AppEnv) {
             QuietRow(
                 title = env.primary("कीगल", "Kegel"),
                 subtitle = env.primary(
-                    "स्तर ${env.profile.kegelLevel} / 20",
-                    "Level ${env.profile.kegelLevel} / 20",
+                    "स्तर ${env.profile.kegelLevel}",
+                    "Level ${env.profile.kegelLevel}",
                 ),
                 icon = MaaIcons.Kegel,
                 onClick = { env.navigate(Route.Kegel) },
@@ -296,16 +336,18 @@ fun CareScreen(env: AppEnv) {
                 onClick = { env.navigate(Route.Bump) },
             )
             QuietRow(
-                title = env.primary("लक्षण और सभी ट्रैकर", "Symptoms and all trackers"),
+                title = env.primary("लक्षण, मन और नींद", "Symptoms, mood and sleep"),
+                subtitle = env.primary("आज कैसा महसूस हो रहा है", "How you feel today"),
                 icon = MaaIcons.Symptom,
-                onClick = { env.navigate(Route.Trackers) },
+                onClick = { env.navigate(Route.SymptomLog) },
                 showDivider = false,
             )
+            }
             Spacer(Modifier.height(18.dp))
 
             SectionHeader(env.primary("मुलाक़ातें", "Appointments"))
             if (upcomingMine.isNotEmpty()) {
-                upcomingMine.take(2).forEach { appointment ->
+                upcomingMine.take(1).forEach { appointment ->
                     AppointmentCard(env, appointment, today) {
                         env.navigate(Route.Appointments)
                     }
@@ -320,25 +362,6 @@ fun CareScreen(env: AppEnv) {
                     onClick = { env.navigate(Route.Appointments) },
                 )
             }
-            SectionRow(
-                titleHindi = env.primary("जाँच रिकॉर्ड जोड़ें", "Add check-up record"),
-                subtitle = env.primary("BP, वज़न, शिशु धड़कन", "BP, weight, baby heart rate"),
-                icon = MaaIcons.HeartPulse, tone = PillTone.Neutral,
-                cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                onClick = { env.navigate(Route.VisitForm) },
-            )
-            QuietRow(
-                title = env.primary("डॉक्टर के लिए सारांश", "Summary for your doctor"),
-                subtitle = env.primary("जाँच पर दिखाएँ", "Show at your check-up"),
-                icon = MaaIcons.Share,
-                onClick = { env.navigate(Route.DoctorSummary) },
-            )
-            QuietRow(
-                title = env.primary("समय-रेखा", "Timeline"),
-                icon = MaaIcons.Calendar,
-                onClick = { env.navigate(Route.Timeline) },
-                showDivider = false,
-            )
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -357,8 +380,8 @@ private fun CareToolGridRow(left: CareToolTile, right: CareToolTile) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(left, right).forEach { tile ->
             BloomCard(modifier = Modifier.weight(1f), corner = 24, onClick = tile.onClick) {
-                IconBadge(tile.icon, tone = tile.tone)
-                Spacer(Modifier.height(10.dp))
+                IconBadge(tile.icon, modifier = Modifier.size(40.dp), tone = tile.tone)
+                Spacer(Modifier.height(8.dp))
                 Text(tile.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -383,13 +406,15 @@ val ANC_PREP_ITEMS = listOf(
 @Composable
 fun AncPlannerScreen(env: AppEnv) {
     val today = LocalDate.now()
-    val due = env.profile.dueDate ?: today.plusWeeks(16)
-    val schedule = PregnancyMath.ancSchedule(due)
-    val next = PregnancyMath.nextAncContact(due, today)
+    // No saved due date = no invented schedule (see CareScreen).
+    val due = env.profile.dueDate
+    val schedule = due?.let { PregnancyMath.ancSchedule(it) } ?: emptyList()
+    val next = due?.let { PregnancyMath.nextAncContact(it, today) }
     val checklist by env.dao.checklist().collectAsState(initial = emptyList())
     val doneMap = checklist.associate { it.itemId to it.done }
     val visits by env.dao.visits().collectAsState(initial = emptyList())
     var showWhat by rememberSaveable { mutableStateOf(false) }
+    var showAllSteps by rememberSaveable { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
@@ -397,14 +422,17 @@ fun AncPlannerScreen(env: AppEnv) {
         BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
         Text(
             env.primary("आपकी देखभाल की योजना", "Your care plan"),
-            style = MaterialTheme.typography.displaySmall,
+            style = MaterialTheme.typography.headlineMedium,
         )
         Spacer(Modifier.height(12.dp))
         ClinicTokenCard(
             titleHindi = env.primary("अगली जाँच", "Next check-up"),
             titleEnglish = env.secondary("अगली जाँच", "Next appointment"),
             dateText = next?.let { env.fmtDate(it) }
-                ?: env.primary("अपनी दाई या डॉक्टर से अगली तारीख़ पूछें", "Ask your midwife or doctor for the next date"),
+                ?: if (due == null) env.primary(
+                    "संभावित तारीख़ जोड़ें — जाँच की तारीख़ें उसी से बनती हैं",
+                    "Add your due date — check-up dates come from it",
+                ) else env.primary("अपनी दाई या डॉक्टर से अगली तारीख़ पूछें", "Ask your midwife or doctor for the next date"),
             placeText = env.profile.facilityName.ifBlank {
                 env.primary("क्लीनिक या अस्पताल", "Clinic or hospital")
             },
@@ -431,11 +459,10 @@ fun AncPlannerScreen(env: AppEnv) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        MaaPrimaryButton(
-            textHindi = env.primary("जाँच में क्या होगा?", "What will happen?"),
-            textEnglish = env.secondary("जाँच में क्या होगा?", "What will happen?"),
+        QuietRow(
+            title = env.primary("जाँच में क्या होगा?", "What will happen?"),
+            icon = MaaIcons.Learn,
             onClick = { showWhat = true },
-            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
         MaaSecondaryButton(
@@ -444,7 +471,7 @@ fun AncPlannerScreen(env: AppEnv) {
             onClick = { env.navigate(Route.Questions) },
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Text(
             env.primary("जाने से पहले तैयार रखें", "Get ready before you go"),
             style = MaterialTheme.typography.titleLarge,
@@ -464,11 +491,33 @@ fun AncPlannerScreen(env: AppEnv) {
                 pendingWord = env.primary("बाकी है", "Not yet"),
             )
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Text(env.primary("जाँच का क्रम", "Appointment timeline"), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
-        VerticalCareThread(
-            steps = schedule.mapIndexed { i, date ->
+        if (due == null) {
+            Text(
+                env.primary(
+                    "संभावित तारीख़ पता हो, तो जाँच का क्रम यहाँ दिखेगा।",
+                    "When your estimated due date is known, your check-up timeline will show here.",
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            BloomOutlinedButton(
+                text = env.primary("संभावित तारीख़ जोड़ें", "Add your due date"),
+                onClick = { env.navigate(Route.OnboardingDate) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        val nextIndex = schedule.indexOfFirst { it == next }.takeIf { it >= 0 } ?: schedule.lastIndex
+        val shownSteps = if (schedule.isEmpty()) emptyList()
+            else if (showAllSteps) schedule.indices.toList()
+            else (nextIndex..minOf(nextIndex + 1, schedule.lastIndex)).toList()
+        if (shownSteps.isNotEmpty()) VerticalCareThread(
+            steps = shownSteps.map { i ->
+                val date = schedule[i]
                 val week = PregnancyMath.ANC_CONTACT_WEEKS[i]
                 CareThreadStep(
                     labelHindi = env.primary("सप्ताह $week की जाँच", "Week $week appointment"),
@@ -486,6 +535,14 @@ fun AncPlannerScreen(env: AppEnv) {
             nextWord = env.primary("अगली", "Next"),
             upcomingWord = env.primary("आने वाली", "Upcoming"),
         )
+        if (!showAllSteps && schedule.size > shownSteps.size) {
+            QuietRow(
+                title = env.primary("सभी जाँच देखें", "See all check-ups"),
+                icon = MaaIcons.Calendar,
+                onClick = { showAllSteps = true },
+                showDivider = false,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         Text(env.primary("पिछली जाँच का रिकॉर्ड", "Last check-up record"), style = MaterialTheme.typography.titleLarge)
         val last = visits.firstOrNull()
@@ -510,6 +567,19 @@ fun AncPlannerScreen(env: AppEnv) {
             textEnglish = env.secondary("जाँच का रिकॉर्ड जोड़ें", "Add check-up record"),
             onClick = { env.navigate(Route.VisitForm) },
             modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        QuietRow(
+            title = env.primary("डॉक्टर के लिए सारांश", "Summary for your doctor"),
+            subtitle = env.primary("जाँच पर दिखाएँ", "Show at your check-up"),
+            icon = MaaIcons.Share,
+            onClick = { env.navigate(Route.DoctorSummary) },
+        )
+        QuietRow(
+            title = env.primary("समय-रेखा", "Timeline"),
+            icon = MaaIcons.Calendar,
+            onClick = { env.navigate(Route.Timeline) },
+            showDivider = false,
         )
         Spacer(Modifier.height(24.dp))
     }
@@ -549,21 +619,39 @@ fun VisitFormScreen(env: AppEnv) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
     ) {
         BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
-        Text(env.primary("जाँच का रिकॉर्ड", "Check-up record"), style = MaterialTheme.typography.displaySmall)
+        Text(env.primary("जाँच का रिकॉर्ड", "Check-up record"), style = MaterialTheme.typography.headlineMedium)
         Text(
             env.primary("यह भरना ज़रूरी नहीं है। जो पता हो, वही भरें।", "Filling this in is optional. Fill only what you know."),
             style = MaterialTheme.typography.bodyLarge,
         )
-        Spacer(Modifier.height(16.dp))
+        Text(
+            env.primary(
+                "यह क्लीनिक का रिकॉर्ड है। अपना वज़न चार्ट में और BP/शुगर अलग लिखें — वहाँ एक ही जगह रहेगी।",
+                "This is the clinic's record. Your own weight lives with its chart, and BP/sugar in their log — one place each."
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.fillMaxWidth()) {
+            TextButton(
+                onClick = { env.navigate(Route.Weight) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(env.primary("वज़न चार्ट", "Weight chart")) }
+            TextButton(
+                onClick = { env.navigate(Route.HealthLogs) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(env.primary("BP और शुगर", "BP and sugar")) }
+        }
+        Spacer(Modifier.height(8.dp))
         FormField(env, "जाँच की जगह", "Place of check-up", place) { place = it }
         FormField(env, "वज़न (किलोग्राम)", "Weight (kg)", weight, numeric = true) { weight = it }
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
-                FormField(env, "BP ऊपर वाला", "BP systolic", bpSys, numeric = true) { bpSys = it }
+                FormField(env, "BP ऊपर वाला", "BP top number", bpSys, numeric = true) { bpSys = it }
             }
             Spacer(Modifier.padding(6.dp))
             Column(Modifier.weight(1f)) {
-                FormField(env, "BP नीचे वाला", "BP diastolic", bpDia, numeric = true) { bpDia = it }
+                FormField(env, "BP नीचे वाला", "BP bottom number", bpDia, numeric = true) { bpDia = it }
             }
         }
         FormField(
@@ -670,13 +758,15 @@ fun QuestionsScreen(env: AppEnv) {
     // Search deep link: land on Suggested, in the question's category.
     val preselectKey = remember { NavPreselect.questionKey.also { NavPreselect.questionKey = null } }
     var tab by rememberSaveable { mutableStateOf(if (preselectKey != null) "suggested" else "mine") }
+    // No category chosen = library stays collapsed behind the chips.
     var selectedCat by rememberSaveable {
         mutableStateOf(
             questionCategories.firstOrNull { cat -> cat.questions.any { it.key == preselectKey } }?.key
-                ?: questionCategories.first().key
+                ?: ""
         )
     }
     var newQuestion by rememberSaveable { mutableStateOf("") }
+    var startersHidden by rememberSaveable { mutableStateOf(false) }
     var editingAnswerId by rememberSaveable { mutableStateOf(-1L) }
     var answerDraft by rememberSaveable { mutableStateOf("") }
 
@@ -692,12 +782,12 @@ fun QuestionsScreen(env: AppEnv) {
             Spacer(Modifier.width(72.dp))
         }
         Spacer(Modifier.height(8.dp))
-        Text(env.primary("पूछने के लिए सवाल", "Questions for your visit"), style = MaterialTheme.typography.displaySmall)
+        Text(env.primary("पूछने के लिए सवाल", "Questions for your visit"), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(6.dp))
         Text(
             env.primary(
-                "जाँच से पहले अपने सवाल चुनें और डॉक्टर के जवाब यहीं सहेज लें।",
-                "Pick questions before your visit and save your midwife or doctor's answers right below.",
+                "अपने सवाल चुनें, जवाब यहीं सहेजें।",
+                "Pick your questions. Save the answers here.",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -709,13 +799,13 @@ fun QuestionsScreen(env: AppEnv) {
                 selected = tab == "mine",
                 onClick = { tab = "mine" },
                 label = { Text(env.primary("मेरे सवाल (${questions.size})", "My questions (${questions.size})")) },
-                modifier = Modifier.weight(1f).height(52.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             )
             FilterChip(
                 selected = tab == "suggested",
                 onClick = { tab = "suggested" },
-                label = { Text(env.primary("सुझाए सवाल ($suggestedQuestionCount)", "Suggested ($suggestedQuestionCount)")) },
-                modifier = Modifier.weight(1f).height(52.dp),
+                label = { Text(env.primary("विचार देखें", "Browse ideas")) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             )
         }
         Spacer(Modifier.height(14.dp))
@@ -760,23 +850,8 @@ fun QuestionsScreen(env: AppEnv) {
             )
             Spacer(Modifier.height(16.dp))
 
-            if (questions.isEmpty()) {
-                BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
-                    Text(
-                        env.primary("अभी कोई सहेजा सवाल नहीं", "No saved questions yet"),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        env.primary(
-                            "ऊपर अपना सवाल लिखें या सुझाए सवालों से चुनें।",
-                            "Write your own above, or pick from the suggested questions.",
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
+            if (questions.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
                 questions.forEach { q ->
                     BloomCard(corner = 24) {
                         ChecklistRow(
@@ -847,6 +922,53 @@ fun QuestionsScreen(env: AppEnv) {
                         }
                     }
                     Spacer(Modifier.height(10.dp))
+                    // Low-mood question must not dead-end in a list:
+                    // same gentle support route as Journal/SymptomLog
+                    // (trusted person/clinician + Help; no helpline
+                    // number is shown — none is verified for this build).
+                    if (q.templateKey == "q_disc_10") {
+                        GentleSupportCard(env)
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+            }
+            // Starters stay until dismissed or all added — adding one
+            // must not make the rest vanish.
+            val remainingStarters = DEFAULT_QUESTIONS.filter { (hi, en) ->
+                questions.none { it.text == hi || it.text == en }
+            }
+            if (remainingStarters.isNotEmpty() && !startersHidden) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        env.primary("शुरुआत के लिए चुनें", "Tap to add a starter"),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = { startersHidden = true },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(env.primary("छिपाएँ", "Hide")) }
+                }
+                Spacer(Modifier.height(8.dp))
+                remainingStarters.forEach { (hi, en) ->
+                    QuietRow(
+                        title = env.primary(hi, en),
+                        icon = MaaIcons.Learn,
+                        onClick = {
+                            env.scope.launch {
+                                env.dao.insertQuestion(
+                                    Question(
+                                        text = env.primary(hi, en),
+                                        createdEpochMs = System.currentTimeMillis(),
+                                        category = "starter",
+                                    )
+                                )
+                            }
+                        },
+                    )
                 }
             }
         } else {
@@ -865,8 +987,15 @@ fun QuestionsScreen(env: AppEnv) {
                 }
             }
             Spacer(Modifier.height(14.dp))
-            val cat = questionCategories.firstOrNull { it.key == selectedCat } ?: questionCategories.first()
-            cat.questions.forEach { sq ->
+            val cat = questionCategories.firstOrNull { it.key == selectedCat }
+            if (cat == null) {
+                Text(
+                    env.primary("ऊपर से एक विषय चुनें।", "Choose a topic above."),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            cat?.questions?.forEach { sq ->
                 val alreadyAdded = sq.key in existingTemplateKeys
                 BloomCard(corner = 24) {
                     Text(env.primary(sq.textHi, sq.textEn), style = MaterialTheme.typography.bodyLarge)
@@ -884,7 +1013,7 @@ fun QuestionsScreen(env: AppEnv) {
                                                 text = env.primary(sq.textHi, sq.textEn),
                                                 asked = false,
                                                 createdEpochMs = System.currentTimeMillis(),
-                                                category = cat.key,
+                                                category = selectedCat,
                                                 templateKey = sq.key,
                                             )
                                         )
@@ -899,6 +1028,14 @@ fun QuestionsScreen(env: AppEnv) {
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+                // q_disc_10 (anxious/low) links straight to gentle
+                // support + Help instead of dead-ending as a question
+                // to ask later. Shared card, shared wording; no
+                // invented helpline number.
+                if (sq.key == "q_disc_10") {
+                    GentleSupportCard(env)
+                    Spacer(Modifier.height(10.dp))
+                }
             }
         }
         Spacer(Modifier.height(28.dp))

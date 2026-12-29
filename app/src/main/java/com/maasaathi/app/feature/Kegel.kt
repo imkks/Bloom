@@ -168,6 +168,15 @@ private fun KegelHome(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            env.primary(
+                "मसौदा — चिकित्सकीय समीक्षा बाकी। ये अभ्यास चिकित्सकीय देखभाल की जगह नहीं लेते।",
+                "Draft pending clinical review. These exercises do not replace medical care."
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(16.dp))
 
         val minutes = (KegelLogic.workoutSeconds(day) + 59) / 60
@@ -182,22 +191,10 @@ private fun KegelHome(
             Spacer(Modifier.height(6.dp))
             Text(
                 env.primary(
-                    "क्लासिक: ${day.squeezeSec} सेकंड कसें, ${day.relaxSec} सेकंड छोड़ें × ${day.repeats} बार",
-                    "Classic: squeeze ${day.squeezeSec} sec, relax ${day.relaxSec} sec × ${day.repeats}"
+                    "${day.squeezeSec} सेकंड कसें · ${day.relaxSec} सेकंड छोड़ें × ${day.repeats} · पल्स × 3 · लगभग $minutes मिनट",
+                    "Squeeze ${day.squeezeSec}s · relax ${day.relaxSec}s × ${day.repeats} · pulses × 3 · about $minutes min"
                 ),
                 style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                env.primary(
-                    "पल्स: ${day.pulsesSec.joinToString(", ")} सेकंड की 3 श्रृंखलाएँ",
-                    "Pulses: 3 series of ${day.pulsesSec.joinToString(", ")} sec"
-                ),
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                env.primary("लगभग $minutes मिनट", "About $minutes minutes"),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(14.dp))
             MaaPrimaryButton(
@@ -231,38 +228,6 @@ private fun KegelHome(
         Last14DaysChart(env, stats)
         Spacer(Modifier.height(16.dp))
 
-        // Per-level totals (only levels with any training, plus current).
-        for (lvl in 1..KegelLogic.LEVELS) {
-            val doneSec = KegelLogic.levelCompletedSeconds(lvl, trainings)
-            if (doneSec == 0L && lvl != level) continue
-            val status = when (KegelLogic.levelStatus(lvl, trainings)) {
-                KegelLogic.LevelStatus.COMPLETE ->
-                    env.primary("पूरा हुआ", "Complete")
-                KegelLogic.LevelStatus.IN_PROGRESS ->
-                    env.primary("चल रहा है", "In progress")
-                KegelLogic.LevelStatus.NOT_STARTED ->
-                    env.primary("शुरू नहीं हुआ", "Not started")
-            }
-            SectionRow(
-                titleHindi = env.primary("स्तर $lvl · $status", "Level $lvl · $status"),
-                subtitle = env.primary(
-                    "${doneSec / 60} / ${KegelLogic.levelTotalSeconds(lvl) / 60} मिनट",
-                    "${doneSec / 60} of ${KegelLogic.levelTotalSeconds(lvl) / 60} minutes"
-                ),
-                icon = MaaIcons.Leaf, tone = PillTone.Sage,
-                onClick = onLevels
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-        Text(
-            env.primary(
-                "मसौदा सामग्री, चिकित्सकीय समीक्षा बाकी। इलाज का विकल्प नहीं।",
-                "This content is a draft pending clinical review. These exercises do not replace medical care."
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         Spacer(Modifier.height(24.dp))
     }
 }

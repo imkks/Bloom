@@ -283,7 +283,7 @@ fun BumpScreen(env: AppEnv) {
         Text(
             env.primary(
                 "हर सप्ताह एक फ़ोटो। साझा करना आपके हाथ में।",
-                "One photo each week — only on this phone. Sharing is always your choice."
+                "One photo each week. Sharing is your choice."
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -398,7 +398,7 @@ private fun SourceChooserDialog(
                 Text(
                     env.primary(
                         "फ़ोटो चुनें — Bloom को कैमरा अनुमति नहीं चाहिए।",
-                        "Where should the photo come from? Bloom needs no camera or photo permission — your phone handles the choosing."
+                        "Bloom needs no camera permission."
                     ),
                     style = MaterialTheme.typography.bodyLarge
                 )
@@ -412,12 +412,6 @@ private fun SourceChooserDialog(
                 MaaSecondaryButton(
                     textHindi = env.primary("कैमरे से फ़ोटो लें", "Take a photo"),
                     onClick = { onChoose(slot, "camera") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                BloomOutlinedButton(
-                    text = env.primary("फ़ाइल से चुनें", "Choose a file"),
-                    onClick = { onChoose(slot, "files") },
                     modifier = Modifier.fillMaxWidth()
                 )
             }

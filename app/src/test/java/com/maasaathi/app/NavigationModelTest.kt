@@ -29,6 +29,35 @@ class NavigationModelTest {
     }
 
     @Test
+    fun helpDoorOnEverySubpageIncludingExploreLibraryMeal() {
+        // Explore / Library / Meal sub-screens carry no Help code of
+        // their own; the shell bar is their Help door. Pin it.
+        listOf(
+            Route.FaqHub, Route.IllustratedGuides, Route.PracticalGuides,
+            Route.UniversalSearch, Route.QuickTips, Route.MealPlans,
+            Route.RecipeDetail, Route.WeekGuide, Route.TopicDetail,
+            Route.Questions, Route.BirthPlan, Route.Danger,
+        ).forEach { route ->
+            assertTrue("$route must show the shell Help door",
+                NavigationModel.showsShellHelpDoor(route))
+        }
+        // Tab roots use MaaScaffold's bar; onboarding has neither.
+        NavigationModel.tabRoutes.forEach { tab ->
+            assertTrue(!NavigationModel.showsShellHelpDoor(tab))
+        }
+        NavigationModel.onboardingRoutes.forEach { route ->
+            assertTrue(!NavigationModel.showsShellHelpDoor(route))
+        }
+        // Invariant: no other route may lose the door.
+        Route.entries.forEach { route ->
+            val expected = route !in NavigationModel.tabRoutes &&
+                route !in NavigationModel.onboardingRoutes
+            assertEquals("$route Help-door rule", expected,
+                NavigationModel.showsShellHelpDoor(route))
+        }
+    }
+
+    @Test
     fun deepLinksAreAllowlistedAndSeedTheirTab() {
         assertEquals(
             listOf(Route.Care),

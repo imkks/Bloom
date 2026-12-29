@@ -3,7 +3,6 @@ package com.maasaathi.app.feature
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.CalendarContract
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,10 +39,8 @@ import com.maasaathi.app.ui.components.BloomWordmark
 import com.maasaathi.app.ui.components.IconBadge
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
-import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.RowListenButton
-import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
 import java.time.LocalDate
 import java.time.ZoneId
@@ -60,15 +56,10 @@ import java.time.temporal.ChronoUnit
  * calendar permission and never reads the calendar back.
  */
 
-private enum class TimelineFilter { All, Appointments, Milestones }
-
 @Composable
 fun TimelineScreen(env: AppEnv) {
     val today = LocalDate.now()
     val visits by env.dao.visits().collectAsState(initial = emptyList())
-    var filterName by rememberSaveable { mutableStateOf(TimelineFilter.All.name) }
-    val filter = TimelineFilter.entries.firstOrNull { it.name == filterName }
-        ?: TimelineFilter.All
     var calendarFailed by rememberSaveable { mutableStateOf(false) }
 
     val scans by env.ultrasoundDao.records().collectAsState(initial = emptyList())
@@ -115,18 +106,8 @@ fun TimelineScreen(env: AppEnv) {
         visits = visits,
         extraItems = scanItems + appointmentItems + namedMilestones
     )
-    val visible = items.filter { item ->
-        when (filter) {
-            TimelineFilter.All -> true
-            TimelineFilter.Appointments -> item.kind in setOf(
-                TimelineKind.AncContact, TimelineKind.Visit,
-                TimelineKind.NextVisit, TimelineKind.Scan
-            )
-            TimelineFilter.Milestones -> item.kind in setOf(
-                TimelineKind.WeekMilestone, TimelineKind.DueDate
-            )
-        }
-    }
+    // No filter: the list is short and kind pills already distinguish items.
+    val visible = items
     val comingUp = upcoming(visible, today)
     val earlier = past(visible, today)
     val next = comingUp.firstOrNull()
@@ -148,43 +129,6 @@ fun TimelineScreen(env: AppEnv) {
             env.primary("आपकी समय-रेखा", "Your timeline"),
             style = MaterialTheme.typography.displaySmall
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            env.primary(
-                "जाँच · स्कैन · पड़ाव — तारीख़ के क्रम में",
-                "Check-ups, scans and pregnancy milestones — in one place, in date order."
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(16.dp))
-
-        SectionRow(
-            titleHindi = env.primary("मेरी डायरी", "My journal"),
-            subtitle = env.primary(
-                "नोट, मनोदशा और लक्षण — खोज और कैलेंडर के साथ।",
-                "Notes, moods and symptoms — with search and a calendar."
-            ),
-            icon = MaaIcons.Learn, tone = PillTone.Sage,
-            cardColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            onClick = { env.navigate(Route.Journal) }
-        )
-        Spacer(Modifier.height(4.dp))
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                TimelineFilter.All to env.primary("सभी", "All"),
-                TimelineFilter.Appointments to env.primary("मुलाक़ातें", "Appointments"),
-                TimelineFilter.Milestones to env.primary("पड़ाव", "Milestones")
-            ).forEach { (option, label) ->
-                FilterChip(
-                    selected = filter == option,
-                    onClick = { filterName = option.name },
-                    label = { Text(label) },
-                    modifier = Modifier.weight(1f).height(56.dp)
-                )
-            }
-        }
         Spacer(Modifier.height(16.dp))
 
         if (env.profile.dueDate == null) {
@@ -239,7 +183,8 @@ fun TimelineScreen(env: AppEnv) {
                     item = item,
                     today = today,
                     highlighted = item == next,
-                    showCalendarButton = true,
+                    // Calendar action only on the next item, not every card.
+                    showCalendarButton = item == next,
                     onCalendarFailed = { calendarFailed = true }
                 )
                 Spacer(Modifier.height(12.dp))
@@ -281,18 +226,11 @@ fun TimelineScreen(env: AppEnv) {
         Spacer(Modifier.height(8.dp))
         Text(
             env.primary(
-                "ये तारीख़ें केवल मार्गदर्शन हैं। आपकी स्वास्थ्य कार्यकर्ता, दाई या डॉक्टर की दी तारीख़ ही मानें।",
-                "These dates are guidance only. Always follow the date your health worker, midwife or doctor gives you."
+                "तारीख़ें मार्गदर्शन हैं — दाई/डॉक्टर की तारीख़ ही मानें।",
+                "Dates are guidance — your midwife or doctor's date wins."
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(10.dp))
-        OfflineLine(
-            text = env.primary(
-                "रिकॉर्ड इसी फ़ोन में रहते हैं। कैलेंडर में तभी, जब आप बटन दबाएँ।",
-                "Records stay on this phone. Calendar only when you tap the button."
-            )
         )
         Spacer(Modifier.height(28.dp))
     }

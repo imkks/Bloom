@@ -162,7 +162,7 @@ fun BloomRingMini(
     Box(modifier, contentAlignment = Alignment.Center) {
         BloomRing(
             currentWeek = currentWeek, totalWeeks = totalWeeks,
-            size = 76.dp, showWeekLabel = false,
+            size = 64.dp, showWeekLabel = false,
             contentDescription = contentDescription,
         )
         Text(

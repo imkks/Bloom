@@ -2,6 +2,7 @@ package com.maasaathi.app.feature
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,20 +12,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,6 +37,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.hospitalBagTemplateByKey
 import com.maasaathi.app.content.hospitalBagTemplates
@@ -57,7 +63,6 @@ import com.maasaathi.app.ui.components.MaaDestination
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaScaffold
-import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.HubSettingsButton
 import com.maasaathi.app.ui.components.QuietRow
@@ -65,6 +70,7 @@ import com.maasaathi.app.ui.components.ReselectScrollEffect
 import com.maasaathi.app.ui.components.SectionHeader
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -114,8 +120,19 @@ fun PrepareScreen(env: AppEnv) {
     val bagDone = if (bagItems.isNotEmpty()) bagItems.count { it.packed } else legacyBagDone
     val birthPlanChosen = birthPlanSelections.count { it.status != BirthPlanStatus.SKIP }
     val planDone = PLAN_FIELDS.count { planMap[it.first]?.isNotBlank() == true }
-    val readyTotal = PLAN_FIELDS.size + bagTotal + 1 // +1 for birth plan started
-    val readyDone = planDone + bagDone + if (birthPlanChosen > 0) 1 else 0
+    // Stable readiness denominator: the bag always weighs the same
+    // fixed share (the legacy essentials count), however many items
+    // the user adds or removes — the ring moves only when the packed
+    // proportion does, never for bookkeeping. The bag card below
+    // still shows the real packed/total counts.
+    val bagReadyDone = when {
+        bagItems.isEmpty() -> legacyBagDone.coerceAtMost(legacyBagTotal)
+        bagDone >= bagTotal -> legacyBagTotal
+        else -> (bagDone * legacyBagTotal / bagTotal)
+            .coerceAtMost(legacyBagTotal - 1)
+    }
+    val readyTotal = PLAN_FIELDS.size + legacyBagTotal + 1 // +1 birth plan started
+    val readyDone = planDone + bagReadyDone + if (birthPlanChosen > 0) 1 else 0
 
     val groups = listOf(
         Triple("where", env.primary("कहाँ", "Where"), listOf("facility", "backup_facility")),
@@ -149,7 +166,7 @@ fun PrepareScreen(env: AppEnv) {
             Modifier.fillMaxSize().padding(padding)
                 .verticalScroll(scrollState).padding(horizontal = 22.dp)
         ) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     env.primary("तैयारी", "Prepare"),
@@ -191,20 +208,20 @@ fun PrepareScreen(env: AppEnv) {
                 Spacer(Modifier.height(20.dp))
                 return@Column
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
 
             // Readiness: ring, count, one next step that acts.
             BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 32) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BloomReadinessRing(
-                        done = readyDone, total = readyTotal, size = 124.dp,
+                        done = readyDone, total = readyTotal, size = 104.dp,
                         readyWord = env.primary("तैयार", "ready"),
                         contentDescription = env.primary(
                             "$readyTotal में से $readyDone तैयार",
                             "$readyDone of $readyTotal ready",
                         ),
                     )
-                    Spacer(Modifier.width(18.dp))
+                    Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             env.primary(
@@ -212,12 +229,6 @@ fun PrepareScreen(env: AppEnv) {
                                 "$readyDone of $readyTotal ready",
                             ),
                             style = MaterialTheme.typography.headlineMedium,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            env.primary("अगला कदम नीचे है", "Next step below"),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -352,15 +363,6 @@ fun PrepareScreen(env: AppEnv) {
                 subtitle = env.primary("साथी क्या कर सकता है", "What your partner can do"),
                 icon = MaaIcons.Partner,
                 onClick = { env.navigate(Route.Partner) },
-            )
-            QuietRow(
-                title = env.primary("आपकी यात्रा", "Your journey"),
-                subtitle = env.primary(
-                    "शिशु आ गया, विराम, या बदलाव",
-                    "Baby arrived, a pause, or a change",
-                ),
-                icon = MaaIcons.Leaf,
-                onClick = { env.navigate(Route.Lifecycle) },
                 showDivider = false,
             )
             Spacer(Modifier.height(22.dp))
@@ -409,27 +411,42 @@ fun PrepareScreen(env: AppEnv) {
                     BloomCard(corner = 24) {
                         fields.forEachIndexed { index, (key, labels) ->
                             var value by rememberSaveable(key) { mutableStateOf(planMap[key] ?: "") }
-                            if (value.isEmpty() && !planMap[key].isNullOrEmpty()) value = planMap[key]!!
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    env.primary(labels.first, labels.second),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                StatusPill(
-                                    text = if (planMap[key]?.isNotBlank() == true)
-                                        env.primary("तैयार", "Ready") else env.primary("अभी नहीं", "Not yet"),
-                                    tone = if (planMap[key]?.isNotBlank() == true) PillTone.Sage else PillTone.Neutral,
-                                )
+                            var synced by rememberSaveable("$key-synced") { mutableStateOf(false) }
+                            var touched by rememberSaveable("$key-touched") { mutableStateOf(false) }
+                            if (!synced && !planMap[key].isNullOrEmpty()) {
+                                value = planMap[key]!!
+                                synced = true
                             }
-                            FormField(env, labels.first, labels.second, value) { value = it }
-                            TextButton(
-                                onClick = {
-                                    env.scope.launch { env.dao.upsertPlanField(PlanField(key, value.trim())) }
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text(env.primary("सहेजें", "Save"))
+                            Text(
+                                env.primary(labels.first, labels.second),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            FormField(env, labels.first, labels.second, value) {
+                                value = it; touched = true
+                            }
+                            // Autosave: debounced write once typing pauses;
+                            // the tick appears when the stored value matches.
+                            val storedPlan = planMap[key] ?: ""
+                            LaunchedEffect(value) {
+                                if (value.trim() != storedPlan) {
+                                    delay(600)
+                                    env.dao.upsertPlanField(PlanField(key, value.trim()))
+                                }
+                            }
+                            // Tick also after clearing to empty, so a
+                            // blank save is confirmed, not silent.
+                            if (value.isNotBlank() || touched) {
+                                Text(
+                                    when {
+                                        value.trim() != storedPlan ->
+                                            env.primary("सहेज रहे हैं…", "Saving…")
+                                        value.isBlank() ->
+                                            env.primary("✓ खाली सहेजा गया", "✓ Saved as empty")
+                                        else -> env.primary("✓ सहेजा गया", "✓ Saved")
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             if (index < fields.lastIndex) Spacer(Modifier.height(14.dp))
                         }
@@ -439,23 +456,41 @@ fun PrepareScreen(env: AppEnv) {
             }
             Spacer(Modifier.height(12.dp))
 
-            // Phone numbers: one row per person, call in place, edit on tap.
+            // Phone numbers: filled contacts as cards; empty roles stay
+            // collapsed behind one Add button (pick who, then fill in).
             SectionHeader(env.primary("फ़ोन नंबर", "Phone numbers"))
-            Text(
-                env.primary(
-                    "नंबर केवल इस फ़ोन में रहते हैं।",
-                    "Numbers stay only on this phone.",
-                ),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(12.dp))
-            CONTACT_ROLES.forEach { (role, labels) ->
+            Spacer(Modifier.height(4.dp))
+            var showRolePicker by rememberSaveable { mutableStateOf(false) }
+            // Roles the user started adding stay visible even before
+            // the autosave lands, so collapsing can't strand typed text.
+            var startedRoles by rememberSaveable { mutableStateOf("") }
+            val visibleRoles = CONTACT_ROLES.filter { (role, _) ->
+                val saved = contactMap[role]
+                expandedRole == role || role in startedRoles.split(",") ||
+                    saved?.name?.isNotBlank() == true ||
+                    saved?.phone?.isNotBlank() == true
+            }
+            val emptyRoles = CONTACT_ROLES.filter { it !in visibleRoles }
+            visibleRoles.forEach { (role, labels) ->
                 var name by rememberSaveable("name-$role") { mutableStateOf(contactMap[role]?.name ?: "") }
                 var phone by rememberSaveable("phone-$role") { mutableStateOf(contactMap[role]?.phone ?: "") }
-                if (name.isEmpty()) contactMap[role]?.name?.takeIf { it.isNotEmpty() }?.let { name = it }
-                if (phone.isEmpty()) contactMap[role]?.phone?.takeIf { it.isNotEmpty() }?.let { phone = it }
+                var contactSynced by rememberSaveable("synced-$role") { mutableStateOf(false) }
+                var contactTouched by rememberSaveable("touched-$role") { mutableStateOf(false) }
+                if (!contactSynced && contactMap[role] != null) {
+                    if (name.isEmpty()) name = contactMap[role]!!.name
+                    if (phone.isEmpty()) phone = contactMap[role]!!.phone
+                    contactSynced = true
+                }
                 val isOpen = expandedRole == role
+                val storedContact = contactMap[role]
+                val contactDirty = name.trim() != (storedContact?.name ?: "") ||
+                    phone.trim() != (storedContact?.phone ?: "")
+                LaunchedEffect(name, phone) {
+                    if (contactDirty) {
+                        delay(600)
+                        env.dao.upsertContact(Contact(role, name.trim(), phone.trim()))
+                    }
+                }
                 BloomCard(corner = 24) {
                     Surface(
                         onClick = { expandedRole = if (isOpen) "" else role },
@@ -499,27 +534,61 @@ fun PrepareScreen(env: AppEnv) {
                         )
                     }
                     if (isOpen) {
-                        FormField(env, "नाम", "Name", name) { name = it }
-                        FormField(env, "फ़ोन नंबर", "Phone number", phone, numeric = true) { phone = it }
-                        TextButton(
-                            onClick = {
-                                env.scope.launch { env.dao.upsertContact(Contact(role, name.trim(), phone.trim())) }
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(env.primary("नंबर सहेजें", "Save number"))
+                        FormField(env, "नाम", "Name", name) { name = it; contactTouched = true }
+                        FormField(env, "फ़ोन नंबर", "Phone number", phone, numeric = true) {
+                            phone = it; contactTouched = true
+                        }
+                        if (name.isNotBlank() || phone.isNotBlank() || contactTouched) {
+                            Text(
+                                when {
+                                    contactDirty -> env.primary("सहेज रहे हैं…", "Saving…")
+                                    name.isBlank() && phone.isBlank() ->
+                                        env.primary("✓ खाली सहेजा गया", "✓ Saved as empty")
+                                    else -> env.primary("✓ सहेजा गया", "✓ Saved")
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(8.dp))
-            OfflineLine(
-                text = env.primary(
-                    "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
-                    "Your records stay on this phone. Illustrations download once, then work offline.",
-                ),
-            )
+            if (emptyRoles.isNotEmpty()) {
+                if (!showRolePicker) {
+                    BloomOutlinedButton(
+                        text = env.primary("+ फ़ोन नंबर जोड़ें", "+ Add a phone number"),
+                        onClick = { showRolePicker = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Text(
+                        env.primary("यह नंबर किसका है?", "Whose number is this?"),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    emptyRoles.forEach { (role, labels) ->
+                        QuietRow(
+                            title = env.primary(labels.first, labels.second),
+                            icon = MaaIcons.Partner,
+                            onClick = {
+                                expandedRole = role
+                                startedRoles =
+                                    (startedRoles.split(",") + role)
+                                        .filter { it.isNotEmpty() }
+                                        .distinct().joinToString(",")
+                                showRolePicker = false
+                            },
+                            showDivider = false,
+                        )
+                    }
+                    TextButton(
+                        onClick = { showRolePicker = false },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(env.primary("रद्द करें", "Cancel")) }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             Spacer(Modifier.height(20.dp))
         }
     }
@@ -560,7 +629,8 @@ fun HospitalBagScreen(env: AppEnv) {
     var unpackedOnly by rememberSaveable { mutableStateOf(false) }
     var showSuggested by rememberSaveable { mutableStateOf(false) }
     var customLabel by rememberSaveable { mutableStateOf("") }
-    var customOptional by rememberSaveable { mutableStateOf(false) }
+    val snackbarHost = remember { SnackbarHostState() }
+    val screenScope = rememberCoroutineScope()
 
     val bagItems = allItems.filter { it.bag == selectedBag }
     val visibleItems = if (unpackedOnly) bagItems.filter { !it.packed } else bagItems
@@ -569,10 +639,11 @@ fun HospitalBagScreen(env: AppEnv) {
     val section = hospitalBagTemplates.first { it.bag == selectedBag }
     val existingKeys = allItems.mapNotNull { it.templateKey }.toSet()
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
             Spacer(Modifier.weight(1f))
@@ -580,8 +651,8 @@ fun HospitalBagScreen(env: AppEnv) {
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(72.dp))
         }
-        Spacer(Modifier.height(8.dp))
-        Text(env.primary("अस्पताल का बैग", "Hospital bag"), style = MaterialTheme.typography.displaySmall)
+        Spacer(Modifier.height(4.dp))
+        Text(env.primary("अस्पताल का बैग", "Hospital bag"), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(4.dp))
         Text(
             if (totalAll > 0) env.primary(
@@ -594,7 +665,7 @@ fun HospitalBagScreen(env: AppEnv) {
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
         // 4-bag selector chips
         Row(
@@ -623,7 +694,7 @@ fun HospitalBagScreen(env: AppEnv) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BloomOutlinedButton(
                 text = if (showSuggested) env.primary("मेरा बैग देखें", "Show my bag")
-                else env.primary("सुझाए सामान (${section.items.size})", "Suggested (${section.items.size})"),
+                else env.primary("और विचार (${section.items.size})", "More ideas (${section.items.size})"),
                 onClick = { showSuggested = !showSuggested },
                 modifier = Modifier.weight(1f),
             )
@@ -712,6 +783,37 @@ fun HospitalBagScreen(env: AppEnv) {
                 Spacer(Modifier.height(8.dp))
             }
         } else {
+            if (totalAll == 0) {
+                val allEssentials = hospitalBagTemplates.flatMap { it.items }
+                    .filter { !it.optional && it.key !in existingKeys }
+                MaaPrimaryButton(
+                    textHindi = env.primary(
+                        "सभी बैग के ज़रूरी सामान जोड़ें (${allEssentials.size})",
+                        "Add essentials — all bags (${allEssentials.size})",
+                    ),
+                    icon = MaaIcons.Bag,
+                    onClick = {
+                        val now = System.currentTimeMillis()
+                        env.scope.launch {
+                            allEssentials.forEachIndexed { i, tpl ->
+                                env.hospitalBagDao.insert(
+                                    HospitalBagItem(
+                                        bag = tpl.bag,
+                                        templateKey = tpl.key,
+                                        label = env.primary(tpl.labelHi, tpl.labelEn),
+                                        packed = false,
+                                        optional = tpl.optional,
+                                        sortOrder = i,
+                                        createdEpochMs = now,
+                                    )
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
+            }
             // Add custom item
             OutlinedTextField(
                 value = customLabel,
@@ -722,8 +824,6 @@ fun HospitalBagScreen(env: AppEnv) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = customOptional, onCheckedChange = { customOptional = it })
-                Text(env.primary("वैकल्पिक सामान", "Mark as optional"), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.weight(1f))
                 TextButton(
                     enabled = customLabel.isNotBlank(),
@@ -737,14 +837,13 @@ fun HospitalBagScreen(env: AppEnv) {
                                         templateKey = null,
                                         label = txt,
                                         packed = false,
-                                        optional = customOptional,
+                                        optional = false,
                                         sortOrder = (bagItems.maxOfOrNull { it.sortOrder } ?: -1) + 1,
                                         createdEpochMs = System.currentTimeMillis(),
                                     )
                                 )
                             }
                             customLabel = ""
-                            customOptional = false
                         }
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
@@ -758,15 +857,7 @@ fun HospitalBagScreen(env: AppEnv) {
                         env.primary("इस बैग में अभी कोई सामान नहीं है", "This bag is empty so far"),
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        env.primary(
-                            "नीचे दबाकर इस बैग की तैयार सूची जोड़ें या ऊपर से अपना सामान लिखें।",
-                            "Load the suggested starter list for this bag below or add your own items above.",
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (totalAll > 0) {
                     Spacer(Modifier.height(12.dp))
                     MaaPrimaryButton(
                         textHindi = env.primary("सुझाए ज़रूरी सामान भरें", "Load suggested essentials"),
@@ -792,42 +883,63 @@ fun HospitalBagScreen(env: AppEnv) {
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    }
                 }
             } else {
                 visibleItems.forEach { item ->
                     val tpl = hospitalBagTemplateByKey(item.templateKey)
                     val displayLabel = if (tpl != null) env.primary(tpl.labelHi, tpl.labelEn) else item.label
-                    BloomCard(corner = 24) {
-                        ChecklistRow(
-                            labelHindi = displayLabel + if (item.optional)
-                                " (" + env.primary("वैकल्पिक", "optional") + ")" else "",
-                            checked = item.packed,
-                            onCheckedChange = { packed ->
-                                env.scope.launch { env.hospitalBagDao.update(item.copy(packed = packed)) }
+                    // No outer card: ChecklistRow is already a surface.
+                    // Remove trails word-only below it (no trailing slot
+                    // in ChecklistRow; beside it the label would crush).
+                    ChecklistRow(
+                        labelHindi = displayLabel + if (item.optional)
+                            " (" + env.primary("वैकल्पिक", "optional") + ")" else "",
+                        checked = item.packed,
+                        onCheckedChange = { packed ->
+                            env.scope.launch { env.hospitalBagDao.update(item.copy(packed = packed)) }
+                        },
+                        onListen = { env.speak(displayLabel, displayLabel) },
+                        showDivider = false,
+                        doneWord = env.primary("पैक", "Packed"),
+                        pendingWord = env.primary("बाकी", "To pack"),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        val removeLabel = env.primary("हटाएँ", "Remove")
+                        TextButton(
+                            onClick = {
+                                val removed = item
+                                val removedLabel = displayLabel
+                                screenScope.launch {
+                                    env.hospitalBagDao.delete(removed)
+                                    showUndoSnackbar(
+                                        snackbarHost,
+                                        env.primary(
+                                            "हटाया गया: $removedLabel",
+                                            "Removed: $removedLabel",
+                                        ),
+                                        env.primary("वापस लाएँ", "Undo"),
+                                    ) {
+                                        env.hospitalBagDao.insert(
+                                            removed.copy(id = 0),
+                                        )
+                                    }
+                                }
                             },
-                            onListen = { env.speak(displayLabel, displayLabel) },
-                            doneWord = env.primary("पैक", "Packed"),
-                            pendingWord = env.primary("बाकी", "To pack"),
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(
-                                onClick = { env.scope.launch { env.hospitalBagDao.delete(item) } },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text(env.primary("हटाएँ", "Remove")) }
-                        }
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .semantics { contentDescription = "$removeLabel: $displayLabel" },
+                        ) { Text(removeLabel) }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        OfflineLine(
-            text = env.primary(
-                "आपके रिकॉर्ड इसी फ़ोन में रहते हैं। चित्र एक बार डाउनलोड होते हैं, फिर ऑफ़लाइन चलते हैं।",
-                "Your records stay on this phone. Illustrations download once, then work offline.",
-            ),
-        )
         Spacer(Modifier.height(28.dp))
+    }
+    SnackbarHost(
+        hostState = snackbarHost,
+        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+    )
     }
 }
 
@@ -843,16 +955,8 @@ fun EmergencyCardScreen(env: AppEnv) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
     ) {
         BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
-        Text(env.primary("आपातकालीन कार्ड", "Emergency card"), style = MaterialTheme.typography.displaySmall)
-        Text(
-            env.primary(
-                "यह जानकारी सिर्फ़ इसी फ़ोन में है। किसी को भेजनी हो तो आप खुद भेजें।",
-                "This information is only on this phone. Share it yourself if needed."
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(16.dp))
+        Text(env.primary("आपातकालीन कार्ड", "Emergency card"), style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(12.dp))
         EmergencyLine(env, "नाम", "Name", env.profile.name.ifBlank { "—" })
         EmergencyLine(env, "गर्भावस्था का सप्ताह", "Pregnancy week", week?.toString() ?: "—")
         EmergencyLine(env, "संभावित प्रसव तारीख़", "Estimated due date", due?.let { env.fmtDate(it) } ?: "—")
@@ -861,9 +965,49 @@ fun EmergencyCardScreen(env: AppEnv) {
         EmergencyLine(env, "वाहन", "Transport", planMap["transport"]?.ifBlank { null } ?: "—")
         EmergencyLine(env, "जन्म साथी", "Birth partner", planMap["companion"]?.ifBlank { null } ?: "—")
         Spacer(Modifier.height(16.dp))
+        // Call is the primary action: ambulance first, then the saved
+        // emergency number, then midwife/doctor. Warning signs demote.
+        val ambulance = contacts.firstOrNull { it.role == "ambulance" && it.phone.isNotBlank() }
+        val midwife = contacts.firstOrNull { it.role == "asha" && it.phone.isNotBlank() }
+        val callTarget: Pair<String, String>? = when {
+            ambulance != null ->
+                env.primary("एम्बुलेंस को फ़ोन करें", "Call ambulance") to ambulance.phone
+            env.profile.emergencyNumber.isNotBlank() ->
+                env.primary("आपातकालीन नंबर पर फ़ोन करें", "Call emergency number") to
+                    env.profile.emergencyNumber
+            midwife != null ->
+                env.primary("दाई या डॉक्टर को फ़ोन करें", "Call midwife or doctor") to midwife.phone
+            else -> null
+        }
+        if (callTarget != null) {
+            MaaPrimaryButton(
+                textHindi = callTarget.first + " · " + callTarget.second,
+                onClick = { env.call(callTarget.second) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+        } else {
+            // No number saved anywhere: one clear next step, not just
+            // warning signs. Phone numbers live on the Prepare screen.
+            MaaPrimaryButton(
+                textHindi = env.primary("आपातकालीन नंबर जोड़ें", "Add an emergency number"),
+                onClick = { env.navigatePush(Route.Prepare) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                env.primary(
+                    "नंबर जोड़ते ही यहाँ एक टैप में फ़ोन होगा।",
+                    "Once a number is saved, calling is one tap from here.",
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+        }
         CONTACT_ROLES.forEach { (role, labels) ->
             val c = contacts.firstOrNull { it.role == role }
-            if (c != null && c.phone.isNotBlank()) {
+            if (c != null && c.phone.isNotBlank() && c.phone != callTarget?.second) {
                 CallRow(
                     labelHindi = env.primary(labels.first, labels.second),
                     numberText = listOf(c.name, c.phone).filter { it.isNotBlank() }.joinToString(" · "),
@@ -875,8 +1019,8 @@ fun EmergencyCardScreen(env: AppEnv) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        MaaPrimaryButton(
-            textHindi = env.primary("खतरे के लक्षण देखें", "See warning signs"),
+        BloomOutlinedButton(
+            text = env.primary("खतरे के लक्षण देखें", "See warning signs"),
             onClick = { env.navigate(Route.Danger) },
             modifier = Modifier.fillMaxWidth(),
         )

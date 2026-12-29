@@ -118,7 +118,7 @@ fun OfflineLine(
 @Composable
 fun BloomWordmark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        BloomMark(Modifier.size(30.dp), colour = MaterialTheme.colorScheme.primary)
+        BloomMark(Modifier.size(26.dp), colour = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(BloomSpacing.xs))
         Text(
             "Bloom", fontFamily = BloomSerifFamily,
@@ -182,7 +182,7 @@ fun StatusPill(text: String, modifier: Modifier = Modifier, tone: PillTone = Pil
     }
     Surface(modifier, shape = RoundedCornerShape(BloomRadii.pill), color = bg) {
         Text(text, style = MaterialTheme.typography.labelMedium, color = fg,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
 enum class PillTone { Sage, Blush, Apricot, Neutral }
@@ -204,9 +204,9 @@ fun IconBadge(
         PillTone.Apricot -> scheme.tertiaryContainer to scheme.tertiary
         PillTone.Neutral -> scheme.surfaceContainerLow to scheme.onSurfaceVariant
     }
-    Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.size(40.dp), contentAlignment = Alignment.Center) {
         Surface(shape = CircleShape, color = bg, modifier = Modifier.fillMaxSize()) {}
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -219,7 +219,7 @@ fun IconBadge(
 fun BloomCard(
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
-    corner: Int = 28,
+    corner: Int = 24,
     contentPadding: PaddingValues = PaddingValues(BloomSpacing.cardPadding),
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -250,8 +250,8 @@ fun BloomGroupCard(
     content: @Composable () -> Unit,
 ) {
     BloomCard(modifier = modifier, corner = 24) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(BloomSpacing.sm))
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(BloomSpacing.xs))
         content()
     }
 }
@@ -281,7 +281,7 @@ fun MaaPrimaryButton(
             disabledContainerColor = scheme.outlineVariant,
             disabledContentColor = scheme.onSurfaceVariant,
         ),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
@@ -308,14 +308,14 @@ fun MaaSecondaryButton(
     Button(
         onClick = onClick, enabled = enabled,
         interactionSource = interactionSource,
-        modifier = modifier.heightIn(min = BloomTargets.primary)
+        modifier = modifier.heightIn(min = 52.dp)
             .bloomPressScale(interactionSource),
         shape = RoundedCornerShape(BloomRadii.pill),
         colors = ButtonDefaults.buttonColors(
             containerColor = scheme.secondaryContainer,
             contentColor = scheme.onSecondaryContainer,
         ),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
@@ -329,11 +329,11 @@ fun MaaSecondaryButton(
 @Composable
 fun BloomOutlinedButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: ImageVector? = null, horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier.heightIn(min = BloomTargets.primary)
+        modifier = modifier.heightIn(min = BloomTargets.minimum)
             .bloomClickable(onClick = onClick),
         shape = RoundedCornerShape(BloomRadii.pill),
         color = scheme.surfaceContainerLowest,
@@ -341,7 +341,7 @@ fun BloomOutlinedButton(
         contentColor = scheme.onSurface,
     ) {
         Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.padding(horizontal = horizontalPadding, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -370,7 +370,7 @@ fun ListenButton(
     val scheme = MaterialTheme.colorScheme
     val tail = durationText
     Surface(
-        modifier = modifier.heightIn(min = BloomTargets.primary)
+        modifier = modifier.heightIn(min = 52.dp)
             .bloomClickable(onClick = onClick)
             .semantics {
                 contentDescription = listOf(labelHindi, tail)
@@ -382,7 +382,7 @@ fun ListenButton(
         contentColor = scheme.primary,
     ) {
         Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -412,7 +412,7 @@ fun RowListenButton(onClick: () -> Unit, contentDescription: String, modifier: M
 fun ListenCircleButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier.size(56.dp)
+        modifier = modifier.size(48.dp)
             .bloomClickable(onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         shape = CircleShape, color = scheme.surfaceContainerLowest,
@@ -420,7 +420,7 @@ fun ListenCircleButton(onClick: () -> Unit, contentDescription: String, modifier
         contentColor = scheme.primary,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(BloomIcons.Listen, contentDescription = null, modifier = Modifier.size(26.dp))
+            Icon(BloomIcons.Listen, contentDescription = null, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -435,7 +435,7 @@ fun ListenCircleButton(onClick: () -> Unit, contentDescription: String, modifier
 fun HubSettingsButton(hindi: Boolean, onClick: () -> Unit) {
     val label = if (hindi) "सेटिंग" else "Settings"
     Surface(
-        modifier = Modifier.heightIn(min = BloomTargets.primary)
+        modifier = Modifier.heightIn(min = BloomTargets.minimum)
             .bloomClickable(onClick = onClick),
         shape = RoundedCornerShape(BloomRadii.pill),
         color = Color.Transparent,
@@ -498,7 +498,7 @@ fun BloomBottomBar(
     val reduced = rememberReducedMotion()
     Row(
         modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(horizontal = BloomSpacing.md, vertical = 12.dp),
+            .padding(horizontal = BloomSpacing.md, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -529,7 +529,7 @@ fun BloomBottomBar(
                     )
                     Surface(
                         modifier = Modifier.weight(1f)
-                            .heightIn(min = 60.dp)
+                            .heightIn(min = 56.dp)
                             .selectable(
                                 selected = isSelected, role = Role.Tab,
                                 onClick = { onDestinationSelected(destination) },
@@ -540,7 +540,7 @@ fun BloomBottomBar(
                         else scheme.onSurfaceVariant,
                     ) {
                         Column(
-                            Modifier.padding(horizontal = 2.dp, vertical = 8.dp),
+                            Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
@@ -576,7 +576,7 @@ fun BloomBottomBar(
                     modifier = Modifier.size(24.dp))
                 Text(
                     helpLabel,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1, textAlign = TextAlign.Center,
                 )
@@ -649,7 +649,7 @@ fun SectionRow(
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = BloomTargets.row)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -659,7 +659,7 @@ fun SectionRow(
             Column(Modifier.weight(1f)) {
                 BilingualText(titleHindi, titleEnglish, bold = true)
                 if (subtitle.isNotEmpty()) {
-                    Text(subtitle, style = MaterialTheme.typography.bodyLarge,
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant)
                 }
             }
@@ -696,7 +696,7 @@ fun QuietRow(
             Modifier.fillMaxWidth().heightIn(min = BloomTargets.row)
                 .then(if (onClick != null) Modifier.bloomClickable(onClick = onClick)
                 else Modifier)
-                .padding(vertical = 12.dp),
+                .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -708,7 +708,7 @@ fun QuietRow(
                 Text(title, style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold)
                 if (subtitle.isNotEmpty()) {
-                    Text(subtitle, style = MaterialTheme.typography.bodyLarge,
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant)
                 }
             }
@@ -876,7 +876,7 @@ fun LanguageRow(
         shadowElevation = BloomElevation.flat,
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selected) {
@@ -945,10 +945,8 @@ fun CallRow(
         contentColor = if (urgent) Color.White else scheme.onSurface,
         shadowElevation = BloomElevation.flat,
     ) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (urgent) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Surface(shape = CircleShape,
@@ -961,16 +959,10 @@ fun CallRow(
                 IconBadge(BloomIcons.Call,
                     tone = if (sagePill) PillTone.Sage else PillTone.Blush)
             }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(labelHindi, style = MaterialTheme.typography.titleLarge,
-                    color = if (urgent) Color.White else scheme.onSurface)
-                if (sub.isNotEmpty()) {
-                    Text(sub, style = MaterialTheme.typography.bodyLarge,
-                        color = if (urgent) Color.White.copy(alpha = 0.9f)
-                        else scheme.onSurfaceVariant)
-                }
-            }
+            Spacer(Modifier.width(12.dp))
+            Text(labelHindi, style = MaterialTheme.typography.titleLarge,
+                color = if (urgent) Color.White else scheme.onSurface,
+                modifier = Modifier.weight(1f))
             Spacer(Modifier.width(12.dp))
             Surface(
                 shape = RoundedCornerShape(BloomRadii.pill),
@@ -996,6 +988,13 @@ fun CallRow(
                 }
             }
         }
+        if (sub.isNotEmpty()) {
+            Text(sub, style = MaterialTheme.typography.bodyMedium,
+                color = if (urgent) Color.White.copy(alpha = 0.9f)
+                else scheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 56.dp, top = 2.dp))
+        }
+        }
     }
     if (showDivider) Spacer(Modifier.height(BloomSpacing.siblingGap))
 }
@@ -1019,21 +1018,21 @@ fun EmptyState(
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 32.dp),
+        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (icon != null) {
-            Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
                 Surface(shape = CircleShape, color = scheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxSize()) {}
                 Icon(icon, contentDescription = null, tint = scheme.primary,
-                    modifier = Modifier.size(44.dp))
+                    modifier = Modifier.size(36.dp))
             }
         } else {
-            BloomRing(currentWeek = 0, size = 120.dp, showWeekLabel = false,
+            BloomRing(currentWeek = 0, size = 88.dp, showWeekLabel = false,
                 contentDescription = "")
         }
-        Spacer(Modifier.height(BloomSpacing.lg))
+        Spacer(Modifier.height(BloomSpacing.sm))
         Text(titleHindi, style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center)
         if (titleEnglish.isNotEmpty() && titleEnglish != titleHindi) {
@@ -1050,7 +1049,7 @@ fun EmptyState(
                 color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (onAction != null && actionHindi.isNotEmpty()) {
-            Spacer(Modifier.height(BloomSpacing.lg))
+            Spacer(Modifier.height(BloomSpacing.md))
             MaaPrimaryButton(textHindi = actionHindi, textEnglish = actionEnglish,
                 onClick = onAction)
         }
@@ -1061,13 +1060,13 @@ fun EmptyState(
 @Composable
 fun BloomBackButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
-        modifier = modifier.heightIn(min = BloomTargets.primary)
+        modifier = modifier.heightIn(min = BloomTargets.minimum)
             .bloomClickable(onClick = onClick),
         shape = RoundedCornerShape(BloomRadii.pill), color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.primary,
     ) {
         Row(
-            Modifier.padding(horizontal = BloomSpacing.xs, vertical = 12.dp),
+            Modifier.padding(horizontal = BloomSpacing.xs, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(BloomIcons.ArrowBack, contentDescription = null,
