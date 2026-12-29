@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Button
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -39,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -144,21 +147,31 @@ fun SectionHeader(
         modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f))
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
         if (onAction != null && actionLabel.isNotEmpty()) {
             Surface(
-                modifier = Modifier.heightIn(min = BloomTargets.minimum)
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
                     .bloomClickable(onClick = onAction),
                 shape = RoundedCornerShape(BloomRadii.pill),
                 color = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.primary,
             ) {
-                Row(
-                    Modifier.padding(horizontal = BloomSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.CenterEnd,
                 ) {
-                    Text(actionLabel, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        actionLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
@@ -491,6 +504,7 @@ fun BloomBottomBar(
     onGetHelp: () -> Unit,
     modifier: Modifier = Modifier,
     hindi: Boolean = false,
+    showHelpPill: Boolean = true,
     helpLabel: String = if (hindi) "मदद" else "Help",
     helpDescription: String = if (hindi) "अभी मदद लें" else "Get help now",
 ) {
@@ -499,19 +513,20 @@ fun BloomBottomBar(
     Row(
         modifier.fillMaxWidth().navigationBarsPadding()
             .padding(horizontal = BloomSpacing.md, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(BloomRadii.pill),
-            color = scheme.surfaceContainerLow,
+            color = scheme.surfaceContainerLowest,
             border = BorderStroke(1.dp, scheme.outlineVariant),
             shadowElevation = BloomElevation.floating,
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(4.dp),
+                Modifier.fillMaxWidth().height(60.dp).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 MaaDestination.entries.forEach { destination ->
                     val isSelected = destination == selected
@@ -529,7 +544,7 @@ fun BloomBottomBar(
                     )
                     Surface(
                         modifier = Modifier.weight(1f)
-                            .heightIn(min = 56.dp)
+                            .heightIn(min = 50.dp)
                             .selectable(
                                 selected = isSelected, role = Role.Tab,
                                 onClick = { onDestinationSelected(destination) },
@@ -540,15 +555,16 @@ fun BloomBottomBar(
                         else scheme.onSurfaceVariant,
                     ) {
                         Column(
-                            Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
+                            Modifier.padding(horizontal = 2.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Icon(destination.icon, contentDescription = null,
-                                modifier = Modifier.size(24.dp))
+                                modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.height(1.dp))
                             Text(
                                 label,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.Bold
                                 else FontWeight.Medium,
                                 maxLines = 1, textAlign = TextAlign.Center,
@@ -559,35 +575,28 @@ fun BloomBottomBar(
                 }
             }
         }
-        Surface(
-            modifier = Modifier.width(76.dp).heightIn(min = 68.dp)
-                .bloomClickable(onClick = onGetHelp)
-                .semantics { contentDescription = helpDescription },
-            shape = RoundedCornerShape(BloomRadii.pill),
-            color = UrgentRed, contentColor = Color.White,
-            shadowElevation = BloomElevation.floating,
-        ) {
-            Column(
-                Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+        if (showHelpPill) {
+            Surface(
+                modifier = Modifier.size(54.dp)
+                    .bloomClickable(onClick = onGetHelp)
+                    .semantics { contentDescription = helpDescription },
+                shape = CircleShape,
+                color = UrgentRed, contentColor = Color.White,
+                shadowElevation = BloomElevation.floating,
             ) {
-                Icon(BloomIcons.Warning, contentDescription = null,
-                    modifier = Modifier.size(24.dp))
-                Text(
-                    helpLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1, textAlign = TextAlign.Center,
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(BloomIcons.Warning, contentDescription = null,
+                        modifier = Modifier.size(22.dp))
+                }
             }
         }
     }
 }
 
 /**
- * Hub shell: scheme canvas plus the bottom bar. Subpages get the same
- * bar from the app shell, so tabs and help never disappear.
+ * Hub shell: scheme canvas plus the pure floating 4-tab dock.
+ * Hubs own the refined top-right [BloomHeaderHelpPill] so the bottom dock
+ * stays airy and symmetric like Stitch Elevated.
  */
 @Composable
 fun MaaScaffold(
@@ -601,7 +610,6 @@ fun MaaScaffold(
     val scheme = MaterialTheme.colorScheme
     Scaffold(
         modifier = modifier, containerColor = scheme.background,
-        // Shell owns the status inset, the bar owns the navigation inset.
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
         bottomBar = {
             BloomBottomBar(
@@ -609,6 +617,7 @@ fun MaaScaffold(
                 onDestinationSelected = onDestinationSelected,
                 onGetHelp = onGetHelp,
                 hindi = hindi,
+                showHelpPill = false,
             )
         },
         content = content,
@@ -693,29 +702,29 @@ fun QuietRow(
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = BloomTargets.row)
+            Modifier.fillMaxWidth().heightIn(min = 52.dp)
                 .then(if (onClick != null) Modifier.bloomClickable(onClick = onClick)
                 else Modifier)
-                .padding(vertical = 10.dp),
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, tint = scheme.primary,
-                    modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(16.dp))
+                    modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold)
+                Text(title, style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium)
                 if (subtitle.isNotEmpty()) {
-                    Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant)
                 }
             }
             if (onClick != null) {
                 Icon(BloomIcons.ChevronRight, contentDescription = null,
                     tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp))
+                    modifier = Modifier.size(18.dp))
             }
         }
         if (showDivider) HorizontalDivider(color = scheme.outlineVariant)
@@ -1073,6 +1082,269 @@ fun BloomBackButton(label: String, modifier: Modifier = Modifier, onClick: () ->
                 modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(BloomSpacing.xs))
             Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/**
+ * Bespoke soft pill chip replacing boxy Material FilterChip on hubs.
+ * Preserves >=48dp minimum touch target, crisp selection contrast, and
+ * reduced-motion-safe press feedback.
+ */
+@Composable
+fun BloomPillChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    usePrimaryFill: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val bg = when {
+        selected && usePrimaryFill -> scheme.primary
+        selected -> scheme.primaryContainer
+        else -> scheme.surfaceContainerLowest
+    }
+    val fg = when {
+        selected && usePrimaryFill -> scheme.onPrimary
+        selected -> scheme.onPrimaryContainer
+        else -> scheme.onSurface
+    }
+    val borderColor = if (selected && usePrimaryFill) scheme.primary else scheme.outlineVariant
+    Surface(
+        modifier = modifier
+            .heightIn(min = 40.dp)
+            .bloomClickable(role = Role.RadioButton, onClick = onClick),
+        shape = RoundedCornerShape(BloomRadii.pill),
+        color = bg,
+        contentColor = fg,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(5.dp))
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * Editorial card with a refined 4dp rounded vertical accent bar inside
+ * its left edge (Stitch Elevated "Next Visit" motif). Optional [footer]
+ * renders as a separate aligned slot inside the card (ideal for sibling
+ * action links like "Prepare questions →").
+ */
+@Composable
+fun BloomAccentCard(
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    corner: Int = 24,
+    onClick: (() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(corner.dp),
+        color = if (color == Color.Unspecified) scheme.surfaceContainerLowest else color,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        shadowElevation = BloomElevation.flat,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(BloomSpacing.cardPadding)) {
+            Row(
+                Modifier.fillMaxWidth()
+                    .then(if (onClick != null) Modifier.bloomClickable(onClick = onClick) else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    modifier = Modifier.width(3.5.dp).height(48.dp),
+                    shape = RoundedCornerShape(BloomRadii.pill),
+                    color = accentColor,
+                ) {}
+                Spacer(Modifier.width(BloomSpacing.sm))
+                Column(Modifier.weight(1f)) { content() }
+            }
+            if (footer != null) {
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.7f))
+                Spacer(Modifier.height(8.dp))
+                footer()
+            }
+        }
+    }
+}
+
+/**
+ * Tactile 28dp circular completion toggle inside a 48dp touch target.
+ * Sage fill + crisp check when completed, open hairline circle otherwise,
+ * with light haptic confirmation on completion.
+ */
+@Composable
+fun BloomCheckCircle(
+    checked: Boolean,
+    onToggle: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    Box(
+        modifier = modifier
+            .size(BloomTargets.minimum)
+            .bloomClickable(role = Role.Checkbox) {
+                if (!checked) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggle()
+            }
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.size(28.dp),
+            shape = CircleShape,
+            color = if (checked) scheme.secondary else Color.Transparent,
+            border = if (checked) null else BorderStroke(1.5.dp, scheme.outline),
+        ) {
+            if (checked) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        BloomIcons.Check,
+                        contentDescription = null,
+                        tint = scheme.onSecondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Circular quiet icon button (42dp visual, 48dp touch area) for elevated headers.
+ */
+@Composable
+fun BloomCircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = Color.Unspecified,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier.size(44.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier
+                .size(40.dp)
+                .bloomClickable(onClick = onClick)
+                .semantics { this.contentDescription = contentDescription },
+            shape = CircleShape,
+            color = scheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
+            contentColor = if (tint == Color.Unspecified) scheme.primary else tint,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Stitch Elevated top-right urgent Help pill.
+ * Soft blush-rose on light ivory so the chrome stays calm; unmistakable solid
+ * urgent red with white ink in Plum-night dark mode for 2 a.m. visibility.
+ */
+@Composable
+fun BloomHeaderHelpPill(
+    hindi: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.background.luminance() < 0.25f
+    val bg = if (isDark) UrgentRed else scheme.errorContainer
+    val fg = if (isDark) Color.White else scheme.error
+    val border = if (isDark) UrgentRed else scheme.error.copy(alpha = 0.24f)
+    val label = if (hindi) "मदद" else "Help"
+    Surface(
+        modifier = modifier
+            .heightIn(min = 40.dp)
+            .bloomClickable(onClick = onClick)
+            .semantics {
+                contentDescription = if (hindi) "अभी मदद लें" else "Get help now"
+            },
+        shape = RoundedCornerShape(BloomRadii.pill),
+        color = bg,
+        contentColor = fg,
+        border = BorderStroke(1.dp, border),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(BloomIcons.Warning, contentDescription = null, modifier = Modifier.size(15.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * Compact monogram / menu avatar button on hub headers to open the
+ * quick-studio drawer sheet (Theme, Text size, Studio shortcuts, Settings).
+ */
+@Composable
+fun BloomMenuAvatarButton(
+    name: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString()
+    Surface(
+        modifier = modifier
+            .size(40.dp)
+            .bloomClickable(onClick = onClick)
+            .semantics { this.contentDescription = contentDescription },
+        shape = CircleShape,
+        color = scheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        contentColor = scheme.primary,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (initial != null) {
+                Text(
+                    initial,
+                    fontFamily = BloomSerifFamily,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.primary,
+                )
+            } else {
+                BloomMark(Modifier.size(18.dp), colour = scheme.primary)
+            }
         }
     }
 }

@@ -36,7 +36,7 @@ class NavigationModelTest {
             Route.FaqHub, Route.IllustratedGuides, Route.PracticalGuides,
             Route.UniversalSearch, Route.QuickTips, Route.MealPlans,
             Route.RecipeDetail, Route.WeekGuide, Route.TopicDetail,
-            Route.Questions, Route.BirthPlan, Route.Danger,
+            Route.Questions, Route.BirthPlan, Route.Danger, Route.StoryDeck,
         ).forEach { route ->
             assertTrue("$route must show the shell Help door",
                 NavigationModel.showsShellHelpDoor(route))
@@ -80,6 +80,8 @@ class NavigationModelTest {
         assertEquals(Route.Today, NavigationModel.backFallback(Route.Prepare))
         assertEquals(Route.Care, NavigationModel.backFallback(Route.Movement))
         assertEquals(Route.Learn, NavigationModel.backFallback(Route.BabyNames))
+        assertEquals(Route.Learn, NavigationModel.ownerTab(Route.StoryDeck))
+        assertEquals(Route.Learn, NavigationModel.backFallback(Route.StoryDeck))
         assertEquals(
             Route.Prepare, NavigationModel.backFallback(Route.HospitalBag),
         )

@@ -104,6 +104,7 @@ import com.maasaathi.app.feature.IllustratedGuidesScreen
 import com.maasaathi.app.feature.PracticalGuidesScreen
 import com.maasaathi.app.feature.UniversalSearchScreen
 import com.maasaathi.app.feature.QuickTipsScreen
+import com.maasaathi.app.feature.StoryDeckScreen
 import com.maasaathi.app.feature.AppLockScreen
 
 class MainActivity : ComponentActivity() {
@@ -177,6 +178,7 @@ fun MaaApp(routeRequest: Pair<String, Long>? = null) {
     var selectedTopic by rememberSaveable { mutableStateOf("") }
     var lastWasBack by remember { mutableStateOf(false) }
     var selectedRecipe by rememberSaveable { mutableStateOf("") }
+    var selectedStoryId by rememberSaveable { mutableStateOf("") }
     var appUnlocked by rememberSaveable { mutableStateOf(false) }
 
     if (profile == null) {
@@ -322,6 +324,11 @@ fun MaaApp(routeRequest: Pair<String, Long>? = null) {
         openWeek = { week -> selectedWeek = week; navigate(Route.WeekGuide) },
         openTopic = { id -> selectedTopic = id; navigate(Route.TopicDetail) },
         openRecipe = { id -> selectedRecipe = id; navigate(Route.RecipeDetail) },
+        openStory = { deck ->
+            com.maasaathi.app.feature.NavPreselect.activeStoryDeck = deck
+            selectedStoryId = deck.id
+            navigate(Route.StoryDeck)
+        },
         navigatePush = ::navigatePush, resetTo = ::resetTo,
         reselectTick = reselectTick,
     )
@@ -378,7 +385,7 @@ fun MaaApp(routeRequest: Pair<String, Long>? = null) {
           Box(
               Modifier.fillMaxSize().statusBarsPadding().imePadding()
                   .padding(
-                      bottom = if (showBottomBar) 92.dp + navBarBottom else 0.dp,
+                      bottom = if (showBottomBar) 84.dp + navBarBottom else 0.dp,
                   )
           ) {
           BloomRouteTransition(
@@ -433,6 +440,7 @@ fun MaaApp(routeRequest: Pair<String, Long>? = null) {
             Route.PracticalGuides -> PracticalGuidesScreen(env)
             Route.UniversalSearch -> UniversalSearchScreen(env)
             Route.QuickTips -> QuickTipsScreen(env)
+            Route.StoryDeck -> StoryDeckScreen(env, selectedStoryId)
             }
             }
           }

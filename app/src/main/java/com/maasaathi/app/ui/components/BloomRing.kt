@@ -56,6 +56,7 @@ fun BloomRing(
     size: Dp = 168.dp,
     showWeekLabel: Boolean = true,
     weeksWord: String = "weeks",
+    subLabel: String = "",
     contentDescription: String = "Week $currentWeek of $totalWeeks",
     animate: Boolean = true,
     style: RingStyle = RingStyle.Weeks,
@@ -143,9 +144,98 @@ fun BloomRing(
                 )
                 Text(
                     text = weeksWord,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Normal,
                     color = scheme.onSurfaceVariant,
                 )
+                if (subLabel.isNotEmpty()) {
+                    Text(
+                        text = subLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Semi-circular 210° readiness petal arc (Stitch Prepare Elevated).
+ * Done petals in sage, next petal in gold, remaining petals as open hairlines.
+ * Always paired with explicit words ("7 of 12 ready") right underneath.
+ */
+@Composable
+fun BloomReadinessArc(
+    done: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+    width: Dp = 224.dp,
+    height: Dp = 120.dp,
+    contentDescription: String = "$done of $total ready",
+    animate: Boolean = true,
+    centerContent: (@Composable () -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val reduced = rememberReducedMotion()
+    val safeTotal = total.coerceIn(1, 24)
+    val safeDone = done.coerceIn(0, safeTotal)
+
+    var opened by remember { mutableStateOf(!animate || reduced) }
+    LaunchedEffect(Unit) { opened = true }
+    val progress by animateFloatAsState(
+        targetValue = if (opened) 1f else 0f,
+        animationSpec = BloomMotion.spec(BloomMotion.heroMs + 100),
+        label = "bloomReadinessArc",
+    )
+    val openProgress = if (reduced || !animate) 1f else progress
+
+    Box(
+        modifier = modifier
+            .size(width = width, height = height)
+            .clearAndSetSemantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Canvas(Modifier.size(width = width, height = height)) {
+            val radius = (this.size.width * 0.43f).coerceAtMost(this.size.height * 0.88f)
+            val centre = Offset(this.size.width / 2f, this.size.height * 0.90f)
+            val petalLen = (radius * 0.22f).coerceAtLeast(11f)
+            val petalWidth = (radius * 0.088f).coerceIn(5f, 10f)
+            val startDeg = -195.0
+            val sweepDeg = 210.0
+
+            for (i in 0 until safeTotal) {
+                val frac = if (safeTotal == 1) 0.5 else i.toDouble() / (safeTotal - 1)
+                val angle = Math.toRadians(startDeg + sweepDeg * frac)
+                val dir = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+                val petalT = ((openProgress * (safeTotal + 3)) - i).coerceIn(0f, 1f)
+                val len = petalLen * (0.4f + 0.6f * petalT)
+                val inner = centre + dir * (radius - len / 2f)
+                val outer = centre + dir * (radius + len / 2f)
+                val isDone = i < safeDone
+                val isNext = i == safeDone
+                val colour = when {
+                    isDone -> scheme.secondary
+                    isNext -> scheme.tertiary
+                    else -> scheme.outlineVariant
+                }
+                val alpha = 0.25f + 0.75f * petalT
+                drawLine(
+                    color = colour.copy(alpha = alpha),
+                    start = inner,
+                    end = outer,
+                    strokeWidth = when {
+                        isNext -> petalWidth * 1.15f
+                        isDone -> petalWidth
+                        else -> petalWidth * 0.58f
+                    },
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+        if (centerContent != null) {
+            Box(Modifier.align(Alignment.BottomCenter)) {
+                centerContent()
             }
         }
     }

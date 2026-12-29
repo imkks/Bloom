@@ -2,6 +2,7 @@ package com.maasaathi.app.feature
 
 import android.content.Context
 import android.content.Intent
+import com.maasaathi.app.content.StoryDeck
 import com.maasaathi.app.data.AppointmentDao
 import com.maasaathi.app.data.BirthPlanDao
 import com.maasaathi.app.data.HospitalBagDao
@@ -28,7 +29,8 @@ enum class Route {
     OnboardingConsent, OnboardingNotify, Partner, ShareWeek,
     DoctorSummary, RecipeDetail, AboutDisclaimer,
     Journal, Bump, Lifecycle, Appointments, Kegel, Weight,
-    BabyStudio, BirthPlan, FaqHub, IllustratedGuides, PracticalGuides, UniversalSearch, QuickTips
+    BabyStudio, BirthPlan, FaqHub, IllustratedGuides, PracticalGuides, UniversalSearch, QuickTips,
+    StoryDeck
 }
 
 /**
@@ -37,7 +39,7 @@ enum class Route {
  * screen consumes the value and clears it back to null. Process-local
  * only — never persisted, never part of backup.
  */
-object NavPreselect { var guideId: String? = null; var faqQuery: String? = null; var questionKey: String? = null; var nameQuery: String? = null; var mealQuery: String? = null }
+object NavPreselect { var guideId: String? = null; var faqQuery: String? = null; var questionKey: String? = null; var nameQuery: String? = null; var mealQuery: String? = null; var activeStoryDeck: StoryDeck? = null }
 
 /**
  * Bloom environment. English is the default language; Hindi applies only
@@ -69,6 +71,8 @@ class AppEnv(
     val openTopic: (String) -> Unit,
     /** Lane D: open the full recipe detail screen by recipe id. */
     val openRecipe: (String) -> Unit = {},
+    /** Open an interactive tap-to-read story card deck. */
+    val openStory: (StoryDeck) -> Unit = {},
     /** Push even a tab route, so back returns here (Danger → Prepare). */
     val navigatePush: (Route) -> Unit = navigate,
     /** Clear history and land on [Route] (delete-all, stop, leave demo). */

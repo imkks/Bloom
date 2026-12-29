@@ -26,7 +26,7 @@ object NavigationModel {
         Route.WeekGuide, Route.TopicDetail, Route.MealPlans, Route.BabyNames,
         Route.DayByDay, Route.BabyStudio, Route.FaqHub, Route.QuickTips,
         Route.IllustratedGuides, Route.PracticalGuides, Route.UniversalSearch,
-        Route.ShareWeek, Route.RecipeDetail -> Route.Learn
+        Route.ShareWeek, Route.RecipeDetail, Route.StoryDeck -> Route.Learn
         Route.AncPlanner, Route.VisitForm, Route.Questions,
         Route.Movement, Route.Contractions, Route.HealthLogs, Route.SymptomLog,
         Route.Ultrasound, Route.Timeline, Route.Kegel, Route.Weight,
