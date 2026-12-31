@@ -70,7 +70,9 @@ object TransferStore {
             kegelTrainings = db.kegelDao().exportTrainings(),
             kegelStatistics = db.kegelDao().exportStatistics(),
             bumpPhotos = db.bumpDao().exportAll(),
-            appointments = db.appointmentDao().exportAll()
+            appointments = db.appointmentDao().exportAll(),
+            birthPlanSelections = db.birthPlanDao().exportAll(),
+            hospitalBagItems = db.hospitalBagDao().exportAll()
         )
     }
 
@@ -254,6 +256,12 @@ object TransferStore {
                 for (b in plan.bumpIndexUpserts) db.bumpDao().upsert(b)
                 for (a in plan.appointmentsToInsert) {
                     db.appointmentDao().insert(a.copy(id = 0))
+                }
+                for (b in plan.birthPlanUpserts) {
+                    db.birthPlanDao().upsert(b)
+                }
+                for (item in plan.hospitalBagToInsert) {
+                    db.hospitalBagDao().insert(item.copy(id = 0))
                 }
                 // Index rows for photos written from .apt even when the
                 // plan considered them unchanged.

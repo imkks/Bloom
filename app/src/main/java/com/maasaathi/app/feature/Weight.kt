@@ -29,7 +29,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.data.HealthLog
@@ -74,10 +76,12 @@ fun WeightScreen(env: AppEnv) {
             profile.heightCm?.let { fmt1(if (inches) WeightLogic.cmToIn(it) else it) } ?: ""
         )
     }
-    var recordDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var recordDateEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var recordWeight by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
     var deleteTarget by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingSetup by rememberSaveable { mutableStateOf(false) }
 
     fun displayWeight(kg: Double): String =
         if (lb) "${fmt1(WeightLogic.kgToLb(kg))} lb" else "${fmt1(kg)} kg"
@@ -103,16 +107,25 @@ fun WeightScreen(env: AppEnv) {
         Spacer(Modifier.height(12.dp))
         BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
         Text(env.primary("वज़न और बढ़त", "Weight and gain"),
-            style = MaterialTheme.typography.displaySmall)
+            style = MaterialTheme.typography.headlineMedium)
         Text(
             env.primary(
-                "गर्भावस्था से पहले के वज़न और लंबाई से एक सामान्य बढ़त-सीमा बनती है। यह सिर्फ़ जानकारी है — आपके लिए सही सलाह आपकी दाई या डॉक्टर ही दे सकते हैं।",
-                "Your pre-pregnancy weight and height give a general gain range. This is information only — your midwife or doctor can advise what is right for you."
+                "शुरुआती वज़न और लंबाई से आपकी सामान्य सीमा।",
+                "Your usual range, from your starting weight and height."
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(14.dp))
+        TextButton(
+            onClick = { env.navigate(Route.HealthLogs) },
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
+            Text(env.primary(
+                "BP और शुगर अलग लिखें",
+                "BP and sugar are logged separately"
+            ))
+        }
+        Spacer(Modifier.height(6.dp))
 
         // Unit toggles (stored in profile, shared with Settings).
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -124,7 +137,7 @@ fun WeightScreen(env: AppEnv) {
                         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer
                     ),
                     label = { Text(label, style = MaterialTheme.typography.titleMedium) },
-                    modifier = Modifier.weight(1f).height(56.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 )
             }
             listOf("cm" to "cm", "in" to "in").forEach { (unit, label) ->
@@ -135,14 +148,34 @@ fun WeightScreen(env: AppEnv) {
                         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer
                     ),
                     label = { Text(label, style = MaterialTheme.typography.titleMedium) },
-                    modifier = Modifier.weight(1f).height(56.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 )
             }
         }
         Spacer(Modifier.height(10.dp))
 
-        // Pre-pregnancy weight + height.
-        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        // Pre-pregnancy weight + height: one row once saved, form on edit.
+        if (preKg != null && heightCm != null && !editingSetup) {
+            BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text(
+                        env.primary(
+                            "शुरुआत: ${displayWeight(preKg)} · ${fmt1(heightCm)} cm",
+                            "Starting: ${displayWeight(preKg)} · ${fmt1(heightCm)} cm"
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    TextButton(
+                        onClick = { editingSetup = true },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(env.primary("बदलें", "Edit")) }
+                }
+            }
+        } else BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Text(env.primary("शुरुआती जानकारी", "Starting point"),
                 style = MaterialTheme.typography.titleLarge)
             FormField(
@@ -180,7 +213,8 @@ fun WeightScreen(env: AppEnv) {
                             env.updateProfile {
                                 it.copy(momPreWeightKg = pre, momHeightM = height?.div(100.0))
                             }
-                            env.primary("सहेज लिया गया ✓", "Saved ✓")
+                            editingSetup = false
+                            env.primary("सहेज लिया गया", "Saved")
                         }
                     }
                 },
@@ -191,26 +225,7 @@ fun WeightScreen(env: AppEnv) {
 
         // BMI + band summary.
         if (bmi != null && category != null && preKg != null) {
-            val categoryLabel = when (category) {
-                WeightLogic.BmiCategory.UNDER ->
-                    env.primary("कम BMI समूह", "Lower BMI group")
-                WeightLogic.BmiCategory.NORMAL ->
-                    env.primary("मध्य BMI समूह", "Middle BMI group")
-                WeightLogic.BmiCategory.OVER ->
-                    env.primary("ऊँचा BMI समूह", "Higher BMI group")
-                WeightLogic.BmiCategory.OBESE ->
-                    env.primary("सबसे ऊँचा BMI समूह", "Highest BMI group")
-            }
-            val total = WeightLogic.totalBand(category)
             BloomCard {
-                Text(
-                    env.primary(
-                        "BMI ${fmt1(bmi)} · $categoryLabel",
-                        "BMI ${fmt1(bmi)} · $categoryLabel"
-                    ),
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Spacer(Modifier.height(6.dp))
                 if (currentWeek != null) {
                     val band = WeightLogic.bandForWeek(category, currentWeek)
                     Text(
@@ -221,13 +236,6 @@ fun WeightScreen(env: AppEnv) {
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
-                Text(
-                    env.primary(
-                        "पूरी गर्भावस्था में कुल सामान्य बढ़त: ${displayGain(total.minKg)} – ${displayGain(total.maxKg)}",
-                        "Usual total gain over the whole pregnancy: ${displayGain(total.minKg)} – ${displayGain(total.maxKg)}"
-                    ),
-                    style = MaterialTheme.typography.bodyLarge
-                )
                 if (gainKg != null && currentKg != null) {
                     Text(
                         env.primary(
@@ -239,7 +247,7 @@ fun WeightScreen(env: AppEnv) {
                 }
                 Text(
                     env.primary(
-                        "सीमा से बाहर होना अपने आप में कोई समस्या नहीं है। अपनी अगली जाँच में इस बारे में पूछें।",
+                        "सीमा से बाहर = अपने आप समस्या नहीं। अगली जाँच में पूछें।",
                         "Being outside the range is not by itself a problem. Ask about it at your next check-up."
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -267,9 +275,15 @@ fun WeightScreen(env: AppEnv) {
         BloomCard(color = MaterialTheme.colorScheme.secondaryContainer) {
             Text(env.primary("वज़न लिखें", "Log weight"),
                 style = MaterialTheme.typography.titleLarge)
-            FormField(env, "तारीख़ (YYYY-MM-DD)", "Date (YYYY-MM-DD)", recordDate) {
-                recordDate = it
-            }
+            MaaSecondaryButton(
+                textHindi = env.primary("तारीख़: ", "Date: ") +
+                    env.fmtDateShort(LocalDate.ofEpochDay(recordDateEpochDay)),
+                textEnglish = env.secondary("तारीख़: ", "Date: ") +
+                    env.fmtDateShort(LocalDate.ofEpochDay(recordDateEpochDay)),
+                onClick = { showDatePicker = true },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
             FormField(
                 env,
                 if (lb) "वज़न (lb)" else "वज़न (kg)",
@@ -280,14 +294,10 @@ fun WeightScreen(env: AppEnv) {
                 textHindi = env.primary("वज़न सहेजें", "Save weight"),
                 textEnglish = env.secondary("वज़न सहेजें", "Save weight"),
                 onClick = {
-                    val date = runCatching { LocalDate.parse(recordDate.trim()) }.getOrNull()
+                    val date = LocalDate.ofEpochDay(recordDateEpochDay)
                     val kg = recordWeight.toDoubleOrNull()
                         ?.let { if (lb) WeightLogic.lbToKg(it) else it }
                     message = when {
-                        date == null -> env.primary(
-                            "तारीख़ YYYY-MM-DD के रूप में लिखें, जैसे 2026-12-26।",
-                            "Write the date as YYYY-MM-DD, for example 2026-12-26."
-                        )
                         date.isAfter(LocalDate.now()) -> env.primary(
                             "भविष्य की तारीख़ का वज़न नहीं लिखा जा सकता।",
                             "A future date cannot be logged yet."
@@ -307,7 +317,7 @@ fun WeightScreen(env: AppEnv) {
                                 )
                             }
                             recordWeight = ""
-                            env.primary("सहेज लिया गया ✓", "Saved ✓")
+                            env.primary("सहेज लिया गया", "Saved")
                         }
                     }
                 },
@@ -315,8 +325,8 @@ fun WeightScreen(env: AppEnv) {
             )
             Text(
                 env.primary(
-                    "एक तारीख़ का एक ही रिकॉर्ड रहता है — उसी तारीख़ पर फिर सहेजने से पुराना बदल जाता है।",
-                    "One record per date — saving again on the same date replaces the old one."
+                    "एक तारीख़, एक रिकॉर्ड।",
+                    "One record per date."
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -327,7 +337,9 @@ fun WeightScreen(env: AppEnv) {
                 message,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 12.dp)
+                modifier = Modifier.padding(top = 12.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                }
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -352,7 +364,7 @@ fun WeightScreen(env: AppEnv) {
                 ),
                 icon = MaaIcons.Leaf, tone = PillTone.Apricot,
                 onClick = {
-                    recordDate = date.toString()
+                    recordDateEpochDay = date.toEpochDay()
                     recordWeight = fmt1(if (lb) WeightLogic.kgToLb(record.value1) else record.value1)
                     message = env.primary(
                         "ऊपर नया वज़न लिखकर सहेजें, या यह रिकॉर्ड हटाएँ।",
@@ -372,13 +384,22 @@ fun WeightScreen(env: AppEnv) {
         Spacer(Modifier.height(8.dp))
         Text(
             env.primary(
-                "यह सीमा BMI पर आधारित सामान्य जानकारी है, चिकित्सकीय सलाह नहीं। यह सामग्री मसौदा है और चिकित्सकीय समीक्षा बाकी है।",
-                "This range is general BMI-based information, not medical advice. This content is a draft pending clinical review."
+                "सामान्य जानकारी, चिकित्सकीय सलाह नहीं। मसौदा — समीक्षा बाकी।",
+                "General information, not medical advice. Draft pending review."
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (showDatePicker) {
+        LaneBDatePicker(
+            env = env,
+            initial = LocalDate.ofEpochDay(recordDateEpochDay),
+            onDismiss = { showDatePicker = false },
+            onPick = { recordDateEpochDay = it.toEpochDay(); showDatePicker = false }
+        )
     }
 
     deleteTarget?.let { id ->
@@ -406,7 +427,7 @@ fun WeightScreen(env: AppEnv) {
                 TextButton(
                     onClick = { deleteTarget = null },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text(env.primary("रहने दें", "Cancel")) }
+                ) { Text(env.primary("रद्द करें", "Cancel")) }
             }
         )
     }
@@ -444,10 +465,11 @@ private fun WeightChart(
         "Weight chart: usual range ${fmtW(bandMin)} to ${fmtW(bandMax)} from week 0 to 42. ${points.size} records."
     )
 
+    val scheme = MaterialTheme.colorScheme
     Text(env.primary("चार्ट — सामान्य सीमा और आपके रिकॉर्ड", "Chart — usual range and your records"),
         style = MaterialTheme.typography.titleMedium)
     Canvas(
-        Modifier.fillMaxWidth().height(220.dp).padding(top = 8.dp)
+        Modifier.fillMaxWidth().height(180.dp).padding(top = 8.dp)
             .semantics { contentDescription = summary }
     ) {
         fun x(week: Double): Float = (week / 42.0 * size.width).toFloat()
@@ -465,7 +487,7 @@ private fun WeightChart(
             }
             close()
         }
-        drawPath(band, color = Color(0xFFDCE5D8))
+        drawPath(band, color = scheme.secondaryContainer)
         // Band edges.
         val upper = Path().apply {
             table.forEachIndexed { week, b ->
@@ -479,11 +501,11 @@ private fun WeightChart(
                 if (week == 0) moveTo(px, py) else lineTo(px, py)
             }
         }
-        drawPath(upper, color = Color(0xFF5F7161), style = Stroke(width = 2.5f))
-        drawPath(lower, color = Color(0xFF5F7161), style = Stroke(width = 2.5f))
+        drawPath(upper, color = scheme.secondary, style = Stroke(width = 2.5f))
+        drawPath(lower, color = scheme.secondary, style = Stroke(width = 2.5f))
         // Pre-pregnancy baseline.
         drawLine(
-            color = Color(0xFF5F7161).copy(alpha = 0.5f),
+            color = scheme.secondary.copy(alpha = 0.5f),
             start = Offset(0f, y(preKg)), end = Offset(size.width, y(preKg)),
             strokeWidth = 2f
         )
@@ -494,11 +516,11 @@ private fun WeightChart(
                     if (i == 0) moveTo(x(week), y(kg)) else lineTo(x(week), y(kg))
                 }
             }
-            drawPath(line, color = Color(0xFF8E3B52), style = Stroke(width = 4f))
+            drawPath(line, color = scheme.primary, style = Stroke(width = 4f))
         }
         points.forEach { (week, kg) ->
-            drawCircle(color = Color(0xFF8E3B52), radius = 7f, center = Offset(x(week), y(kg)))
-            drawCircle(color = androidx.compose.ui.graphics.Color.White, radius = 3f,
+            drawCircle(color = scheme.primary, radius = 7f, center = Offset(x(week), y(kg)))
+            drawCircle(color = scheme.surfaceContainerLowest, radius = 3f,
                 center = Offset(x(week), y(kg)))
         }
     }

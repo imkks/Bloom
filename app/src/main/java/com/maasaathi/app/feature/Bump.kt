@@ -1,5 +1,6 @@
 package com.maasaathi.app.feature
 
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -131,6 +132,10 @@ fun BumpScreen(env: AppEnv) {
     var pendingSourceSlot by remember { mutableStateOf<String?>(null) }
     var makingCollage by remember { mutableStateOf(false) }
 
+    // System back returns to the gallery, not out of Bump entirely.
+    BackHandler(enabled = state !is BumpState.Gallery) {
+        state = BumpState.Gallery
+    }
     val filled = remember(refresh) { BumpFiles.filledSlots(env.context) }
     val gestationalWeek = env.profile.dueDate?.let {
         PregnancyMath.weekForDisplay(it, today)
@@ -277,8 +282,8 @@ fun BumpScreen(env: AppEnv) {
         Spacer(Modifier.height(6.dp))
         Text(
             env.primary(
-                "हर सप्ताह एक फ़ोटो — सिर्फ़ इस फ़ोन में। साझा करना हो तो आप खुद चुनेंगी।",
-                "One photo each week — only on this phone. Sharing is always your choice."
+                "हर सप्ताह एक फ़ोटो। साझा करना आपके हाथ में।",
+                "One photo each week. Sharing is your choice."
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -345,8 +350,8 @@ fun BumpScreen(env: AppEnv) {
         Spacer(Modifier.height(12.dp))
         OfflineLine(
             text = env.primary(
-                "फ़ोटो सिर्फ़ इस फ़ोन में हैं · इंटरनेट के बिना चलता है",
-                "Photos stay on this phone · Works without internet"
+                "फ़ोटो इसी फ़ोन में रहती हैं।",
+                "Photos stay on this phone."
             )
         )
         Spacer(Modifier.height(20.dp))
@@ -392,8 +397,8 @@ private fun SourceChooserDialog(
             Column {
                 Text(
                     env.primary(
-                        "फ़ोटो कहाँ से लें? Bloom को कैमरा या फ़ोटो की अनुमति नहीं चाहिए — फ़ोन खुद चुनने देता है।",
-                        "Where should the photo come from? Bloom needs no camera or photo permission — your phone handles the choosing."
+                        "फ़ोटो चुनें — Bloom को कैमरा अनुमति नहीं चाहिए।",
+                        "Bloom needs no camera permission."
                     ),
                     style = MaterialTheme.typography.bodyLarge
                 )
@@ -407,12 +412,6 @@ private fun SourceChooserDialog(
                 MaaSecondaryButton(
                     textHindi = env.primary("कैमरे से फ़ोटो लें", "Take a photo"),
                     onClick = { onChoose(slot, "camera") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                BloomOutlinedButton(
-                    text = env.primary("फ़ाइल से चुनें", "Choose a file"),
-                    onClick = { onChoose(slot, "files") },
                     modifier = Modifier.fillMaxWidth()
                 )
             }

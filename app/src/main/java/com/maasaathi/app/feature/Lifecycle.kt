@@ -50,7 +50,6 @@ import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaSecondaryButton
-import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
@@ -93,7 +92,7 @@ fun LifecycleScreen(env: AppEnv) {
                         it.write(json.toByteArray(Charsets.UTF_8))
                     }
                     message = env.primary(
-                        "डायरी की फ़ाइल सहेज ली गई ✓", "Journal file saved ✓"
+                        "डायरी की फ़ाइल सहेज ली गई", "Journal file saved"
                     )
                 } catch (_: Exception) {
                     message = env.primary(
@@ -116,8 +115,8 @@ fun LifecycleScreen(env: AppEnv) {
                 onSaved = {
                     viewName = LifecycleView.Main.name
                     message = env.primary(
-                        "बधाई हो ✓ जानकारी सहेज ली गई।",
-                        "Congratulations ✓ Saved."
+                        "बधाई हो। सहेज लिया गया।",
+                        "Congratulations. Saved."
                     )
                 }
             )
@@ -128,8 +127,8 @@ fun LifecycleScreen(env: AppEnv) {
                 onPaused = {
                     viewName = LifecycleView.Main.name
                     message = env.primary(
-                        "ठीक है। Bloom अब शांत रहेगा — जब चाहें, वापस आएँ।",
-                        "Of course. Bloom will stay quiet now — come back whenever you wish."
+                        "Bloom शांत रहेगा। जब चाहें, वापस आएँ।",
+                        "Bloom will stay quiet. Come back whenever you wish."
                     )
                 },
                 onStartNew = { startNewChoice = true },
@@ -151,13 +150,6 @@ fun LifecycleScreen(env: AppEnv) {
                 Text(message, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        Spacer(Modifier.height(16.dp))
-        OfflineLine(
-            text = env.primary(
-                "सिर्फ़ इस फ़ोन में सहेजा गया · इंटरनेट के बिना चलता है",
-                "Saved on this phone · Works without internet"
-            )
-        )
         Spacer(Modifier.height(28.dp))
     }
 
@@ -167,10 +159,10 @@ fun LifecycleScreen(env: AppEnv) {
             titleHi = "ट्रैकिंग बंद करके जानकारी मिटाएँ?",
             titleEn = "Stop tracking and delete?",
             bodyHi = "यह मिट जाएगा: डायरी, पेट की फ़ोटो, मुलाक़ातें, ट्रैकर, जाँच और स्कैन के रिकॉर्ड, सूचियाँ और योजनाएँ। " +
-                "यह रहेगा: भाषा, इकाइयाँ, सेटिंग, सहेजे विषय और फ़ोन नंबर। मिटी जानकारी वापस नहीं आएगी।",
+                "यह रहेगा: भाषा, इकाइयाँ, सेटिंग, सहेजे विषय, फ़ोन नंबर और केगल अभ्यास। मिटी जानकारी वापस नहीं आएगी।",
             bodyEn = "This deletes: your journal, bump photos, appointments, trackers, " +
                 "check-up and scan records, lists and plans. This stays: language, units, " +
-                "settings, saved topics and phone contacts. Deleted data cannot be brought back.",
+                "settings, saved topics, phone contacts and kegel records. Deleted data cannot be brought back.",
             confirmHi = "हाँ, बंद करके मिटाएँ", confirmEn = "Yes, stop and delete",
             onDismiss = { confirmStop = false },
             onConfirm = {
@@ -178,7 +170,7 @@ fun LifecycleScreen(env: AppEnv) {
                 env.scope.launch {
                     wipePregnancyData(env, keepJournalAndPhotos = false)
                     env.profileStore.update({ stopTrackingProfile(it) }, env.profile)
-                    env.navigate(Route.OnboardingLanguage)
+                    env.resetTo(Route.OnboardingLanguage)
                 }
             }
         )
@@ -257,8 +249,8 @@ private fun LifecycleMain(
         Lifecycle.POSTPARTUM -> {
             LaneBHeader(
                 env, "शिशु आ गया है", "Your baby is here",
-                "बधाई हो। अब आराम और अपने शिशु के साथ समय सबसे ज़रूरी है।",
-                "Congratulations. Rest and time with your baby matter most now."
+                "बधाई हो। आराम करें।",
+                "Congratulations. Rest."
             )
             PostpartumCard(env, today)
             Spacer(Modifier.height(16.dp))
@@ -289,10 +281,18 @@ private fun LifecycleMain(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     env.primary(
-                        "प्रसव के बाद जाँच के लिए अपनी दाई या डॉक्टर से समय लें, ख़ासकर अगर दर्द, बुखार, ज़्यादा ख़ून या मन बहुत उदास हो। यह जानकारी मसौदा है — चिकित्सकीय समीक्षा बाकी है।",
-                        "Book a post-birth check with your midwife or doctor, especially with pain, fever, heavy bleeding or lasting low mood. Draft wording — clinical review pending."
+                        "प्रसव के बाद जाँच के लिए दाई या डॉक्टर से समय लें — ख़ासकर दर्द, बुखार, ज़्यादा ख़ून या मन बहुत उदास हो तो।",
+                        "Book a post-birth check with your midwife or doctor — especially with pain, fever, heavy bleeding or lasting low mood."
                     ),
                     style = MaterialTheme.typography.bodyLarge
+                )
+                Spacer(Modifier.height(8.dp))
+                StatusPill(
+                    text = env.primary(
+                        "मसौदा · चिकित्सकीय समीक्षा बाकी",
+                        "Draft · clinical review pending"
+                    ),
+                    tone = PillTone.Neutral
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -308,26 +308,30 @@ private fun LifecycleMain(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-            BloomOutlinedButton(
-                text = env.primary("ट्रैकिंग बंद करें और जानकारी मिटाएँ", "Stop tracking and delete data"),
+            TextButton(
                 onClick = onStop,
-                modifier = Modifier.fillMaxWidth()
-            )
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Text(
+                    env.primary("ट्रैकिंग बंद करें और जानकारी मिटाएँ", "Stop tracking and delete data"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         Lifecycle.PAUSED -> {
             LaneBHeader(
                 env, "ट्रैकिंग रुकी हुई है", "Tracking is paused",
-                "आपकी जानकारी वैसी की वैसी है। कोई जल्दी नहीं है।",
-                "Your information is just as you left it. There is no hurry."
+                "कोई जल्दी नहीं है।",
+                "No hurry."
             )
             BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
                 Text(
                     if (profile.pausedReason == Lifecycle.PAUSE_LOSS) env.primary(
-                        "हमें खेद है। जब और जैसा ठीक लगे, तभी आगे बढ़ें — Bloom यहीं है, बिना किसी दबाव के।",
-                        "We are so sorry. Move forward only when and how it feels right — Bloom is here, with no pressure."
+                        "हमें खेद है। कोई दबाव नहीं।",
+                        "We are so sorry. No pressure."
                     ) else env.primary(
-                        "याद दिलाने वाले संदेश बंद हैं। जब चाहें, वहीं से शुरू करें जहाँ छोड़ा था।",
-                        "Reminders are off. Pick up where you left off whenever you wish."
+                        "याद-दिलाना बंद है। जब चाहें, वहीं से शुरू करें।",
+                        "Reminders are off. Pick up where you left off, whenever."
                     ),
                     style = MaterialTheme.typography.bodyLarge
                 )
@@ -343,8 +347,8 @@ private fun LifecycleMain(
             Spacer(Modifier.height(8.dp))
             Text(
                 env.primary(
-                    "फिर शुरू करने पर रोज़ का याद-दिलाना चालू हो जाएगा — सेटिंग में कभी भी बदल सकती हैं।",
-                    "Resuming turns the daily reminder back on — you can change it any time in Settings."
+                    "याद-दिलाना फिर चालू होगा।",
+                    "Reminders turn back on."
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -353,8 +357,8 @@ private fun LifecycleMain(
             SectionRow(
                 titleHindi = env.primary("मेरी डायरी", "My journal"),
                 subtitle = env.primary(
-                    "आपके नोट वैसे ही हैं; चाहें तो पढ़ें या और लिखें।",
-                    "Your notes are untouched; read or add whenever you like."
+                    "आपके नोट वैसे ही हैं।",
+                    "Your notes are untouched."
                 ),
                 icon = MaaIcons.Learn, tone = PillTone.Sage,
                 onClick = { env.navigate(Route.Journal) }
@@ -362,8 +366,8 @@ private fun LifecycleMain(
             SectionRow(
                 titleHindi = env.primary("मेरी फ़ोटो", "My photos"),
                 subtitle = env.primary(
-                    "फ़ोटो सिर्फ़ इस फ़ोन में हैं।",
-                    "Your photos are only on this phone."
+                    "आपकी फ़ोटो।",
+                    "Your photos."
                 ),
                 icon = MaaIcons.Care, tone = PillTone.Blush,
                 onClick = { env.navigate(Route.Bump) }
@@ -380,17 +384,21 @@ private fun LifecycleMain(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-            BloomOutlinedButton(
-                text = env.primary("ट्रैकिंग बंद करें और जानकारी मिटाएँ", "Stop tracking and delete data"),
+            TextButton(
                 onClick = onStop,
-                modifier = Modifier.fillMaxWidth()
-            )
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Text(
+                    env.primary("ट्रैकिंग बंद करें और जानकारी मिटाएँ", "Stop tracking and delete data"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         else -> {
             LaneBHeader(
                 env, "आपकी यात्रा", "Your journey",
-                "जन्म, विराम या बदलाव — हर कदम आपके नियंत्रण में।",
-                "Birth, a pause, or a change — every step is in your control."
+                "हर कदम आपका फ़ैसला।",
+                "Every step, your choice."
             )
             if (isOverdue(profile, today)) {
                 OverdueCard(env)
@@ -404,8 +412,8 @@ private fun LifecycleMain(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     env.primary(
-                        "जन्म की तारीख़ दर्ज करें — बाकी सब वैकल्पिक है। Bloom फिर प्रसव के बाद के दिनों के हिसाब से चलेगा।",
-                        "Record the birth date — everything else is optional. Bloom will then follow your days after birth."
+                        "सिर्फ़ तारीख़। बाकी वैकल्पिक।",
+                        "Just the date. The rest is optional."
                     ),
                     style = MaterialTheme.typography.bodyLarge
                 )
@@ -450,11 +458,15 @@ private fun LifecycleMain(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            BloomOutlinedButton(
-                text = env.primary("ट्रैकिंग बंद करें और जानकारी मिटाएँ", "Stop tracking and delete data"),
+            TextButton(
                 onClick = onStop,
-                modifier = Modifier.fillMaxWidth()
-            )
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Text(
+                    env.primary("ट्रैकिंग बंद करें और जानकारी मिटाएँ", "Stop tracking and delete data"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -530,12 +542,10 @@ internal fun OverdueCard(env: AppEnv) {
         Spacer(Modifier.height(6.dp))
         Text(
             env.primary(
-                "संभावित तारीख़ सिर्फ़ एक अनुमान है, और कई शिशु उसके बाद आते हैं। आप $days दिन आगे हैं। " +
-                    "अपनी दाई या डॉक्टर के संपर्क में रहें और उनकी सलाह मानें — Bloom आपकी स्थिति का अंदाज़ा नहीं लगा सकता। " +
-                    "शिशु की हलचल में बदलाव, पानी निकलना, ख़ून या तेज़ दर्द हो तो तुरंत संपर्क करें।",
-                "A due date is only an estimate, and many babies arrive after it. You are $days days past it. " +
-                    "Stay in touch with your midwife or doctor and follow their advice — Bloom cannot judge your situation. " +
-                    "Contact them at once if movements change, your waters break, or there is bleeding or strong pain."
+                "तारीख़ अनुमान है; कई शिशु बाद में आते हैं। आप $days दिन आगे हैं। दाई या डॉक्टर के संपर्क में रहें। " +
+                    "हलचल बदले, पानी निकले, ख़ून या तेज़ दर्द हो तो तुरंत संपर्क करें।",
+                "Due dates are estimates; many babies come after. You are $days days past. Stay in touch with your midwife or doctor. " +
+                    "Contact them at once if movements change, waters break, or there is bleeding or strong pain."
             ),
             style = MaterialTheme.typography.bodyLarge
         )
@@ -575,8 +585,8 @@ private fun BirthRegistration(env: AppEnv, onBack: () -> Unit, onSaved: () -> Un
 
     LaneBHeader(
         env, "जन्म दर्ज करें", "Record the birth",
-        "सिर्फ़ तारीख़ ज़रूरी है। बाकी सब आपकी मर्ज़ी — छोड़ भी सकती हैं।",
-        "Only the date is needed. Everything else is your choice — skip any of it."
+        "सिर्फ़ तारीख़ ज़रूरी।",
+        "Only the date is needed."
     )
 
     BloomOutlinedButton(
@@ -727,37 +737,31 @@ private fun LossPathway(
     val today = LocalDate.now()
     LaneBHeader(
         env, "हमें बहुत खेद है", "We are so sorry",
-        "यह पन्ना सिर्फ़ आपके लिए है। कोई जल्दी नहीं, कोई दबाव नहीं।",
-        "This page is just for you. No hurry, and no pressure."
+        "कोई जल्दी नहीं। कोई दबाव नहीं।",
+        "No hurry. No pressure."
     )
 
     BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
         Text(
             env.primary(
-                "गर्भावस्था का समाप्त होना आपकी ग़लती नहीं है। कई बार कारण पता भी नहीं चलता। " +
-                    "दुख, खालीपन, गुस्सा या कुछ भी महसूस न होना — सब सामान्य है, और हर किसी का समय अलग होता है।",
-                "A pregnancy ending is not your fault. Often there is no known reason. " +
-                    "Grief, emptiness, anger, or feeling nothing at all — all of it is normal, and everyone heals at their own pace."
+                "यह आपकी ग़लती नहीं है। दुख, खालीपन, गुस्सा, या कुछ भी महसूस न होना — सब सामान्य है।",
+                "This is not your fault. Grief, emptiness, anger, or feeling nothing — all of it is normal."
             ),
             style = MaterialTheme.typography.bodyLarge
         )
         Spacer(Modifier.height(12.dp))
         Text(
             env.primary(
-                "अपने शरीर का भी ख़याल रखें: आराम करें, और अपनी दाई या डॉक्टर से जाँच ज़रूर कराएँ। " +
-                    "अगर बहुत ज़्यादा ख़ून आए, तेज़ दर्द हो, बुखार हो या चक्कर आएँ, तो तुरंत चिकित्सा सहायता लें।",
-                "Care for your body too: rest, and do see your midwife or doctor for a check. " +
-                    "Get medical help at once for very heavy bleeding, strong pain, fever or faintness."
+                "आराम करें, और दाई या डॉक्टर से जाँच कराएँ। बहुत ख़ून, तेज़ दर्द, बुखार या चक्कर हो तो तुरंत सहायता लें।",
+                "Rest, and see your midwife or doctor for a check. Get help at once for heavy bleeding, strong pain, fever or faintness."
             ),
             style = MaterialTheme.typography.bodyLarge
         )
         Spacer(Modifier.height(12.dp))
         Text(
             env.primary(
-                "किसी अपने से बात करना मदद कर सकता है — साथी, परिवार, दोस्त, या कोई सहायता समूह। " +
-                    "अगर मन बहुत भारी लगे या खुद को नुक़सान पहुँचाने के विचार आएँ, तो कृपया तुरंत किसी भरोसेमंद व्यक्ति या चिकित्सक से संपर्क करें; आप अकेली नहीं हैं।",
-                "Talking with someone you trust can help — a partner, family, a friend, or a support group. " +
-                    "If things feel unbearable or thoughts of harming yourself come, please contact a trusted person or a clinician at once; you are not alone."
+                "किसी अपने से बात करें। मन बहुत भारी लगे या खुद को नुक़सान के विचार आएँ, तो तुरंत किसी भरोसेमंद व्यक्ति या चिकित्सक से संपर्क करें; आप अकेली नहीं हैं।",
+                "Talk to someone you trust. If things feel unbearable or thoughts of harming yourself come, contact a trusted person or clinician at once; you are not alone."
             ),
             style = MaterialTheme.typography.bodyLarge
         )
@@ -779,8 +783,8 @@ private fun LossPathway(
     Spacer(Modifier.height(6.dp))
     Text(
         env.primary(
-            "डायरी और फ़ोटो सिर्फ़ इस फ़ोन में हैं। आप उन्हें रख सकती हैं, सहेज सकती हैं, या मिटा सकती हैं — जब चाहें, तब।",
-            "Your journal and photos are only on this phone. Keep them, save them, or delete them — whenever you wish."
+            "रखें, सहेजें, या मिटाएँ — जब चाहें।",
+            "Keep, save, or delete — whenever you wish."
         ),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -803,8 +807,8 @@ private fun LossPathway(
     Spacer(Modifier.height(8.dp))
     Text(
         env.primary(
-            "याद-दिलाना बंद हो जाएगा। डायरी और फ़ोटो वैसे ही रहेंगे।",
-            "Reminders will stop. Your journal and photos stay as they are."
+            "याद-दिलाना बंद। बाकी वैसा ही रहेगा।",
+            "Reminders stop. Everything else stays."
         ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -837,11 +841,15 @@ private fun LossPathway(
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(Modifier.height(8.dp))
-    BloomOutlinedButton(
-        text = env.primary("ट्रैकिंग बंद करें और जानकारी मिटाएँ", "Stop tracking and delete data"),
+    TextButton(
         onClick = onStop,
-        modifier = Modifier.fillMaxWidth()
-    )
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    ) {
+        Text(
+            env.primary("ट्रैकिंग बंद करें और जानकारी मिटाएँ", "Stop tracking and delete data"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
     Spacer(Modifier.height(8.dp))
     TextButton(
         onClick = onBack,
@@ -880,6 +888,8 @@ internal suspend fun wipePregnancyData(env: AppEnv, keepJournalAndPhotos: Boolea
     env.listsDao.clearAllItems()
     env.ultrasoundDao.clearAllRecords()
     env.appointmentDao.clearAllAppointments()
+    env.birthPlanDao.clearAll()
+    env.hospitalBagDao.clearAll()
     if (!keepJournalAndPhotos) {
         env.journalDao.clearAllEntries()
         BumpFiles.clearAll(env.context)

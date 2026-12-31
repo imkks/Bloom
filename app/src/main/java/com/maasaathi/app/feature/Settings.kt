@@ -3,23 +3,32 @@ package com.maasaathi.app.feature
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +37,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.supportedLanguages
 import com.maasaathi.app.data.AppointmentReminderWorker
@@ -57,10 +69,33 @@ import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaSecondaryButton
 import kotlinx.coroutines.launch
 
+// TODO(hosting): replace with the hosted privacy page URL once
+// docs/privacy.html + docs/terms.html are published. Until then the
+// row falls back to the in-app About text, which stays in place.
+private const val PRIVACY_TERMS_URL = "https://TODO.example.com/bloom/privacy.html"
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(env: AppEnv) {
     var showDelete by rememberSaveable { mutableStateOf(false) }
+    var showBackup by rememberSaveable { mutableStateOf(false) }
+    var showEverydayMore by rememberSaveable { mutableStateOf(false) }
+    // Real record counts for the delete-all consent dialog, loaded
+    // when it opens (null while counting).
+    var deleteCounts by remember { mutableStateOf<List<Pair<String, Int>>?>(null) }
+    var showSetPin by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
+    var bloodSaved by remember { mutableStateOf(false) }
+    val snackbarHost = remember { SnackbarHostState() }
+    // Results surface as a snackbar over the current scroll position,
+    // wherever the action was — not as text at the top of the screen.
+    LaunchedEffect(message) {
+        if (message.isNotEmpty()) {
+            val shown = message
+            snackbarHost.showSnackbar(shown)
+            if (message == shown) message = ""
+        }
+    }
     var bloodGroup by rememberSaveable { mutableStateOf(env.profile.bloodGroup) }
     var facility by rememberSaveable { mutableStateOf(env.profile.facilityName) }
     var localDay by rememberSaveable { mutableStateOf(env.profile.localHealthDay) }
@@ -100,7 +135,10 @@ fun SettingsScreen(env: AppEnv) {
             "journal" to ("डायरी" to "journal entries"),
             "kegelTrainings" to ("केगल अभ्यास" to "kegel trainings"),
             "kegelStatistics" to ("केगल दिन" to "kegel days"),
-            "bumpPhotos" to ("फ़ोटो" to "photos")
+            "bumpPhotos" to ("फ़ोटो" to "photos"),
+            "appointments" to ("मुलाक़ातें" to "appointments"),
+            "birthPlanSelections" to ("जन्म योजना" to "birth plan wishes"),
+            "hospitalBagItems" to ("अस्पताल बैग" to "hospital bag items")
         )
         val detail = result.plan.addedCounts().entries.joinToString(", ") { (k, n) ->
             val label = labels[k]?.let { if (env.hindi) it.first else it.second } ?: k
@@ -111,13 +149,13 @@ fun SettingsScreen(env: AppEnv) {
                 "सब कुछ पहले से मौजूद था — कुछ नया नहीं जोड़ा गया ($skipped दोहराए रिकॉर्ड छोड़े गए)।",
                 "Everything was already here — nothing new was added ($skipped duplicates skipped)."
             )
-            env.hindi -> "जानकारी वापस आ गई ✓ $added रिकॉर्ड जोड़े गए" +
+            env.hindi -> "जानकारी वापस आ गई $added रिकॉर्ड जोड़े गए" +
                 (if (detail.isNotEmpty()) " ($detail)" else "") +
                 (if (result.bumpPhotosWritten > 0)
                     ", ${result.bumpPhotosWritten} फ़ोटो" else "") +
                 (if (skipped > 0) "; $skipped दोहराए रिकॉर्ड छोड़े गए" else "") +
                 "। आयात से पहले की जानकारी का बैकअप अपने आप सहेज लिया गया है।"
-            else -> "Data restored ✓ $added records added" +
+            else -> "Data restored $added records added" +
                 (if (detail.isNotEmpty()) " ($detail)" else "") +
                 (if (result.bumpPhotosWritten > 0)
                     ", ${result.bumpPhotosWritten} photos" else "") +
@@ -154,7 +192,7 @@ fun SettingsScreen(env: AppEnv) {
                     env.context.contentResolver.openOutputStream(uri)?.use {
                         it.write(json.toByteArray(Charsets.UTF_8))
                     }
-                    message = env.primary("बैकअप सहेज लिया गया ✓", "Backup saved ✓")
+                    message = env.primary("बैकअप सहेज लिया गया", "Backup saved")
                 } catch (e: Exception) {
                     message = env.primary("बैकअप नहीं बन पाया। फिर कोशिश करें।",
                         "Backup failed. Please try again.")
@@ -210,54 +248,42 @@ fun SettingsScreen(env: AppEnv) {
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
     ) {
         BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
         Text(env.primary("सेटिंग", "Settings"),
-            style = MaterialTheme.typography.displaySmall)
+            style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(20.dp))
-        BloomGroupCard(env.primary("भाषा और अक्षर", "Language & text")) {
+        BloomGroupCard(env.primary("रोज़ की सेटिंग", "Everyday")) {
         Text(env.primary("भाषा", "Language"), style = MaterialTheme.typography.titleMedium)
-        Text(
-            env.primary(
-                "Bloom अंग्रेज़ी और हिन्दी में उपलब्ध है। अन्य भाषाएँ जल्द आ रही हैं।",
-                "Bloom is available in English and Hindi. More languages are coming soon."
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        supportedLanguages.forEach { option ->
-            if (option.available) {
-                LanguageRow(
-                    nativeName = option.nativeName, englishName = option.englishName,
-                    selected = env.profile.language == option.code,
-                    onClick = { env.updateProfile { it.copy(language = option.code) } },
-                    onListen = { env.speaker.speak(option.nativeName, option.code == "hi") }
-                )
-            } else {
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(option.nativeName, style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(option.englishName, style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(
-                        env.primary("जल्द आ रही है", "Coming soon"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+        supportedLanguages.filter { it.available }.forEach { option ->
+            LanguageRow(
+                nativeName = option.nativeName, englishName = option.englishName,
+                selected = env.profile.language == option.code,
+                onClick = { env.updateProfile { it.copy(language = option.code) } },
+                onListen = { env.speaker.speak(option.nativeName, option.code == "hi") }
+            )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            onClick = { showEverydayMore = !showEverydayMore },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Text(
+                if (showEverydayMore) env.primary("कम दिखाएँ", "Show less")
+                else env.primary(
+                    "और विकल्प · अक्षर, दिखावट, इकाइयाँ",
+                    "More choices · text size, appearance, units",
+                ),
+            )
+        }
+        if (showEverydayMore) {
+        Spacer(Modifier.height(8.dp))
         Text(env.primary("अक्षरों का आकार", "Text size"),
-            style = MaterialTheme.typography.titleLarge)
+            style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             listOf(1.0f to env.primary("सामान्य", "Normal"),
                    1.2f to env.primary("बड़ा", "Large"),
@@ -266,21 +292,13 @@ fun SettingsScreen(env: AppEnv) {
                     selected = env.profile.textScale == scale,
                     onClick = { env.updateProfile { it.copy(textScale = scale) } },
                     label = { Text(label) },
-                    modifier = Modifier.weight(1f).height(56.dp).padding(end = 8.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).padding(end = 8.dp)
                 )
             }
         }
-        }
         Spacer(Modifier.height(16.dp))
-        BloomGroupCard(env.primary("दिखावट", "Appearance")) {
-            Text(
-                env.primary(
-                    "रात में आँखों के लिए नरम गहरा रंग। सिस्टम चुनने पर फ़ोन की सेटिंग चलेगी।",
-                    "A soft plum-night for night use. System follows your phone.",
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Text(env.primary("दिखावट", "Appearance"),
+            style = MaterialTheme.typography.titleMedium)
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 listOf(
                     Triple("system", env.primary("सिस्टम", "System"), MaaIcons.Settings),
@@ -295,13 +313,11 @@ fun SettingsScreen(env: AppEnv) {
                             Icon(icon, contentDescription = null,
                                 modifier = Modifier.height(20.dp))
                         },
-                        modifier = Modifier.weight(1f).height(56.dp).padding(end = 8.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).padding(end = 8.dp),
                     )
                 }
             }
-        }
-        Spacer(Modifier.height(16.dp))
-        BloomGroupCard(env.primary("इकाइयाँ और याद", "Units & reminders")) {
+        Spacer(Modifier.height(8.dp))
         Text(env.primary("इकाइयाँ", "Units"), style = MaterialTheme.typography.titleMedium)
         Text(env.primary("वज़न", "Weight"), style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -310,7 +326,7 @@ fun SettingsScreen(env: AppEnv) {
                     selected = env.profile.weightUnit == unit,
                     onClick = { env.updateProfile { it.copy(weightUnit = unit) } },
                     label = { Text(unit) },
-                    modifier = Modifier.weight(1f).height(56.dp).padding(end = 8.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).padding(end = 8.dp)
                 )
             }
         }
@@ -321,15 +337,16 @@ fun SettingsScreen(env: AppEnv) {
                     selected = env.profile.lengthUnit == unit,
                     onClick = { env.updateProfile { it.copy(lengthUnit = unit) } },
                     label = { Text(unit) },
-                    modifier = Modifier.weight(1f).height(56.dp).padding(end = 8.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).padding(end = 8.dp)
                 )
             }
         }
+        }
         SettingSwitch(
             env,
-            hi = "कम गति (मोशन)", en = "Reduce motion",
-            subHi = "ऐप में एनिमेशन कम करें",
-            subEn = "Calmer animations across Bloom",
+            hi = "कम गति", en = "Reduce motion",
+            subHi = "कम एनिमेशन",
+            subEn = "Less animation",
             checked = env.profile.reducedMotion,
             onChange = { on -> env.updateProfile { it.copy(reducedMotion = on) } }
         )
@@ -337,8 +354,8 @@ fun SettingsScreen(env: AppEnv) {
         SettingSwitch(
             env,
             hi = "याद दिलाना", en = "Reminders",
-            subHi = "रोज़ एक छोटा याद दिलाने वाला संदेश",
-            subEn = "One gentle reminder each day",
+            subHi = "रोज़ एक सूचना",
+            subEn = "One a day",
             checked = env.profile.remindersEnabled,
             onChange = { on ->
                 env.updateProfile { it.copy(remindersEnabled = on) }
@@ -350,8 +367,8 @@ fun SettingsScreen(env: AppEnv) {
         SettingSwitch(
             env,
             hi = "हफ़्ते की सूचना", en = "Weekly update",
-            subHi = "हर नए हफ़्ते के पहले दिन एक सूचना",
-            subEn = "One notification on the first day of each new week",
+            subHi = "नए हफ़्ते के पहले दिन",
+            subEn = "First day of each week",
             checked = env.profile.anniversaryEnabled,
             onChange = { on ->
                 env.updateProfile { it.copy(anniversaryEnabled = on) }
@@ -388,15 +405,68 @@ fun SettingsScreen(env: AppEnv) {
         SettingSwitch(
             env,
             hi = "गोपनीय सूचना", en = "Discreet notifications",
-            subHi = "बंद स्क्रीन पर गर्भावस्था की जानकारी नहीं दिखेगी",
-            subEn = "No pregnancy details on the lock screen",
+            subHi = "लॉक स्क्रीन पर कोई जानकारी नहीं",
+            subEn = "Nothing on the lock screen",
             checked = env.profile.discreetNotifications,
             onChange = { on -> env.updateProfile { it.copy(discreetNotifications = on) } }
         )
         }
         Spacer(Modifier.height(16.dp))
         BloomGroupCard(env.primary("आपकी जानकारी", "Your information")) {
-        FormField(env, "रक्त समूह (अगर पता हो)", "Blood group (if known)", bloodGroup) { bloodGroup = it }
+        Text(
+            env.primary("रक्त समूह (अगर पता हो)", "Blood group (if known)"),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Spacer(Modifier.height(8.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            val groups = listOf("O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-")
+            // A value saved before chips existed stays visible/selectable.
+            val shown = if (bloodGroup.isNotBlank() && bloodGroup !in groups)
+                groups + bloodGroup else groups
+            // Chips save on tap, like every other instant setting —
+            // no separate Save needed for the blood group.
+            fun saveBloodGroup(value: String) {
+                bloodGroup = value
+                env.updateProfile { it.copy(bloodGroup = value) }
+                bloodSaved = true
+            }
+            shown.forEach { group ->
+                FilterChip(
+                    selected = bloodGroup == group,
+                    onClick = {
+                        saveBloodGroup(if (bloodGroup == group) "" else group)
+                    },
+                    label = { Text(group) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
+            FilterChip(
+                selected = bloodGroup.isBlank(),
+                onClick = { saveBloodGroup("") },
+                label = { Text(env.primary("पता नहीं", "Not known")) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+        if (bloodSaved) {
+            Text(
+                if (bloodGroup.isBlank())
+                    env.primary("✓ रक्त समूह खाली सहेजा गया", "✓ Blood group saved as not known")
+                else env.primary(
+                    "✓ रक्त समूह $bloodGroup सहेजा गया",
+                    "✓ Blood group $bloodGroup saved",
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                },
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         FormField(env, "क्लिनिक, अस्पताल या जन्म केंद्र का नाम",
             "Clinic, hospital or birth centre name", facility) { facility = it }
         FormField(env, "स्थानीय क्लिनिक दिवस (वैकल्पिक, जैसे मंगलवार क्लिनिक)",
@@ -406,8 +476,8 @@ fun SettingsScreen(env: AppEnv) {
             "Emergency number (for your country)", emergencyNumber) { emergencyNumber = it }
         Text(
             env.primary(
-                "आपात स्थिति में अपने देश की आपातकालीन सेवा, दाई या डॉक्टर को फ़ोन करें। Bloom कोई नंबर खुद नहीं मानता — सही नंबर आप यहाँ भरें।",
-                "In an emergency, call your local emergency services, midwife or doctor. Bloom never assumes a number — enter the right one for where you live."
+                "सही नंबर आप भरें — Bloom कोई नंबर खुद नहीं मानता।",
+                "Enter the right number — Bloom never assumes one."
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -421,7 +491,7 @@ fun SettingsScreen(env: AppEnv) {
                         localHealthDay = localDay.trim(), country = country.trim(),
                         emergencyNumber = emergencyNumber.trim())
                 }
-                message = env.primary("सहेज लिया गया ✓", "Saved ✓")
+                message = env.primary("सहेज लिया गया", "Saved")
             },
             modifier = Modifier.fillMaxWidth()
         )
@@ -433,15 +503,7 @@ fun SettingsScreen(env: AppEnv) {
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(20.dp))
-        Text(env.primary("आपकी यात्रा", "Your journey"), style = MaterialTheme.typography.titleLarge)
-        Text(
-            env.primary(
-                "शिशु आ गया हो, विराम चाहिए हो, या ट्रैकिंग बंद करनी हो — हर कदम आपके नियंत्रण में।",
-                "If your baby has arrived, you need a pause, or you want to stop tracking — every step is in your control."
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text(env.primary("आपकी यात्रा", "Your journey"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         MaaSecondaryButton(
             textHindi = env.primary("यात्रा के विकल्प खोलें", "Open journey options"),
@@ -451,27 +513,40 @@ fun SettingsScreen(env: AppEnv) {
         )
         }
         Spacer(Modifier.height(16.dp))
-        BloomGroupCard(env.primary("बैकअप और ट्रांसफ़र", "Backup & transfer")) {
+        BloomGroupCard(env.primary("बैकअप और जानकारी ले जाना", "Backup & move data")) {
+        TextButton(
+            onClick = { showBackup = !showBackup },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Text(
+                if (showBackup) env.primary("छिपाएँ", "Hide")
+                else env.primary(
+                    "दिखाएँ · प्रति सहेजें या वापस लाएँ",
+                    "Show · save or restore a copy",
+                ),
+            )
+        }
+        if (showBackup) {
         Text(
             env.primary(
-                "बैकअप में आपकी सारी जानकारी होती है — जाँच, हलचल, संकुचन, स्वास्थ्य, लक्षण, डायरी, केगल, सूचियाँ और अल्ट्रासाउंड। फ़ाइल आपके पास रहेगी; ऐप खुद कुछ नहीं भेजता।",
-                "A backup contains everything — visits, movement, contractions, health, symptoms, journal, kegel, lists and ultrasounds. The file stays with you; the app sends nothing by itself."
+                "पूरा बैकअप = सब कुछ। फ़ाइल आपके पास रहती है।",
+                "Complete backup = everything. The file stays with you."
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             env.primary(
-                "⚠ बैकअप फ़ाइल में स्वास्थ्य जानकारी सादे पाठ में होती है (कोई पासवर्ड नहीं)। इसे सुरक्षित जगह रखें और केवल भरोसेमंद लोगों को भेजें।",
-                "⚠ The backup file contains your health information as plain text (no password). Keep it somewhere safe and only share it with people you trust."
+                "सादा पाठ, कोई पासवर्ड नहीं। सुरक्षित जगह रखें।",
+                "Plain text, no password. Keep it somewhere safe."
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error
         )
         Spacer(Modifier.height(8.dp))
         MaaSecondaryButton(
-            textHindi = env.primary("बैकअप फ़ाइल बनाएँ", "Create backup file"),
-            textEnglish = env.secondary("बैकअप फ़ाइल बनाएँ", "Create backup file"),
+            textHindi = env.primary("पूरी जानकारी की प्रति सहेजें", "Save a copy of everything"),
+            textEnglish = env.secondary("पूरी जानकारी की प्रति सहेजें", "Save a copy of everything"),
             onClick = { exportLauncher.launch("bloom-backup.json") },
             modifier = Modifier.fillMaxWidth()
         )
@@ -486,8 +561,8 @@ fun SettingsScreen(env: AppEnv) {
         )
         Text(
             env.primary(
-                "वापस लाने पर नई जानकारी जुड़ती है, दोहराए रिकॉर्ड नहीं बनते, और आयात से पहले आपकी मौजूदा जानकारी का बैकअप अपने आप बन जाता है।",
-                "Restoring merges new records without duplicates, and a backup of your current data is saved automatically before anything changes."
+                "नई जानकारी जुड़ती है, दोहराव नहीं।",
+                "Merges in — no duplicates."
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -497,29 +572,29 @@ fun SettingsScreen(env: AppEnv) {
             style = MaterialTheme.typography.titleMedium)
         Text(
             env.primary(
-                "Pregnancy ऐप की .apt ट्रांसफ़र फ़ाइल यहाँ लाएँ, या Bloom की जानकारी .apt फ़ाइल के रूप में भेजें (फ़ोटो सहित)। CSV फ़ाइलें डॉक्टर या परिवार के साथ साझा करने के लिए हैं।",
-                "Bring in a .apt transfer file from the Pregnancy app, or send your Bloom data as a .apt file (photos included). CSV files are for sharing with your doctor or family."
+                "Pregnancy ऐप के लिए, फ़ोटो सहित। जन्म योजना, बैग, सूचियाँ और मुलाक़ातें इसमें नहीं जातीं — उनके लिए ऊपर वाला पूरा बैकअप।",
+                "For the Pregnancy app, photos included. Birth plan, bags, lists and appointments stay out — use the complete backup above for everything."
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
         MaaSecondaryButton(
-            textHindi = env.primary(".apt फ़ाइल लाएँ", "Import .apt file"),
-            textEnglish = env.secondary(".apt फ़ाइल लाएँ", "Import .apt file"),
+            textHindi = env.primary("Pregnancy ऐप से जानकारी लाएँ", "Bring data from the Pregnancy app"),
+            textEnglish = env.secondary("Pregnancy ऐप से जानकारी लाएँ", "Bring data from the Pregnancy app"),
             onClick = { aptImportLauncher.launch(arrayOf("*/*")) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
         MaaSecondaryButton(
-            textHindi = env.primary(".apt फ़ाइल भेजें", "Share .apt file"),
-            textEnglish = env.secondary(".apt फ़ाइल भेजें", "Share .apt file"),
+            textHindi = env.primary("Pregnancy ऐप के लिए भेजें", "Share for the Pregnancy app"),
+            textEnglish = env.secondary("Pregnancy ऐप के लिए भेजें", "Share for the Pregnancy app"),
             onClick = {
                 env.scope.launch {
                     try {
                         val intent = TransferStore.aptShareIntent(env.context)
                         env.context.startActivity(
-                            Intent.createChooser(intent, "pregnancy_data.apt")
+                            Intent.createChooser(intent, env.primary("Pregnancy ऐप के लिए भेजें", "Share for the Pregnancy app"))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     } catch (e: Exception) {
@@ -532,14 +607,14 @@ fun SettingsScreen(env: AppEnv) {
         )
         Spacer(Modifier.height(8.dp))
         MaaSecondaryButton(
-            textHindi = env.primary("CSV फ़ाइलें भेजें", "Share CSV files"),
-            textEnglish = env.secondary("CSV फ़ाइलें भेजें", "Share CSV files"),
+            textHindi = env.primary("डॉक्टर/परिवार के लिए फ़ाइलें भेजें", "Share files for doctor / family"),
+            textEnglish = env.secondary("डॉक्टर/परिवार के लिए फ़ाइलें भेजें", "Share files for doctor / family"),
             onClick = {
                 env.scope.launch {
                     try {
                         val intent = TransferStore.csvShareIntent(env.context)
                         env.context.startActivity(
-                            Intent.createChooser(intent, "CSV")
+                            Intent.createChooser(intent, env.primary("डॉक्टर/परिवार के लिए फ़ाइलें", "Files for doctor / family"))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     } catch (e: Exception) {
@@ -550,74 +625,34 @@ fun SettingsScreen(env: AppEnv) {
             },
             modifier = Modifier.fillMaxWidth()
         )
-        if (message.isNotEmpty()) {
-            Text(message, style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 12.dp))
         }
-        Spacer(Modifier.height(20.dp))
-        // Lane D: partner page, doctor summary, about/disclaimer.
-        Text(env.primary("साझा करें", "Share"), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        MaaSecondaryButton(
-            textHindi = env.primary("साथी के लिए पन्ना", "Partner page"),
-            textEnglish = env.secondary("साथी के लिए पन्ना", "Partner page"),
-            onClick = { env.navigate(Route.Partner) },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        MaaSecondaryButton(
-            textHindi = env.primary("डॉक्टर / परिवार के लिए सारांश", "Summary for doctor / family"),
-            textEnglish = env.secondary("डॉक्टर / परिवार के लिए सारांश", "Summary for doctor / family"),
-            onClick = { env.navigate(Route.DoctorSummary) },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        MaaSecondaryButton(
-            textHindi = env.primary("Bloom के बारे में · गोपनीयता और चिकित्सा जानकारी", "About Bloom · privacy & medical information"),
-            textEnglish = env.secondary("Bloom के बारे में", "About Bloom"),
-            onClick = { env.navigate(Route.AboutDisclaimer) },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        MaaSecondaryButton(
-            textHindi = env.primary("Bloom को रेट करें · सुझाव भेजें", "Rate Bloom · send feedback"),
-            textEnglish = env.secondary("Bloom को रेट करें", "Rate Bloom"),
-            onClick = {
-                // User-initiated store link only; Bloom itself stays offline.
-                val pkg = env.context.packageName
-                val market = android.content.Intent(
-                    android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("market://details?id=$pkg")
-                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                try {
-                    env.context.startActivity(market)
-                } catch (_: Exception) {
-                    try {
-                        env.context.startActivity(
-                            android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse(
-                                    "https://play.google.com/store/apps/details?id=$pkg"
-                                )
-                            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    } catch (_: Exception) { }
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
         }
         Spacer(Modifier.height(16.dp))
         BloomGroupCard(env.primary("गोपनीयता", "Privacy")) {
-        Text(
-            env.primary(
-                "Bloom मुफ़्त है — कोई खाता नहीं, कोई विज्ञापन नहीं, कोई पेवॉल नहीं, इंटरनेट की अनुमति भी नहीं। आप कहीं भी रहती हों, सारी जानकारी इसी फ़ोन में रहती है और ऐप ऑफ़लाइन चलता है। फ़ोन साझा हो तो गोपनीय सूचना चालू रखें।",
-                "Bloom is free for everyone — no account, no ads, no paywall, not even internet permission. Wherever you live, all information stays on this phone and the app works fully offline. Keep discreet notifications on if the phone is shared."
-            ),
-            style = MaterialTheme.typography.bodyLarge
+        SettingSwitch(
+            env,
+            hi = "ऐप लॉक (4-अंक पिन)", en = "Privacy PIN lock",
+            subHi = "साझा फ़ोन के लिए 4-अंक पिन",
+            subEn = "4-digit PIN for a shared phone",
+            checked = env.profile.appLockEnabled && env.profile.appLockPinHash.isNotBlank(),
+            onChange = { on ->
+                if (on) {
+                    showSetPin = true
+                } else {
+                    env.updateProfile { it.copy(appLockEnabled = false, appLockPinHash = "") }
+                    message = env.primary("ऐप लॉक बंद कर दिया गया।", "Privacy PIN lock turned off.")
+                }
+            },
         )
-        Spacer(Modifier.height(16.dp))
+        if (env.profile.appLockEnabled && env.profile.appLockPinHash.isNotBlank()) {
+            MaaSecondaryButton(
+                textHindi = env.primary("पिन बदलें", "Change PIN"),
+                onClick = { showSetPin = true },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+        Spacer(Modifier.height(8.dp))
         MaaSecondaryButton(
             textHindi = env.primary("सारी जानकारी मिटाएँ", "Delete all data"),
             textEnglish = env.secondary("सारी जानकारी मिटाएँ", "Delete all data"),
@@ -625,7 +660,128 @@ fun SettingsScreen(env: AppEnv) {
             modifier = Modifier.fillMaxWidth()
         )
         }
+        Spacer(Modifier.height(16.dp))
+        BloomGroupCard(env.primary("Bloom के बारे में", "About")) {
+        // The single legal row. Hosted page once published (TODO above);
+        // in-app About text remains until then and as the offline copy.
+        MaaSecondaryButton(
+            textHindi = env.primary("गोपनीयता और शर्तें", "Privacy & terms"),
+            textEnglish = env.secondary("गोपनीयता और शर्तें", "Privacy & terms"),
+            onClick = {
+                // Placeholder URL: stay in-app until hosting is live.
+                if (PRIVACY_TERMS_URL.contains("TODO")) {
+                    env.navigate(Route.AboutDisclaimer)
+                    return@MaaSecondaryButton
+                }
+                try {
+                    env.context.startActivity(
+                        Intent(Intent.ACTION_VIEW, android.net.Uri.parse(PRIVACY_TERMS_URL))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (_: Exception) {
+                    env.navigate(Route.AboutDisclaimer)
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        // The two hard disclosures, in-app until the hosted pages are
+        // live (the consent/About text lives in OnboardingExtras).
+        Spacer(Modifier.height(12.dp))
+        Text(
+            env.primary(
+                "चित्र ज़रूरत पर डाउनलोड होते हैं। हर डाउनलोड में चित्र सेवा (CDN) को आपका IP पता, डिवाइस की जानकारी (user-agent), फ़ाइल और समय दिखता है — आपके रिकॉर्ड कभी नहीं।",
+                "Illustrations download as needed. Each download shows the picture service (CDN) your IP address, device details (user-agent), file and time — never your records.",
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            env.primary(
+                "स्वास्थ्य जानकारी अभी प्रारूप है — चिकित्सकीय समीक्षा बाकी है। यह सामान्य जानकारी है, चिकित्सा सलाह नहीं।",
+                "Health content is a draft, pending clinical review. General information, not medical advice.",
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary("Bloom को रेट करें · सुझाव भेजें", "Rate Bloom · send feedback"),
+            textEnglish = env.secondary("Bloom को रेट करें", "Rate Bloom"),
+            onClick = {
+                // User-initiated store link only.
+                val pkg = env.context.packageName
+                val market = Intent(
+                    Intent.ACTION_VIEW,
+                    android.net.Uri.parse("market://details?id=$pkg")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    env.context.startActivity(market)
+                } catch (_: Exception) {
+                    try {
+                        env.context.startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                android.net.Uri.parse(
+                                    "https://play.google.com/store/apps/details?id=$pkg"
+                                )
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Exception) { }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        }
         Spacer(Modifier.height(24.dp))
+    }
+    SnackbarHost(
+        hostState = snackbarHost,
+        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+    )
+    }
+
+    if (showSetPin) {
+        SetPinDialog(
+            hindi = env.hindi,
+            onDismiss = { showSetPin = false },
+            onConfirmHash = { hash ->
+                showSetPin = false
+                env.updateProfile { it.copy(appLockEnabled = true, appLockPinHash = hash) }
+                message = env.primary("गोपनीयता पिन चालू हो गया", "Privacy PIN lock enabled")
+            },
+        )
+    }
+
+    // Count what delete-all will actually remove, per record type,
+    // so consent is informed (export queries have no LIMIT).
+    LaunchedEffect(showDelete) {
+        if (!showDelete) return@LaunchedEffect
+        deleteCounts = null
+        fun label(hi: String, en: String) = env.primary(hi, en)
+        deleteCounts = listOf(
+            label("जाँच रिकॉर्ड", "check-up records") to env.dao.exportVisits().size,
+            label("चेकलिस्ट", "checklist items") to env.dao.exportChecklist().size,
+            label("गोली रिकॉर्ड", "supplement days") to env.dao.exportSupplements().size,
+            label("हलचल सत्र", "movement sessions") to env.dao.exportMovement().size,
+            label("संकुचन सत्र", "contraction sessions") to
+                env.dao.exportContractionSessions().size,
+            label("संकुचन", "contractions") to env.dao.exportContractionEvents().size,
+            label("स्वास्थ्य रिकॉर्ड", "health records") to env.dao.exportHealth().size,
+            label("लक्षण रिकॉर्ड", "symptom records") to env.dao.exportSymptoms().size,
+            label("संपर्क", "contacts") to env.dao.exportContacts().size,
+            label("सहेजे विषय", "saved topics") to env.dao.exportSavedTopics().size,
+            label("प्रश्न", "questions") to env.dao.exportQuestions().size,
+            label("योजना", "plan fields") to env.dao.exportPlanFields().size,
+            label("सूची आइटम", "list items") to env.listsDao.exportAll().size,
+            label("अल्ट्रासाउंड", "ultrasounds") to env.ultrasoundDao.exportAll().size,
+            label("डायरी", "journal entries") to env.journalDao.exportAll().size,
+            label("मुलाक़ातें", "appointments") to env.appointmentDao.exportAll().size,
+            label("जन्म योजना इच्छाएँ", "birth plan wishes") to
+                env.birthPlanDao.exportAll().size,
+            label("अस्पताल बैग सामान", "hospital bag items") to
+                env.hospitalBagDao.exportAll().size,
+        ).filter { it.second > 0 }
     }
 
     if (showDelete) {
@@ -633,10 +789,30 @@ fun SettingsScreen(env: AppEnv) {
             onDismissRequest = { showDelete = false },
             title = { Text(env.primary("सारी जानकारी मिटाएँ?", "Delete all data?")) },
             text = {
-                Text(env.primary(
-                    "मिटी हुई जानकारी वापस नहीं आएगी। क्या आप सच में मिटाना चाहती हैं?",
-                    "Deleted data cannot be brought back. Are you sure you want to delete it?"
-                ))
+                Column {
+                    val counts = deleteCounts
+                    Text(
+                        when {
+                            counts == null -> env.primary(
+                                "गिन रहे हैं…",
+                                "Counting…",
+                            )
+                            counts.isEmpty() -> env.primary(
+                                "अभी कोई रिकॉर्ड नहीं है।",
+                                "No records saved yet.",
+                            )
+                            else -> env.primary(
+                                "यह मिट जाएगा: ",
+                                "This will delete: ",
+                            ) + counts.joinToString(", ") { "${it.second} ${it.first}" } + "."
+                        }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(env.primary(
+                        "साथ में पेट की फ़ोटो, केगल रिकॉर्ड, आपकी जानकारी और सेटिंग भी मिटेंगी। मिटी जानकारी वापस नहीं आएगी। क्या आप सच में मिटाना चाहती हैं?",
+                        "Bump photos, kegel records, your profile and settings go too. Deleted data cannot be brought back. Are you sure you want to delete it?"
+                    ))
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -649,15 +825,25 @@ fun SettingsScreen(env: AppEnv) {
                         TransferStore.clearBumpAndExportFiles(env.context)
                         env.journalDao.clearAllEntries()
                         env.appointmentDao.clearAllAppointments()
+                        env.birthPlanDao.clearAll()
+                        env.hospitalBagDao.clearAll()
                         BumpFiles.clearAll(env.context)
+                        // The whole app cache goes too: cached
+                        // illustrations (current bloom_cdn_v2 and the
+                        // legacy bloom_cdn), the shared week-card
+                        // image, and temporary bump camera/import
+                        // files — nothing of the user remains cached.
+                        env.context.cacheDir.listFiles()?.forEach {
+                            it.deleteRecursively()
+                        }
                         env.profileStore.clear()
-                        env.navigate(Route.OnboardingLanguage)
+                        env.resetTo(Route.OnboardingLanguage)
                     }
                 }) { Text(env.primary("हाँ, मिटाएँ", "Yes, delete")) }
             },
             dismissButton = {
                 TextButton(onClick = { showDelete = false }) {
-                    Text(env.primary("नहीं", "No"))
+                    Text(env.primary("जानकारी रखें", "Keep my data"))
                 }
             }
         )
@@ -670,18 +856,20 @@ private fun SettingSwitch(
     checked: Boolean, onChange: (Boolean) -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        Modifier.fillMaxWidth()
+            .toggleable(
+                value = checked,
+                role = androidx.compose.ui.semantics.Role.Switch,
+                onValueChange = onChange,
+            )
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(env.primary(hi, en), style = MaterialTheme.typography.titleMedium)
             Text(env.primary(subHi, subEn), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                if (checked) env.primary("चालू", "On") else env.primary("बंद", "Off"),
-                style = MaterialTheme.typography.bodyMedium
-            )
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

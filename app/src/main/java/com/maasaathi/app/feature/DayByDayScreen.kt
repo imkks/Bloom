@@ -1,23 +1,33 @@
 package com.maasaathi.app.feature
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,31 +35,43 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.DAY_BY_DAY_MAX_DAY
 import com.maasaathi.app.content.DAY_BY_DAY_MIN_DAY
 import com.maasaathi.app.content.DayGuide
+import com.maasaathi.app.content.RichResourceCatalogs
 import com.maasaathi.app.content.dateForDay
 import com.maasaathi.app.content.dayOfPregnancy
 import com.maasaathi.app.content.firstDayOfWeek
 import com.maasaathi.app.content.guideForDay
+import com.maasaathi.app.data.ChecklistState
 import com.maasaathi.app.data.SavedTopic
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
+import com.maasaathi.app.ui.components.BloomMedia
+import com.maasaathi.app.ui.components.BloomMediaImage
 import com.maasaathi.app.ui.components.BloomOutlinedButton
-import com.maasaathi.app.ui.components.BloomWordmark
-import com.maasaathi.app.ui.components.ListenButton
+import com.maasaathi.app.ui.components.bloomClickable
+import com.maasaathi.app.ui.components.ChecklistRow
+import com.maasaathi.app.ui.components.ListenCircleButton
 import com.maasaathi.app.ui.components.MaaIcons
+import com.maasaathi.app.ui.components.MediaTier
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.SectionRow
 import com.maasaathi.app.ui.components.StatusPill
+import com.maasaathi.app.ui.theme.BloomRadii
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
- * Bloom — day-by-day pregnancy guide. Offline bundled content only:
+ * Bloom — day-by-day pregnancy guide. Bundled text; day illustrations
+ * download once, then work offline from cache:
  * development/body/nutrition/care text is this week's guide (the same
  * all week, and labelled so), sizes are approximate weekly averages,
  * and the tip and daily focus rotate by day. English-first; Hindi only
@@ -59,30 +81,31 @@ import java.time.LocalDate
  */
 
 @Composable
-private fun DayByDayHeader(env: AppEnv) {
+private fun DayByDayHeader(env: AppEnv, isSaved: Boolean, onToggleSave: () -> Unit) {
     Spacer(Modifier.height(12.dp))
-    Row(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BloomBackButton(env.primary("पीछे", "Back")) { env.goBack() }
         Spacer(Modifier.weight(1f))
-        BloomWordmark()
-        Spacer(Modifier.weight(1f))
-        Spacer(Modifier.height(1.dp).padding(horizontal = 36.dp))
+        // Save lives here as a bookmark, not a full-width row mid-scroll.
+        IconButton(onClick = onToggleSave, modifier = Modifier.size(56.dp)) {
+            Icon(
+                if (isSaved) MaaIcons.BookmarkFilled else MaaIcons.Bookmark,
+                contentDescription = if (isSaved) {
+                    env.primary("सहेजा गया — हटाने के लिए दबाएँ", "Saved — tap to remove")
+                } else {
+                    env.primary("यह दिन सहेजें", "Save this day")
+                },
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp),
+            )
+        }
     }
     Spacer(Modifier.height(8.dp))
     Text(
         env.primary("दिन-ब-दिन", "Day by day"),
         style = MaterialTheme.typography.displaySmall,
     )
-    Spacer(Modifier.height(6.dp))
-    Text(
-        env.primary(
-            "हर दिन के लिए छोटा मार्गदर्शन — बिना इंटरनेट के, इस फ़ोन में।",
-            "A little guidance for every day — on this phone, without internet.",
-        ),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(12.dp))
 }
 
 /** Approximate size in words, e.g. "about 25 cm long, about 300 g". */
@@ -122,10 +145,36 @@ fun DayByDayScreen(env: AppEnv) {
     var jumpText by rememberSaveable { mutableStateOf("") }
     var jumpError by rememberSaveable { mutableStateOf(false) }
     var showNoDateNote by rememberSaveable { mutableStateOf(false) }
+    var showJump by rememberSaveable { mutableStateOf(false) }
+    // Reset per day: expanded state must not follow the reader to a new day.
+    var showMoreWeek by rememberSaveable(selectedDay) { mutableStateOf(false) }
 
     val guide = guideForDay(selectedDay)
+    // Daily-article catalog parses off the main thread (cached after first load).
+    var dailyArticleState by androidx.compose.runtime.remember(selectedDay) {
+        mutableStateOf<com.maasaathi.app.content.DailyArticle?>(null)
+    }
+    val dailyArticle = dailyArticleState
+    LaunchedEffect(selectedDay) {
+        dailyArticleState = withContext(Dispatchers.IO) {
+            RichResourceCatalogs.dailyArticleFor(env.context, guide.day)
+        }
+    }
+    // Prefetch this day's and the next day's hero so stepping forward is instant.
+    LaunchedEffect(selectedDay) {
+        val paths = withContext(Dispatchers.IO) {
+            listOf(
+                RichResourceCatalogs.dailyArticleFor(env.context, guide.day)?.image,
+                RichResourceCatalogs.dailyArticleFor(env.context, guide.day + 1)?.image,
+            )
+        }
+        BloomMedia.prefetch(env.context, paths)
+    }
     val weekGuide = guide.weekGuide
     val saved by env.dao.savedTopics().collectAsState(initial = emptyList())
+    val checklist by env.dao.checklist().collectAsState(initial = emptyList())
+    val todoId = "day_todo:${guide.day}"
+    val todoDone = checklist.firstOrNull { it.itemId == todoId }?.done == true
     val saveId = "day:${guide.day}"
     val isSaved = saved.any { it.topicId == saveId }
     val isToday = todayDay != null && guide.day == todayDay
@@ -146,16 +195,16 @@ fun DayByDayScreen(env: AppEnv) {
         }
     }
 
-    fun speakDay() {
+    fun speakWeekSummary() {
+        // Spoken intro first: day, week and size orient a listener who
+        // cannot see the headline card.
         env.speak(
-            "दिन ${guide.day}, सप्ताह ${guide.week}। " +
-                weekGuide.babySizeHi + "। " + weekGuide.babyHi + " " +
-                weekGuide.bodyHi + " आज का सुझाव: " + guide.tip.hi + " " +
-                weekGuide.careActionHi,
-            "Day ${guide.day}, week ${guide.week}. " +
-                weekGuide.babySizeEn + ". " + weekGuide.babyEn + " " +
-                weekGuide.bodyEn + " Tip of the day: " + guide.tip.en + " " +
-                weekGuide.careActionEn,
+            "दिन ${guide.day}, सप्ताह ${guide.week}। आकार: ${weekGuide.babySizeHi}। " +
+                weekGuide.babyHi + " " + weekGuide.bodyHi + " आज का सुझाव: " +
+                guide.tip.hi + " " + weekGuide.careActionHi,
+            "Day ${guide.day}, week ${guide.week}. Size: ${weekGuide.babySizeEn}. " +
+                weekGuide.babyEn + " " + weekGuide.bodyEn + " Tip of the day: " +
+                guide.tip.en + " " + weekGuide.careActionEn,
         )
     }
 
@@ -163,19 +212,30 @@ fun DayByDayScreen(env: AppEnv) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
     ) {
-        DayByDayHeader(env)
+        DayByDayHeader(env, isSaved = isSaved, onToggleSave = {
+            env.scope.launch {
+                if (isSaved) env.dao.unsaveTopic(saveId)
+                else env.dao.saveTopic(SavedTopic(saveId, System.currentTimeMillis()))
+            }
+        })
 
         if (dueDate == null) {
             BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
                 Text(
                     env.primary(
-                        "आपकी संभावित प्रसव तारीख़ अभी नहीं दी गई है, इसलिए हम सप्ताह 12 से शुरू कर रहे हैं। तारीख़ देने पर यह पृष्ठ आज के दिन से खुलेगा। तब तक दिन या सप्ताह चुनकर देखें।",
-                        "Your estimated due date is not set yet, so we are starting at week 12. Once you add it, this page will open on today. Until then, pick a day or week to browse.",
+                        "सप्ताह 12 से शुरू — आज देखने के लिए संभावित तारीख़ दें।",
+                        "Starting at week 12 — add your due date to see today.",
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                Spacer(Modifier.height(12.dp))
+                BloomOutlinedButton(
+                    text = env.primary("तारीख़ दें", "Add due date"),
+                    onClick = { env.navigate(Route.OnboardingDate) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
         }
 
         // Day / week headline with approximate size for the week.
@@ -191,12 +251,13 @@ fun DayByDayScreen(env: AppEnv) {
                         style = MaterialTheme.typography.headlineMedium,
                     )
                     if (isToday) {
-                        StatusPill(env.primary("आज", "Today"), tone = PillTone.Sage)
+                        // Apricot = current; sage = saved/done.
+                        StatusPill(env.primary("आज", "Today"), tone = PillTone.Apricot)
                     } else if (isSaved) {
-                        StatusPill(env.primary("सहेजा गया", "Saved"), tone = PillTone.Apricot)
+                        StatusPill(env.primary("सहेजा गया", "Saved"), tone = PillTone.Sage)
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 val trimesterText = when (guide.trimester) {
                     1 -> env.primary("पहली तिमाही", "First trimester")
                     2 -> env.primary("दूसरी तिमाही", "Second trimester")
@@ -208,10 +269,10 @@ fun DayByDayScreen(env: AppEnv) {
                         "सप्ताह ${guide.week} · $trimesterText",
                         "Week ${guide.week} · $trimesterText",
                     ) + if (dateText != null) " · $dateText" else "",
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     env.primary("इस सप्ताह शिशु का आकार", "Baby's size this week"),
                     style = MaterialTheme.typography.titleMedium,
@@ -222,18 +283,80 @@ fun DayByDayScreen(env: AppEnv) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(
-                    approxSizeText(env, guide) + env.primary(
-                        " (औसत अनुमान — हर शिशु अलग होता है)",
-                        " (approximate average — every baby differs)",
-                    ),
+                    approxSizeText(env, guide),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // Previous / Today / Next — all at least 56dp tall.
+        // Unique daily hero photo + daily article + daily to-do (294 days)
+        if (dailyArticle != null) {
+            if (dailyArticle.image.isNotBlank()) {
+                BloomMediaImage(
+                    relativePath = dailyArticle.image,
+                    tier = MediaTier.Cdn,
+                    contentDescription = dailyArticle.title.ifBlank { "Day ${guide.day}" },
+                    contentScale = ContentScale.Crop,
+                    maxDimensionPx = 960,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1.7f)
+                        .clip(RoundedCornerShape(24.dp)),
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            if (dailyArticle.body.isNotBlank()) {
+                BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLowest, corner = 28) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            dailyArticle.title.ifBlank { env.primary("दिन ${guide.day}", "Day ${guide.day}") },
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ListenCircleButton(
+                            onClick = {
+                                env.speak(
+                                    "${dailyArticle.title}। ${dailyArticle.body}",
+                                    "${dailyArticle.title}. ${dailyArticle.body}",
+                                )
+                            },
+                            contentDescription = env.primary("सुनें", "Listen"),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        dailyArticle.body,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            if (dailyArticle.todo.isNotBlank()) {
+                BloomCard(color = MaterialTheme.colorScheme.secondaryContainer, corner = 24) {
+                    Text(
+                        env.primary("आज का छोटा काम", "Today's to-do"),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    ChecklistRow(
+                        labelHindi = dailyArticle.todo,
+                        checked = todoDone,
+                        onCheckedChange = { checked ->
+                            env.scope.launch {
+                                env.dao.upsertChecklist(ChecklistState(todoId, checked))
+                            }
+                        },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+
+        // Previous / Today / Next — compact horizontal padding so
+        // "Previous" / "पिछला दिन" fits its third; targets stay >=48dp.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BloomOutlinedButton(
                 text = env.primary("पिछला दिन", "Previous"),
@@ -241,7 +364,7 @@ fun DayByDayScreen(env: AppEnv) {
                     selectedDay = (guide.day - 1)
                         .coerceIn(DAY_BY_DAY_MIN_DAY, DAY_BY_DAY_MAX_DAY)
                 },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f), horizontalPadding = 10.dp,
             )
             BloomOutlinedButton(
                 text = env.primary("आज", "Today"),
@@ -254,7 +377,7 @@ fun DayByDayScreen(env: AppEnv) {
                     }
                 },
                 modifier = Modifier.weight(1f),
-                icon = MaaIcons.Today,
+                icon = MaaIcons.Today, horizontalPadding = 10.dp,
             )
             BloomOutlinedButton(
                 text = env.primary("अगला दिन", "Next"),
@@ -276,21 +399,33 @@ fun DayByDayScreen(env: AppEnv) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.height(16.dp))
-
-        // Jump to a day or week number.
+        // Jump is a quiet text link beside the nav row, not a third
+        // equal-weight band; prev/next covers most days.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(
+                onClick = { showJump = !showJump },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    env.primary("दिन या सप्ताह पर जाएँ ›", "Jump to a day or week ›"),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+        if (showJump) {
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = !jumpByWeek,
                 onClick = { jumpByWeek = false; jumpError = false },
                 label = { Text(env.primary("दिन संख्या", "Day number")) },
-                modifier = Modifier.weight(1f).height(56.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             )
             FilterChip(
                 selected = jumpByWeek,
                 onClick = { jumpByWeek = true; jumpError = false },
                 label = { Text(env.primary("सप्ताह संख्या", "Week number")) },
-                modifier = Modifier.weight(1f).height(56.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -339,96 +474,62 @@ fun DayByDayScreen(env: AppEnv) {
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        Spacer(Modifier.height(16.dp))
-
-        // Save this day / listen to the whole day.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BloomOutlinedButton(
-                text = if (isSaved) env.primary("सहेजा गया", "Saved")
-                else env.primary("यह दिन सहेजें", "Save this day"),
-                onClick = {
-                    env.scope.launch {
-                        if (isSaved) env.dao.unsaveTopic(saveId)
-                        else env.dao.saveTopic(SavedTopic(saveId, System.currentTimeMillis()))
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                icon = if (isSaved) MaaIcons.Check else MaaIcons.Bookmark,
-            )
-            ListenButton(
-                onClick = { speakDay() },
-                modifier = Modifier.weight(1f),
-                labelHindi = env.primary("सुनें", "Listen"),
-            )
         }
-        Spacer(Modifier.height(20.dp))
-
-        Text(
-            env.primary(
-                "विकास और शरीर की जानकारी इस सप्ताह की है — पूरे सप्ताह वही रहती है। सुझाव हर दिन बदलता है।",
-                "Development and body notes are this week's guide — the same all week. The tip changes every day.",
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         Spacer(Modifier.height(12.dp))
 
+        // Week Listen sits by the first heading, before the text it
+        // reads — not below sections a low-literacy user cannot read.
         SectionRow(
             titleHindi = env.primary("शिशु का विकास — इस सप्ताह", "Baby's development — this week"),
             subtitle = env.primary(weekGuide.babyHi, weekGuide.babyEn),
             icon = MaaIcons.Care,
             tone = PillTone.Blush,
-            
-            onListen = { env.speak(weekGuide.babyHi, weekGuide.babyEn) },
+            onListen = { speakWeekSummary() },
         )
         SectionRow(
             titleHindi = env.primary("आपका शरीर — इस सप्ताह", "Your body — this week"),
             subtitle = env.primary(weekGuide.bodyHi, weekGuide.bodyEn),
             icon = MaaIcons.Leaf,
-            tone = PillTone.Sage,
-            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            onListen = { env.speak(weekGuide.bodyHi, weekGuide.bodyEn) },
+            tone = PillTone.Neutral,
         )
+        BloomOutlinedButton(
+            text = if (showMoreWeek) env.primary("कम दिखाएँ", "Show less")
+            else env.primary("इस सप्ताह और", "More this week"),
+            onClick = { showMoreWeek = !showMoreWeek },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        if (showMoreWeek) {
         SectionRow(
             titleHindi = env.primary("आज का सुझाव", "Tip of the day"),
             subtitle = env.primary(guide.tip.hi, guide.tip.en),
             icon = MaaIcons.Today,
-            tone = PillTone.Apricot,
-            
-            onListen = { env.speak(guide.tip.hi, guide.tip.en) },
+            tone = PillTone.Neutral,
         )
         SectionRow(
             titleHindi = env.primary(guide.focus.titleHi, guide.focus.titleEn),
             subtitle = env.primary(guide.focus.bodyHi, guide.focus.bodyEn),
             icon = MaaIcons.Learn,
-            tone = PillTone.Sage,
-            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            onListen = {
-                env.speak(
-                    guide.focus.titleHi + "। " + guide.focus.bodyHi,
-                    guide.focus.titleEn + ". " + guide.focus.bodyEn,
-                )
-            },
+            tone = PillTone.Neutral,
         )
         SectionRow(
             titleHindi = env.primary("खान-पान — इस सप्ताह", "Food and nutrition — this week"),
             subtitle = env.primary(weekGuide.nutritionHi, weekGuide.nutritionEn),
             icon = MaaIcons.Leaf,
-            tone = PillTone.Apricot,
-            
-            onListen = { env.speak(weekGuide.nutritionHi, weekGuide.nutritionEn) },
+            tone = PillTone.Neutral,
         )
         SectionRow(
             titleHindi = env.primary("देखभाल का कदम — इस सप्ताह", "Care action — this week"),
             subtitle = env.primary(weekGuide.careActionHi, weekGuide.careActionEn),
             icon = MaaIcons.Prepare,
-            tone = PillTone.Blush,
-            cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            onListen = { env.speak(weekGuide.careActionHi, weekGuide.careActionEn) },
+            tone = PillTone.Neutral,
         )
 
-        Spacer(Modifier.height(8.dp))
-        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24) {
+        }
+        BloomCard(
+            color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 24,
+            onClick = { env.navigate(Route.Danger) },
+        ) {
             Column {
                 Text(
                     env.primary("ख़तरे के लक्षण — मदद लें", "Danger signs — get help"),
@@ -441,15 +542,15 @@ fun DayByDayScreen(env: AppEnv) {
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             env.primary(
-                "यह प्रारूप (ड्राफ़्ट) सामान्य जानकारी है, चिकित्सा सलाह नहीं। आकार केवल औसत अनुमान हैं और हर गर्भावस्था अलग होती है — आपकी दाई, डॉक्टर या स्कैन की जानकारी ही अंतिम है। ख़तरे के लक्षण हों तो देर न करें, तुरंत स्वास्थ्य केंद्र या आपात सेवा से संपर्क करें।",
-                "This is draft general information, not medical advice. Sizes are approximate averages only and every pregnancy differs — your midwife, doctor or scan always wins. For danger signs, do not delay: contact a clinic, hospital or local emergency services at once.",
+                "सामान्य जानकारी, चिकित्सा सलाह नहीं।",
+                "General information, not medical advice.",
             ),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(16.dp))
     }
 }

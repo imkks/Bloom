@@ -5,10 +5,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Bloom colour tokens — ivory/plum/rosewood by day, plum-night after dark.
+ * Bloom colour tokens — Warm Ivory Plum by day, plum-night after dark.
+ * Light palette (approved 2026-12-29) is built around the v2 assets:
+ * plum/sage/gold illustrations on warm ivory, so images blend into the
+ * surface instead of sitting in harsh white boxes.
  *
  * Colour semantics are enforced, not decorative:
- * - rosewood (primary) = primary action / selection / elapsed progress
+ * - plum (primary)     = primary action / selection / elapsed progress
  * - sage (secondary)   = done / calm-complete ONLY
  * - gold/apricot (tertiary) = current week / milestone ONLY
  * - blush (primaryContainer) = baby
@@ -20,35 +23,44 @@ import androidx.compose.ui.graphics.Color
  * compiling.
  *
  * Contrast (WCAG, computed; locked by DesignTokensTest): every text pair
- * in both schemes is >= 4.5:1. Light: PlumInk/Ivory 13.98,
- * PlumVariant/Ivory 5.89, Rosewood/Ivory 6.74, Sage/Ivory 4.86,
- * Gold/Ivory 4.67, Outline/Ivory 3.97 (non-text, >= 3:1).
+ * in both schemes is >= 4.5:1. Light: PlumInk/Ivory 12.07,
+ * PlumVariant/Ivory 6.36, Plum/Ivory 7.44, White/Plum 8.00,
+ * Sage/Ivory 4.86, Gold/Ivory 4.67, Outline/Ivory 3.60 (non-text).
+ * GoldBright #C9A227 is 2.25:1 on ivory — decorative fills/rings only,
+ * never text; [Gold] is its text-safe sibling.
  * Dark: Ink/Background 15.56, InkVariant/Background 11.03,
  * RosewoodNight/Background 8.75, SageNight/Background 9.25,
  * GoldNight/Background 10.45.
  */
 val Ivory = Color(0xFFFBF6EF)
 val SurfaceWhite = Color(0xFFFFFDF9)
-val SurfaceContainerLow = Color(0xFFF7EEE6)
-val SurfaceContainer = Color(0xFFF3E7DC)
-val SurfaceContainerHigh = Color(0xFFECDCCF)
-val PlumInk = Color(0xFF35202E)
-val PlumVariant = Color(0xFF6E5A66)
+val SurfaceContainerLow = Color(0xFFF6EBDD)
+val SurfaceContainer = Color(0xFFF0E2D0)
+val SurfaceContainerHigh = Color(0xFFE9DCC8)
+val SurfaceContainerHighest = Color(0xFFE2D0B8)
+val PlumInk = Color(0xFF4A2440)
+val PlumVariant = Color(0xFF6B5462)
 /** Darkened from #A58B96 (2.90:1) so interactive borders clear 3:1. */
-val Outline = Color(0xFF96707F)
-val OutlineVariant = Color(0xFFE3D2D8)
+val Outline = Color(0xFF9A7B6B)
+val OutlineVariant = Color(0xFFE4D5C3)
 
-val Rosewood = Color(0xFF8E3B52)
+val Plum = Color(0xFF7C3A5E)
+/** Legacy name for [Plum]; prefer the plum name in new code. */
+val Rosewood = Plum
 val OnRosewood = Color(0xFFFFFFFF)
-val Blush = Color(0xFFF6DCE2)
-val OnBlush = Color(0xFF4A1F2D)
+/** Plum tint container (baby) — warm, asset-matched, not candy pink. */
+val Blush = Color(0xFFF3E2EC)
+val OnBlush = Color(0xFF4A2440)
 
 val Sage = Color(0xFF5F7161)
 val OnSage = Color(0xFFFFFFFF)
-val SageContainer = Color(0xFFDCE5D8)
+val SageContainer = Color(0xFFE0E7D9)
 val OnSageContainer = Color(0xFF2E3D30)
 
+/** Text-safe gold (4.67:1 on ivory). */
 val Gold = Color(0xFF8A6A2F)
+/** Bright asset gold — decorative only, never text on ivory (2.25:1). */
+val GoldBright = Color(0xFFC9A227)
 val OnGold = Color(0xFFFFFFFF)
 val Apricot = Color(0xFFF7E7C3)
 val OnApricot = Color(0xFF4D3A12)
@@ -95,14 +107,14 @@ object BloomIllustration {
     val SkinMid = Color(0xFF9C6644)
     val SkinLight = Color(0xFFC68E5E)
     val Hair = Color(0xFF2B1B24)
-    val DressPlum = Color(0xFF5B3049)
+    val DressPlum = Plum
     val DressRosewood = Rosewood
     val ShawlSage = Color(0xFF93A892)
     val Leaf = Color(0xFF7C9070)
     val LeafDark = Sage
-    val Wall = Color(0xFFF3E7DC)
-    val Arch = Color(0xFFF7EEE6)
-    val Floor = Color(0xFFE3D2C0)
+    val Wall = Color(0xFFF0E2D0)
+    val Arch = Color(0xFFF6EBDD)
+    val Floor = Color(0xFFE9DCC8)
     val Sun = Color(0xFFF2C894)
     val Vase = Color(0xFFB08968)
 }
@@ -158,7 +170,7 @@ val BloomLightColorScheme = lightColorScheme(
     surfaceContainerLow = SurfaceContainerLow,
     surfaceContainer = SurfaceContainer,
     surfaceContainerHigh = SurfaceContainerHigh,
-    surfaceContainerHighest = SurfaceContainerHigh,
+    surfaceContainerHighest = SurfaceContainerHighest,
     outline = Outline, outlineVariant = OutlineVariant,
 )
 val MaaLightColorScheme = BloomLightColorScheme

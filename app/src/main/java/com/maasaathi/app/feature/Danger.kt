@@ -1,5 +1,6 @@
 package com.maasaathi.app.feature
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,11 +10,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -21,11 +28,10 @@ import com.maasaathi.app.data.PregnancyMath
 import com.maasaathi.app.ui.components.BloomBackButton
 import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.CallRow
-import com.maasaathi.app.ui.components.DangerSignGrid
+import com.maasaathi.app.ui.components.DangerSign
+import com.maasaathi.app.ui.components.DangerSignCell
 import com.maasaathi.app.ui.components.ListenButton
-import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.SectionRow
-import com.maasaathi.app.ui.theme.SurfaceContainerLow
 import java.time.LocalDate
 
 /**
@@ -41,8 +47,12 @@ fun DangerScreen(env: AppEnv) {
     val due = env.profile.dueDate
     val week = due?.let { PregnancyMath.weekForDisplay(it, LocalDate.now()) }
     val callWord = env.primary("फ़ोन करें", "Call")
+    // Tapped warning sign (Hindi, English): surfaces the call path below,
+    // never TTS alone. The speaker icon still only speaks.
+    var tappedSign by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     val notSaved = env.primary(
-        "नंबर सेव नहीं है — तैयारी में जोड़ें", "Number not saved — add it in Prepare",
+        "कोई नंबर सेव नहीं — जोड़ने के लिए दबाएँ",
+        "No number saved — tap to add",
     )
 
     Column(
@@ -82,36 +92,46 @@ fun DangerScreen(env: AppEnv) {
         // Calls first: emergency services, then saved contacts.
         CallRow(
             labelHindi = env.primary("आपातकालीन सेवा", "Emergency services"),
-            numberText = contact("ambulance")?.phone?.ifBlank { null }
-                ?: env.primary(
-                    "तुरंत चिकित्सा मदद · अपना स्थानीय नंबर तैयारी में जोड़ें",
-                    "Immediate medical help · add your local number in Prepare",
-                ),
+            numberText = contact("ambulance")?.phone?.ifBlank { null } ?: notSaved,
             urgent = true, callWord = callWord,
             onClick = { contact("ambulance")?.phone?.let { env.call(it) }
-                ?: env.navigate(Route.Prepare) },
+                ?: env.navigatePush(Route.Prepare) },
         )
         CallRow(
             labelHindi = env.primary("दाई या डॉक्टर", "Midwife or doctor"),
             numberText = contact("asha")?.phone?.ifBlank { null } ?: notSaved,
             callWord = callWord,
             onClick = { contact("asha")?.phone?.let { env.call(it) }
-                ?: env.navigate(Route.Prepare) },
+                ?: env.navigatePush(Route.Prepare) },
         )
         CallRow(
             labelHindi = env.primary("अस्पताल", "Hospital"),
             numberText = contact("facility")?.phone?.ifBlank { null }
-                ?: env.profile.facilityName.ifBlank { notSaved },
+                ?: env.profile.facilityName.takeIf { it.isNotBlank() }?.let {
+                    it + env.primary(
+                        " · कोई नंबर सेव नहीं — जोड़ने के लिए दबाएँ",
+                        " · no number saved — tap to add",
+                    )
+                } ?: notSaved,
             callWord = callWord,
             onClick = { contact("facility")?.phone?.let { env.call(it) }
-                ?: env.navigate(Route.Prepare) },
+                ?: env.navigatePush(Route.Prepare) },
         )
         CallRow(
             labelHindi = env.primary("जन्म साथी", "Birth partner"),
             numberText = contact("family")?.phone?.ifBlank { null } ?: notSaved,
             callWord = callWord, sagePill = true,
             onClick = { contact("family")?.phone?.let { env.call(it) }
-                ?: env.navigate(Route.Prepare) },
+                ?: env.navigatePush(Route.Prepare) },
+        )
+        Spacer(Modifier.height(14.dp))
+        SectionRow(
+            titleHindi = env.primary("आपातकालीन कार्ड", "Emergency card"),
+            subtitle = env.primary(
+                "अस्पताल और रक्त समूह दिखाएँ",
+                "Show your hospital and blood group",
+            ),
+            onClick = { env.navigate(Route.EmergencyCard) },
         )
         Spacer(Modifier.height(14.dp))
 
@@ -125,73 +145,87 @@ fun DangerScreen(env: AppEnv) {
                 labelHindi = env.primary("सुनें", "Listen"),
                 onClick = {
                     env.speak(
-                        "खतरे के लक्षण। खून आना, पानी जैसा स्राव, तेज़ सिरदर्द या धुंधला दिखना, दौरे, तेज़ दर्द, तेज़ बुख़ार, साँस लेने में तकलीफ़, अचानक सूजन, बच्चे की हलचल कम।",
-                        "Warning signs. Bleeding, leaking fluid, severe headache or vision changes, fits, severe pain, fever, trouble breathing, sudden swelling, baby moving much less.",
+                        "खतरे के लक्षण। बच्चे की हलचल कम, खून आना, पानी जैसा स्राव, तेज़ सिरदर्द या धुंधला दिखना, दौरे, तेज़ दर्द, तेज़ बुख़ार, साँस लेने में तकलीफ़, अचानक सूजन।",
+                        "Warning signs. Baby moving much less, bleeding, leaking fluid, severe headache or vision changes, fits, severe pain, fever, trouble breathing, sudden swelling.",
                     )
                 },
             )
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            env.primary("लक्षण दबाएँ, आवाज़ में सुनाई देगा।", "Tap a sign to hear it aloud."),
+            env.primary("लक्षण दबाएँ — फ़ोन करने का रास्ता खुलेगा", "Tap a sign to call for help"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(14.dp))
-        DangerSignGrid(
-            onSignClick = { sign -> env.speak(sign.labelHindi, sign.labelEnglish) },
-            onListen = { sign -> env.speak(sign.labelHindi, sign.labelEnglish) },
-            hindi = env.hindi,
+        // Reduced movement first, full width: it is the sign a mother
+        // notices at home, and it must not sit last below the fold.
+        // The remaining eight keep their two-column pictogram grid.
+        DangerSignCell(
+            sign = DangerSign.ReducedMovement,
+            onClick = {
+                tappedSign = DangerSign.ReducedMovement.labelHindi to
+                    DangerSign.ReducedMovement.labelEnglish
+            },
+            onListen = {
+                env.speak(
+                    DangerSign.ReducedMovement.labelHindi,
+                    DangerSign.ReducedMovement.labelEnglish,
+                )
+            },
+            modifier = Modifier.fillMaxWidth(), hindi = env.hindi,
         )
+        Spacer(Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DangerSign.entries
+                .filter { it != DangerSign.ReducedMovement }
+                .chunked(2)
+                .forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { sign ->
+                            DangerSignCell(
+                                sign = sign,
+                                onClick = {
+                                    tappedSign = sign.labelHindi to sign.labelEnglish
+                                },
+                                onListen = { env.speak(sign.labelHindi, sign.labelEnglish) },
+                                modifier = Modifier.weight(1f), hindi = env.hindi,
+                            )
+                        }
+                    }
+                }
+        }
         Spacer(Modifier.height(12.dp))
         SectionRow(
             titleHindi = env.primary(
                 "तेज़ उल्टी और पानी भी न टिकना",
                 "Severe vomiting, cannot keep water down",
             ),
-            onClick = {
-                env.speak(
-                    "तेज़ उल्टी और पानी भी न टिकना",
-                    "Severe vomiting, cannot keep water down",
-                )
-            },
+            onClick = { tappedSign = "तेज़ उल्टी और पानी भी न टिकना" to "Severe vomiting, cannot keep water down" },
         )
         SectionRow(
             titleHindi = env.primary(
                 "नियत समय से पहले प्रसव जैसा दर्द",
                 "Labour-like pain before the expected time",
             ),
-            onClick = {
-                env.speak(
-                    "नियत समय से पहले प्रसव जैसा दर्द",
-                    "Labour-like pain before the expected time",
-                )
-            },
+            onClick = { tappedSign = "नियत समय से पहले प्रसव जैसा दर्द" to "Labour-like pain before the expected time" },
         )
         SectionRow(
             titleHindi = env.primary(
                 "कोई और लक्षण जो आपको गंभीर लगे",
                 "Any other symptom that feels serious",
             ),
-            onClick = {
-                env.speak(
-                    "कोई और लक्षण जो आपको गंभीर लगे",
-                    "Any other symptom that feels serious",
-                )
-            },
+            onClick = { tappedSign = "कोई और लक्षण जो आपको गंभीर लगे" to "Any other symptom that feels serious" },
         )
         Spacer(Modifier.height(10.dp))
 
         // Emergency summary last.
-        BloomCard(color = SurfaceContainerLow, corner = 28) {
+        BloomCard(color = MaterialTheme.colorScheme.surfaceContainerLow, corner = 28) {
             Row(verticalAlignment = Alignment.Top) {
                 Text(
                     env.primary("आपातकालीन जानकारी", "Emergency summary"),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
-                )
-                OfflineLine(
-                    text = env.primary("इस फ़ोन में सुरक्षित", "Saved on this phone"),
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -227,12 +261,61 @@ fun DangerScreen(env: AppEnv) {
         Spacer(Modifier.height(16.dp))
         Text(
             env.primary(
-                "Bloom बीमारी की पहचान नहीं कर सकता। लक्षण हो, तो तुरंत मदद लें। रिपोर्टें ढूँढने में देर न करें।",
-                "Bloom cannot diagnose. If you are unsure, seek care. Do not delay while looking for reports.",
+                "Bloom बीमारी नहीं पहचान सकता। शक हो तो तुरंत मदद लें — रिपोर्टों के लिए देर न करें।",
+                "Bloom cannot diagnose. If in doubt, seek care now — do not delay for reports.",
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(28.dp))
+    }
+
+    tappedSign?.let { (signHi, signEn) ->
+        // First saved number in urgency order; none saved -> Prepare setup.
+        val callTarget = listOf("ambulance", "asha", "facility", "family")
+            .firstNotNullOfOrNull { role -> contact(role)?.phone?.ifBlank { null } }
+        AlertDialog(
+            onDismissRequest = { tappedSign = null },
+            title = { Text(env.primary(signHi, signEn)) },
+            text = {
+                Text(
+                    if (callTarget != null) env.primary(
+                        "इंतज़ार न करें — अभी फ़ोन करें।",
+                        "Do not wait — call now.",
+                    ) else env.primary(
+                        "Bloom में फ़ोन करने के लिए कोई नंबर सेव नहीं है। तैयारी में अपना आपातकालीन नंबर जोड़ें। अभी मदद चाहिए, तो आस-पास किसी से कहें कि आपको देखभाल के लिए ले जाए।",
+                        "Bloom has no saved number to call. Add your emergency number in Prepare. If you need help now, ask someone nearby to take you for care.",
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        tappedSign = null
+                        if (callTarget != null) env.call(callTarget)
+                        else env.navigatePush(Route.Prepare)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        if (callTarget != null) env.primary("फ़ोन करें", "Call now")
+                        else env.primary("तैयारी में नंबर जोड़ें", "Add a number in Prepare")
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        tappedSign = null
+                        env.navigate(Route.EmergencyCard)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(env.primary("आपातकालीन कार्ड", "Emergency card")) }
+                TextButton(
+                    onClick = { env.speak(signHi, signEn) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(env.primary("सुनें", "Listen")) }
+            },
+        )
     }
 }

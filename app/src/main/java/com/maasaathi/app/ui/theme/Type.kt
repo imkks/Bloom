@@ -17,7 +17,7 @@ import com.maasaathi.app.R
  * Devanagari: Compose falls back per-glyph to the platform font for
  * Hindi, so mixed-script lines keep working offline.
  *
- * Body starts at 17sp; critical labels 15–20sp; sp honours the system
+ * Refined scale (loop R5): body 16/15sp, labels 15/13sp; sp honours the system
  * font size and the in-app text-scale preference. Sentence case,
  * no tracked uppercase, no italic emphasis.
  */
@@ -46,20 +46,20 @@ private fun sans(size: Int, lineHeight: Int, weight: FontWeight) = TextStyle(
 )
 
 val BloomTypography = Typography(
-    displayLarge = serif(44, 50),
-    displayMedium = serif(36, 42),
-    displaySmall = serif(32, 38),
-    headlineLarge = serif(32, 38),
-    headlineMedium = serif(28, 34),
-    headlineSmall = serif(24, 30, FontWeight.Medium),
-    titleLarge = sans(20, 27, FontWeight.Bold),
-    titleMedium = sans(17, 24, FontWeight.Bold),
-    titleSmall = sans(15, 21, FontWeight.Bold),
-    bodyLarge = sans(17, 26, FontWeight.Normal),
-    bodyMedium = sans(16, 24, FontWeight.Normal),
-    bodySmall = sans(14, 20, FontWeight.Medium),
-    labelLarge = sans(17, 22, FontWeight.Bold),
-    labelMedium = sans(15, 21, FontWeight.Bold),
-    labelSmall = sans(14, 20, FontWeight.Medium),
+    displayLarge = serif(40, 46),
+    displayMedium = serif(32, 38),
+    displaySmall = serif(28, 34),
+    headlineLarge = serif(28, 34),
+    headlineMedium = serif(25, 31),
+    headlineSmall = serif(22, 28, FontWeight.Medium),
+    titleLarge = sans(18, 24, FontWeight.Bold),
+    titleMedium = sans(16, 22, FontWeight.Bold),
+    titleSmall = sans(14, 19, FontWeight.Bold),
+    bodyLarge = sans(16, 24, FontWeight.Normal),
+    bodyMedium = sans(15, 22, FontWeight.Normal),
+    bodySmall = sans(13, 18, FontWeight.Medium),
+    labelLarge = sans(15, 20, FontWeight.Bold),
+    labelMedium = sans(13, 18, FontWeight.Bold),
+    labelSmall = sans(12, 16, FontWeight.Medium),
 )
 val MaaTypography = BloomTypography

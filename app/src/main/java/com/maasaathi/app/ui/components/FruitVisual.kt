@@ -2,27 +2,40 @@ package com.maasaathi.app.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.content.FruitShape
 import com.maasaathi.app.content.FruitSize
+import com.maasaathi.app.content.RichResourceCatalogs
+import com.maasaathi.app.ui.theme.Blush
+import com.maasaathi.app.ui.theme.OutlineVariant
+import com.maasaathi.app.ui.theme.Plum
+import com.maasaathi.app.ui.theme.Sage
+import com.maasaathi.app.ui.theme.SurfaceWhite
 import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Lane D signature visual: the week's fruit, drawn in Canvas (no image
- * assets, fully offline) inside a soft "bloom ring" of petals. The drawn
+ * Lane D signature visual: the week's fruit photo (CDN, cached) inside
+ * a soft "bloom ring" of petals, with a Canvas-drawn fruit as the
+ * offline-before-first-download fallback. The drawn
  * size grows with the week's real length on a gentle sqrt scale — a
  * poppy seed is a dot, a watermelon fills the ring — while the text
  * beside it carries the data-true numbers. Flat fills only, house style.
@@ -34,7 +47,11 @@ fun FruitVisual(
     modifier: Modifier = Modifier,
     diameter: Dp = 132.dp,
 ) {
-    Box(modifier.size(diameter).semantics { this.contentDescription = contentDescription }) {
+    val photoPath = RichResourceCatalogs.fruitPhotoAssetForWeek(size.week).orEmpty()
+    Box(
+        modifier.size(diameter).semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.size(diameter)) {
             val w = this.size.width
             val h = this.size.height
@@ -50,30 +67,45 @@ fun FruitVisual(
                 val py = centre.y + kotlin.math.sin(angle) * ringR * 0.88f
                 val isFilled = i < filled
                 drawCircle(
-                    color = if (isFilled) Color(0xFF8E3B52) else Color(0xFFF6DCE2),
+                    color = if (isFilled) Plum else Blush,
                     radius = ringR * 0.085f,
                     center = Offset(px, py),
                 )
             }
             // Inner disc the fruit sits on.
-            drawCircle(Color(0xFFF7EEE6), radius = ringR * 0.76f, center = centre)
+            drawCircle(SurfaceWhite, radius = ringR * 0.76f, center = centre)
             drawCircle(
-                Color(0xFFE3D2D8), radius = ringR * 0.76f, center = centre,
+                OutlineVariant, radius = ringR * 0.76f, center = centre,
                 style = Stroke(width = ringR * 0.02f),
             )
-
-            // Fruit scale: sqrt of length so early weeks stay visible.
-            val cm = size.lengthCm ?: 0.2
-            val scale = (sqrt(cm / 52.6)).toFloat().coerceIn(0.10f, 1f)
-            val fruitR = ringR * 0.62f * scale
-            drawFruit(size, centre, fruitR)
         }
+        val innerSize = diameter * 0.64f
+        BloomMediaImage(
+            relativePath = photoPath,
+            tier = MediaTier.Cdn,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            maxDimensionPx = 360,
+            modifier = Modifier.size(innerSize).clip(CircleShape).padding(4.dp),
+            fallback = {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = this.size.width
+                    val h = this.size.height
+                    val centre = Offset(w / 2f, h / 2f)
+                    val ringR = min(w, h) / 2f
+                    val cm = size.lengthCm ?: 0.2
+                    val scale = (sqrt(cm / 52.6)).toFloat().coerceIn(0.10f, 1f)
+                    val fruitR = ringR * 0.62f * scale
+                    drawFruit(size, centre, fruitR)
+                }
+            },
+        )
     }
 }
 
 private fun DrawScope.drawFruit(size: FruitSize, c: Offset, r: Float) {
     val body = Color(size.colorArgb)
-    val leaf = Color(0xFF5F7161)
+    val leaf = Sage
     val stem = Color(0xFF6B4226)
     when (size.shape) {
         FruitShape.Seed -> {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -40,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -69,7 +72,6 @@ import com.maasaathi.app.ui.components.EmptyState
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
 import com.maasaathi.app.ui.components.MaaSecondaryButton
-import com.maasaathi.app.ui.components.OfflineLine
 import com.maasaathi.app.ui.components.PillTone
 import com.maasaathi.app.ui.components.StatusPill
 import kotlinx.coroutines.launch
@@ -100,6 +102,7 @@ fun JournalScreen(env: AppEnv) {
     var query by rememberSaveable { mutableStateOf("") }
     var appliedFilters by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    var showTools by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<JournalEntry?>(null) }
     var creating by remember { mutableStateOf<JournalEntry?>(null) }
 
@@ -127,63 +130,9 @@ fun JournalScreen(env: AppEnv) {
     ) {
         LaneBHeader(
             env, "मेरी डायरी", "My journal",
-            "नोट, मनोदशा और लक्षण — सिर्फ़ इस फ़ोन में, आपके शब्दों में।",
-            "Notes, moods and symptoms — only on this phone, in your own words."
+            "नोट · मनोदशा · लक्षण",
+            "Notes · moods · symptoms"
         )
-
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text(env.primary("नोट खोजें", "Search your notes")) },
-            placeholder = {
-                Text(env.primary("शब्द या तारीख़ लिखें…", "Type a word or a date…"))
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-        )
-        Spacer(Modifier.height(12.dp))
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = view == JournalView.Timeline,
-                onClick = { viewName = JournalView.Timeline.name },
-                label = { Text(env.primary("समय-रेखा", "Timeline")) },
-                modifier = Modifier.weight(1f).height(56.dp)
-            )
-            FilterChip(
-                selected = view == JournalView.Calendar,
-                onClick = { viewName = JournalView.Calendar.name },
-                label = { Text(env.primary("कैलेंडर", "Calendar")) },
-                modifier = Modifier.weight(1f).height(56.dp)
-            )
-            BloomOutlinedButton(
-                text = env.primary("फ़िल्टर", "Filters") +
-                    if (appliedFilters.isNotEmpty()) " (${appliedFilters.size})" else "",
-                onClick = { showFilters = true },
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-
-        if (appliedFilters.isNotEmpty() && !searching) {
-            BloomCard(color = MaterialTheme.colorScheme.secondaryContainer, corner = 20) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        env.primary(
-                            "फ़िल्टर लगा है — ${visible.size} प्रविष्टियाँ दिख रही हैं।",
-                            "Filters on — showing ${visible.size} entries."
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
-                        onClick = { appliedFilters = emptySet() },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text(env.primary("साफ़ करें", "Clear")) }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
 
         MaaPrimaryButton(
             textHindi = env.primary("नई प्रविष्टि जोड़ें", "Add an entry"),
@@ -196,7 +145,74 @@ fun JournalScreen(env: AppEnv) {
             },
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(16.dp))
+        if (entries.isNotEmpty() || searching || appliedFilters.isNotEmpty()) {
+        Spacer(Modifier.height(10.dp))
+        BloomOutlinedButton(
+            text = env.primary("खोजें · फ़िल्टर · कैलेंडर", "Search · Filters · Calendar") +
+                if (appliedFilters.isNotEmpty()) " (${appliedFilters.size})" else "",
+            onClick = { showTools = !showTools },
+            modifier = Modifier.fillMaxWidth()
+        )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        if (showTools || searching || appliedFilters.isNotEmpty()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text(env.primary("खोजें", "Search")) },
+                placeholder = {
+                    Text(env.primary("शब्द या तारीख़ लिखें…", "Type a word or a date…"))
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            )
+            Spacer(Modifier.height(12.dp))
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = view == JournalView.Timeline,
+                    onClick = { viewName = JournalView.Timeline.name },
+                    label = { Text(env.primary("समय-रेखा", "Timeline")) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                )
+                FilterChip(
+                    selected = view == JournalView.Calendar,
+                    onClick = { viewName = JournalView.Calendar.name },
+                    label = { Text(env.primary("कैलेंडर", "Calendar")) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                )
+                BloomOutlinedButton(
+                    text = env.primary("फ़िल्टर", "Filters") +
+                        if (appliedFilters.isNotEmpty()) " (${appliedFilters.size})" else "",
+                    onClick = { showFilters = true },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+
+            if (appliedFilters.isNotEmpty() && !searching) {
+                BloomCard(color = MaterialTheme.colorScheme.secondaryContainer, corner = 20) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            env.primary(
+                                "फ़िल्टर चालू · ${visible.size} प्रविष्टियाँ",
+                                "Filters on · ${visible.size} entries"
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { appliedFilters = emptySet() },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text(env.primary("साफ़ करें", "Clear")) }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
 
         when {
             searching -> {
@@ -253,7 +269,7 @@ fun JournalScreen(env: AppEnv) {
                     }
                     Spacer(Modifier.height(16.dp))
                 }
-                if (!hasNoteToday) {
+                else if (!hasNoteToday) {
                     BloomCard(color = MaterialTheme.colorScheme.primaryContainer, corner = 24) {
                         Text(
                             env.primary("आज का छोटा नोट?", "A small note for today?"),
@@ -262,8 +278,8 @@ fun JournalScreen(env: AppEnv) {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             env.primary(
-                                "एक पंक्ति भी काफ़ी है — कैसा लग रहा है, क्या हुआ, क्या याद रखना है।",
-                                "One line is enough — how you feel, what happened, what to remember."
+                                "एक पंक्ति भी काफ़ी है।",
+                                "One line is enough."
                             ),
                             style = MaterialTheme.typography.bodyLarge
                         )
@@ -280,12 +296,24 @@ fun JournalScreen(env: AppEnv) {
                     }
                     Spacer(Modifier.height(16.dp))
                 }
+                val lowMoodToday = entries.any {
+                    it.type == JournalType.MOOD &&
+                        it.dateEpochDay == today.toEpochDay() &&
+                        (it.subtype == JournalSubtype.SAD ||
+                            it.subtype == JournalSubtype.ANXIOUS)
+                }
+                if (lowMoodToday) {
+                    // Dismissible for the day: support at tap time, not
+                    // a banner on a shared phone by evening.
+                    GentleSupportCard(env, dismissiblePerDay = true)
+                    Spacer(Modifier.height(16.dp))
+                }
                 if (visible.isEmpty()) {
                     EmptyState(
                         titleHindi = env.primary("अभी कोई प्रविष्टि नहीं", "Nothing here yet"),
                         messageHindi = env.primary(
-                            "पहला नोट, मनोदशा या लक्षण जोड़ें — यह आपकी अपनी डायरी है।",
-                            "Add your first note, mood or symptom — this is your own diary."
+                            "पहला नोट जोड़ें।",
+                            "Add your first note."
                         ),
                         actionHindi = env.primary("प्रविष्टि जोड़ें", "Add an entry"),
                         onAction = {
@@ -318,12 +346,6 @@ fun JournalScreen(env: AppEnv) {
         }
 
         Spacer(Modifier.height(8.dp))
-        OfflineLine(
-            text = env.primary(
-                "सिर्फ़ इस फ़ोन में सहेजा गया · इंटरनेट के बिना चलता है",
-                "Saved on this phone · Works without internet"
-            )
-        )
         Spacer(Modifier.height(28.dp))
     }
 
@@ -353,12 +375,9 @@ private fun JournalEntryCard(
 ) {
     val (typeHi, typeEn) = journalTypeLabel(entry.type)
     val (subHi, subEn) = journalSubtypeLabel(entry.subtype)
-    val tone = when (entry.type) {
-        JournalType.MOOD -> PillTone.Sage
-        JournalType.SYMPTOM -> PillTone.Apricot
-        JournalType.APPOINTMENT -> PillTone.Blush
-        else -> PillTone.Neutral
-    }
+    // Type is named in words on the card; colour keeps its meanings
+    // (sage = done, apricot = milestone, blush = baby).
+    val tone = PillTone.Neutral
     val title = when {
         entry.name.isNotBlank() -> entry.name
         subEn.isNotEmpty() -> env.primary(subHi, subEn)
@@ -407,13 +426,13 @@ private fun QuickMoodCard(env: AppEnv, onPick: (String) -> Unit) {
             env.primary("आज मन कैसा है?", "How is your mood today?"),
             style = MaterialTheme.typography.titleMedium
         )
-        Spacer(Modifier.height(6.dp))
         Text(
             env.primary(
-                "जो सबसे ठीक लगे, चुनें। कोई सही-ग़लत नहीं है।",
-                "Pick what fits best. There is no right or wrong."
+                "यह डायरी की प्रविष्टि है। रोज़ का लक्षण, मन और नींद का रिकॉर्ड एक ही जगह है।",
+                "This is a journal entry. Your daily symptoms, mood and sleep record lives in one place."
             ),
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(12.dp))
         FlowRow(
@@ -429,6 +448,15 @@ private fun QuickMoodCard(env: AppEnv, onPick: (String) -> Unit) {
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
+        }
+        TextButton(
+            onClick = { env.navigate(Route.SymptomLog) },
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
+            Text(env.primary(
+                "रोज़ का रिकॉर्ड: लक्षण, मन और नींद",
+                "Daily record: symptoms, mood and sleep"
+            ))
         }
     }
 }
@@ -460,8 +488,8 @@ private fun JournalFilterDialog(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     env.primary(
-                        "एक से ज़्यादा चुन सकती हैं। कुछ न चुनें तो सब दिखेगा।",
-                        "You can choose more than one. Choose none to see everything."
+                        "कुछ न चुनें तो सब दिखेगा।",
+                        "Choose none to see everything."
                     ),
                     style = MaterialTheme.typography.bodyLarge
                 )
@@ -471,33 +499,9 @@ private fun JournalFilterDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     chip("type:${JournalType.NOTE}", "नोट", "Notes")
+                    chip("type:${JournalType.MOOD}", "मनोदशा", "Moods")
+                    chip("type:${JournalType.SYMPTOM}", "लक्षण", "Symptoms")
                     chip("type:${JournalType.APPOINTMENT}", "मुलाक़ातें", "Appointments")
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(env.primary("मनोदशा", "Moods"), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    chip("type:${JournalType.MOOD}", "सभी मनोदशाएँ", "All moods")
-                    JournalSubtype.MOODS.forEach { subtype ->
-                        val (hi, en) = journalSubtypeLabel(subtype)
-                        chip("sub:$subtype", hi, en)
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(env.primary("लक्षण", "Symptoms"), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    chip("type:${JournalType.SYMPTOM}", "सभी लक्षण", "All symptoms")
-                    JournalSubtype.SYMPTOMS.forEach { subtype ->
-                        val (hi, en) = journalSubtypeLabel(subtype)
-                        chip("sub:$subtype", hi, en)
-                    }
                 }
             }
         },
@@ -547,9 +551,16 @@ private fun JournalCalendar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(
                 onClick = { month = month.minusMonths(1) },
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .semantics { contentDescription = env.primary("पिछला महीना", "Previous month") }
-            ) { Text("‹", style = MaterialTheme.typography.headlineSmall) }
+            ) {
+                Icon(
+                    com.maasaathi.app.ui.components.BloomIcons.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
+                        .graphicsLayer { rotationZ = 180f },
+                )
+            }
             Text(
                 monthTitle,
                 style = MaterialTheme.typography.titleLarge,
@@ -558,9 +569,15 @@ private fun JournalCalendar(
             )
             TextButton(
                 onClick = { month = month.plusMonths(1) },
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .semantics { contentDescription = env.primary("अगला महीना", "Next month") }
-            ) { Text("›", style = MaterialTheme.typography.headlineSmall) }
+            ) {
+                Icon(
+                    com.maasaathi.app.ui.components.BloomIcons.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth()) {
@@ -679,14 +696,20 @@ private fun CalendarDayCell(
     }
 }
 
-private fun markerColor(marker: CalendarMarker): Color = when (marker) {
-    CalendarMarker.Note -> Color(0xFF8E3B52)
-    CalendarMarker.Appointment -> Color(0xFF8A6A2F)
-    CalendarMarker.Mood -> Color(0xFF5F7161)
-    CalendarMarker.Symptom -> Color(0xFFB26A3B)
-    CalendarMarker.Lmp -> Color(0xFF7A5C8E)
-    CalendarMarker.Due -> Color(0xFFA3262E)
-    CalendarMarker.Birth -> Color(0xFF3E7CB1)
+@Composable
+private fun markerColor(marker: CalendarMarker): Color {
+    val scheme = MaterialTheme.colorScheme
+    return when (marker) {
+        CalendarMarker.Note -> scheme.primary
+        CalendarMarker.Appointment -> scheme.tertiary
+        CalendarMarker.Mood -> scheme.secondary
+        // Distinct mid-tone hues for the remaining kinds; visible in
+        // both themes and always named in the day's description.
+        CalendarMarker.Symptom -> Color(0xFFB26A3B)
+        CalendarMarker.Lmp -> Color(0xFF7A5C8E)
+        CalendarMarker.Due -> scheme.error
+        CalendarMarker.Birth -> Color(0xFF2F6F6A) // teal-sage, harmonized
+    }
 }
 
 private fun markerLabel(env: AppEnv, marker: CalendarMarker): String = when (marker) {
@@ -781,29 +804,10 @@ private fun JournalEditor(
                     else env.primary("प्रविष्टि बदलें", "Edit entry"),
                     style = MaterialTheme.typography.headlineSmall
                 )
-                Spacer(Modifier.height(16.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    JournalType.ALL.forEach { t ->
-                        val (hi, en) = journalTypeLabel(t)
-                        FilterChip(
-                            selected = type == t,
-                            onClick = {
-                                type = t
-                                subtype = if (t == JournalType.MOOD &&
-                                    subtype in JournalSubtype.MOODS) subtype
-                                else if (t == JournalType.SYMPTOM &&
-                                    subtype in JournalSubtype.SYMPTOMS) subtype
-                                else JournalSubtype.NONE
-                            },
-                            label = { Text(env.primary(hi, en)) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
-                }
-                val subtypes = subtypesForType(type)
+                // Type comes from the entry point (Add = note, quick-mood
+                // = mood); it is not re-chosen here, and appointments are
+                // made in Appointments, not duplicated in the journal.
+                val subtypes = if (isNew) emptyList() else subtypesForType(type)
                 if (subtypes.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     FlowRow(
@@ -820,6 +824,12 @@ private fun JournalEditor(
                             )
                         }
                     }
+                }
+                if (type == JournalType.MOOD &&
+                    (subtype == JournalSubtype.SAD || subtype == JournalSubtype.ANXIOUS)
+                ) {
+                    Spacer(Modifier.height(12.dp))
+                    GentleSupportCard(env)
                 }
                 Spacer(Modifier.height(16.dp))
                 DateTimeChooser(

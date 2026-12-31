@@ -102,6 +102,6 @@ weekly anniversary notifications, home-screen widgets, 58 recipes with
 partner page, doctor/family summary and shareable week card. Design:
 bundled Playfair Display + Plus Jakarta Sans, plum-night dark theme,
 motion language gated by the reduced-motion setting, 34-icon set.
-Still offline: no INTERNET permission, no account/paywall/ads/analytics.
+Records stay on the phone: no account/paywall/ads/analytics. INTERNET is used only to download illustrations once (Cloudflare R2), then they work offline.
 Content remains original and draft-marked pending clinical review;
 locales remain English + Hindi until native/clinical review per language.

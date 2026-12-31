@@ -13,7 +13,8 @@ data class VisitRecord(
     val bpDiastolic: Int? = null,
     val haemoglobin: Double? = null,
     val notes: String = "",
-    val nextDateEpochDay: Long? = null
+    val nextDateEpochDay: Long? = null,
+    val babyHeartRateBpm: Int? = null
 )
 
 @Entity(tableName = "checklist_state")
@@ -94,7 +95,10 @@ data class Question(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val text: String,
     val asked: Boolean = false,
-    val createdEpochMs: Long = 0
+    val createdEpochMs: Long = 0,
+    val category: String = "",
+    val templateKey: String? = null,
+    val answer: String = ""
 )
 
 @Entity(tableName = "plan_fields")

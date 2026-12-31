@@ -27,7 +27,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,15 +58,13 @@ import com.maasaathi.app.ui.components.LanguageRow
 import com.maasaathi.app.ui.components.ListenCircleButton
 import com.maasaathi.app.ui.components.MaaIcons
 import com.maasaathi.app.ui.components.MaaPrimaryButton
-import com.maasaathi.app.ui.components.OfflineLine
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
 /**
  * Welcome (Stitch 01): editorial hero, English first, language choice as
- * calm cards. Only English and Hindi are selectable today; other locales
- * are named as coming soon rather than shown as dead rows.
+ * calm cards. Only English and Hindi are selectable today.
  */
 @Composable
 fun OnboardingLanguageScreen(env: AppEnv) {
@@ -85,12 +82,12 @@ fun OnboardingLanguageScreen(env: AppEnv) {
                 BloomWordmark()
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    "Your pregnancy, beautifully in your pocket.",
+                    "Your pregnancy, week by week.",
                     style = MaterialTheme.typography.displaySmall,
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Free · Works offline · No account",
+                    "Free · No account · Records on this phone",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -115,13 +112,7 @@ fun OnboardingLanguageScreen(env: AppEnv) {
             onClick = { selected = "hi" },
             onListen = { env.speaker.speak("हिन्दी", true) },
         )
-        Text(
-            "Español · Français · Português · العربية · Kiswahili — coming soon",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 10.dp),
-        )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(14.dp))
         MaaPrimaryButton(
             textHindi = if (selected == "hi") "आगे बढ़ें" else "Continue",
             onClick = {
@@ -142,18 +133,16 @@ fun OnboardingLanguageScreen(env: AppEnv) {
                         dateMethod = "demo",
                     )
                 }
-                env.navigate(Route.Today)
+                env.resetTo(Route.Today)
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
             Text(
-                if (selected == "hi") "पहले देख लूँ — डेमो (नमूना सप्ताह)"
-                else "Just looking — try the demo (sample week)",
+                if (selected == "hi") "डेमो देखें (नमूना सप्ताह)"
+                else "See the demo (sample week)",
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
             )
         }
-        Spacer(Modifier.height(8.dp))
-        OfflineLine(Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(28.dp))
     }
 }
@@ -165,10 +154,11 @@ fun OnboardingDateScreen(env: AppEnv) {
     // Reminders default on: ask for notification permission as onboarding
     // finishes (denial is graceful; Settings can re-ask / deep-link).
     val requestNotifications = rememberNotificationPermissionRequester { }
-    var method by rememberSaveable { mutableStateOf("lmp") } // lmp | due | estimate
+    var method by rememberSaveable { mutableStateOf("lmp") } // lmp | conception | due | estimate
     var pickedDate by rememberSaveable { mutableStateOf("") } // ISO
+    var cycleLength by rememberSaveable { mutableIntStateOf(env.profile.cycleLengthDays.coerceIn(21, 35)) }
     var months by rememberSaveable { mutableIntStateOf(5) }
-    var name by rememberSaveable { mutableStateOf(env.profile.name) }
+    var showCycle by rememberSaveable { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf("") }
     val today = LocalDate.now()
@@ -213,26 +203,96 @@ fun OnboardingDateScreen(env: AppEnv) {
         Spacer(Modifier.height(10.dp))
         Text(
             env.primary(
-                "जो पता हो, वही चुनें। आप इसे कभी भी बदल सकती हैं।",
-                "Choose what you know. You can change this anytime.",
+                "जो पता हो, वही चुनें। बाद में बदल सकती हैं।",
+                "Choose what you know. Change it anytime.",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(22.dp))
 
+        // Four methods, not five: conception folds into this card as a
+        // secondary link (same stored method, same maths).
         ChoiceRow(
-            title = env.primary("आख़िरी माहवारी का पहला दिन", "First day of my last period"),
+            title = if (method == "conception") {
+                env.primary("गर्भधारण की तारीख़", "Date of conception")
+            } else {
+                env.primary("आख़िरी माहवारी का पहला दिन", "First day of my last period")
+            },
             subtitle = "",
-            selected = method == "lmp", onClick = { method = "lmp"; error = "" },
+            selected = method == "lmp" || method == "conception",
+            onClick = { if (method != "conception") method = "lmp"; error = "" },
         ) {
-            if (method == "lmp") {
+            if (method == "lmp" || method == "conception") {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(Modifier.height(14.dp))
                 DateField(
                     env = env, pickedDate = pickedDate,
                     onClick = { showPicker = true },
                 )
+                if (method == "lmp") {
+                    // Cycle length defaults to 28; the stepper is behind
+                    // an expander, not a numeric decision up front.
+                    TextButton(
+                        onClick = { showCycle = !showCycle },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            env.primary(
+                                "चक्र लंबाई: $cycleLength दिन ${if (showCycle) "⌄" else "›"}",
+                                "Cycle length: $cycleLength days ${if (showCycle) "⌄" else "›"}",
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    if (showCycle) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                env.primary("चक्र लंबाई: $cycleLength दिन", "Cycle length: $cycleLength days"),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(
+                                    onClick = { if (cycleLength > 21) cycleLength -= 1 },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) { Text("−") }
+                                TextButton(
+                                    onClick = { if (cycleLength < 35) cycleLength += 1 },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) { Text("+") }
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = { method = "conception"; error = "" },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            env.primary(
+                                "गर्भधारण की तारीख़ पता है?",
+                                "Know the conception date instead?",
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                } else {
+                    TextButton(
+                        onClick = { method = "lmp"; error = "" },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            env.primary(
+                                "आख़िरी माहवारी से गिनें",
+                                "Use my last period instead",
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
             }
         }
         ChoiceRow(
@@ -252,8 +312,8 @@ fun OnboardingDateScreen(env: AppEnv) {
         ChoiceRow(
             title = env.primary("मुझे अभी नहीं पता", "I don't know yet"),
             subtitle = env.primary(
-                "हम धीरे से अंदाज़ा लगाएँगे और पहली जाँच में इसे ठीक कर लेंगे।",
-                "We'll estimate gently and refine it at your first appointment.",
+                "अंदाज़ा लगाएँगे, जाँच में ठीक करेंगे",
+                "We estimate, then refine at your visit",
             ),
             selected = method == "estimate",
             onClick = { method = "estimate"; error = "" },
@@ -283,7 +343,7 @@ fun OnboardingDateScreen(env: AppEnv) {
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 ),
-                                modifier = Modifier.weight(1f).height(56.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             )
                         }
                     }
@@ -292,6 +352,16 @@ fun OnboardingDateScreen(env: AppEnv) {
             }
         }
 
+        ChoiceRow(
+            title = env.primary("अभी गर्भवती नहीं / तैयारी कर रही हूँ", "Planning / not pregnant yet"),
+            subtitle = env.primary(
+                "सप्ताह 4 से देखें, तारीख़ बाद में",
+                "Explore from week 4, date later",
+            ),
+            selected = method == "planning",
+            onClick = { method = "planning"; error = "" },
+        )
+
         if (error.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(error, color = MaterialTheme.colorScheme.error,
@@ -299,24 +369,10 @@ fun OnboardingDateScreen(env: AppEnv) {
         }
 
         Spacer(Modifier.height(18.dp))
-        OutlinedTextField(
-            value = name, onValueChange = { name = it },
-            label = { Text(env.primary("आपका नाम (चाहें तो)", "Your name (optional)")) },
-            supportingText = {
-                Text(env.primary(
-                    "असली नाम देना ज़रूरी नहीं है।",
-                    "You do not have to give your real name.",
-                ))
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(10.dp))
         Text(
             env.primary(
-                "यह तारीख़ बाद में बदल सकती हैं। अगली जाँच में अपनी दाई या डॉक्टर से इसकी पुष्टि कर लें।",
-                "You can change this date later. Confirm it with your midwife or doctor at the next appointment.",
+                "अगली जाँच में दाई/डॉक्टर से पक्का करें।",
+                "Confirm it with your midwife or doctor.",
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -327,10 +383,16 @@ fun OnboardingDateScreen(env: AppEnv) {
             onClick = {
                 val due: LocalDate? = when (method) {
                     "estimate" -> PregnancyMath.dueDateFromMonthsPregnant(months, today)
+                    "planning" -> PregnancyMath.dueDateFromLmp(today.minusWeeks(3))
+                    "conception" -> pickedDate.takeIf { it.isNotEmpty() }?.let {
+                        val c = LocalDate.parse(it)
+                        if (PregnancyMath.isPlausibleConception(c, today))
+                            PregnancyMath.dueDateFromConception(c) else null
+                    }
                     "lmp" -> pickedDate.takeIf { it.isNotEmpty() }?.let {
                         val lmp = LocalDate.parse(it)
                         if (PregnancyMath.isPlausibleLmp(lmp, today))
-                            PregnancyMath.dueDateFromLmp(lmp) else null
+                            PregnancyMath.dueDateFromLmp(lmp, cycleLength) else null
                     }
                     else -> pickedDate.takeIf { it.isNotEmpty() }?.let {
                         val d = LocalDate.parse(it)
@@ -346,8 +408,9 @@ fun OnboardingDateScreen(env: AppEnv) {
                     val firstRun = !env.profile.onboarded
                     env.updateProfile {
                         it.copy(
-                            onboarded = true, name = name.trim(), demoMode = false,
+                            onboarded = true, demoMode = false,
                             dueDateEpochDay = due.toEpochDay(), dateMethod = method,
+                            cycleLengthDays = cycleLength,
                         )
                     }
                     // Lane D: notification step on first run only;
@@ -356,14 +419,6 @@ fun OnboardingDateScreen(env: AppEnv) {
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(16.dp))
-        OfflineLine(
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            text = env.primary(
-                "इस फ़ोन में सुरक्षित · बिना इंटरनेट चलता है",
-                "Saved on this phone · Works without internet",
-            ),
         )
         Spacer(Modifier.height(28.dp))
     }

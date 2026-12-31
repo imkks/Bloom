@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Draft: remove this noindex line only once every TODO below is filled. -->
+<meta name="robots" content="noindex, nofollow">
+<title>Bloom — Privacy Policy</title>
+<meta name="description" content="How Bloom handles your information: records stay on your phone; illustrations download from a content delivery network.">
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: Georgia, 'Times New Roman', serif; line-height: 1.65;
+         margin: 0 auto; max-width: 44rem; padding: 2.5rem 1.25rem 4rem;
+         background: #fbf6ef; color: #35202e; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #21141d; color: #f3e7ee; }
+    a { color: #e8a7bd; } .todo { background: #3a2432; border-color: #8e3b52; }
+    .note { background: #2c1c28; }
+  }
+  h1 { font-size: 2.2rem; margin-bottom: .25rem; }
+  h2 { font-size: 1.3rem; margin-top: 2.2rem; color: #8e3b52; }
+  @media (prefers-color-scheme: dark) { h2 { color: #e8a7bd; } }
+  a { color: #8e3b52; }
+  .todo { background: #fdf0d5; border: 1px dashed #b8860b; border-radius: .5rem;
+          padding: .75rem 1rem; }
+  .note { background: #f6dce2; border-radius: .5rem; padding: .75rem 1rem; }
+  footer { margin-top: 3rem; font-size: .9rem; opacity: .8; }
+</style>
+</head>
+<body>
+
+<h1>Bloom — Privacy Policy</h1>
+<p><strong>Effective date:</strong> TODO — set on publication.<br>
+<strong>Developer:</strong> TODO — legal developer name.<br>
+<strong>Contact:</strong> TODO — support email address.</p>
+
+<p class="todo"><strong>TODO before publishing:</strong> fill in the developer
+name, contact email and effective date above, host this page at a stable
+public URL, link it from the app's Settings (“Privacy &amp; terms”) and from
+the Play Store listing, and make sure the Play Data Safety section matches
+this page. A Hindi version of this page is also TODO.</p>
+
+<h2>The short version</h2>
+<p>Bloom has <strong>no account, no ads and no analytics</strong>. Your
+pregnancy records — dates, journal, photos, check-ups, symptoms, lists,
+birth plan, hospital bag, contacts and settings — are stored
+<strong>only on your phone</strong>. Bloom does not send them anywhere.
+The one thing the app downloads is illustrations, explained honestly
+below. Anything else leaves the phone only when <em>you</em> tap share,
+export a backup, or add an event to your phone's calendar.</p>
+
+<h2>What stays on your phone</h2>
+<p>Everything you enter or record in Bloom stays in the app's private
+storage on your device. There is no Bloom server holding your records,
+no sign-in, and no sync. If you delete the app, Android removes this
+data with it (backup files you saved yourself, outside the app, are
+yours to delete separately). Android cloud backup is disabled for
+Bloom, so your records are not copied to a cloud backup either.</p>
+
+<h2>Illustration downloads — what the network can see</h2>
+<p>Bloom's illustrations are too large to bundle in full, so the app
+downloads them on demand from a content delivery network (CDN) at
+<code>bloom-media.evertraillabs.in</code> (Cloudflare R2), then caches
+them on your phone so they work offline afterwards. This is the only
+reason Bloom asks for internet permission, and it is
+<strong>download-only</strong>: the app never uploads your records.</p>
+<p>Honesty about what a download reveals: like any web request, fetching
+an illustration tells the CDN your IP address, your device's user-agent
+string, which illustration file was requested, and when. It does
+<strong>not</strong> include your name, dates, journal, health records or
+anything else you entered — the requests ask for public picture files
+only. The CDN (Cloudflare) may log these requests under its own
+policies and retention periods; we do not access those logs to profile
+you. We do not use these requests to build a profile of you. If you
+prefer, you can block Bloom's internet access in your phone's settings;
+the app keeps working with whatever illustrations are already cached,
+and all your records and tools remain available offline.</p>
+
+<h2>Sharing, backups and moving data — only when you tap</h2>
+<ul>
+  <li><strong>Share cards, birth plan and doctor/family summary</strong>
+  are handed to Android's share sheet only when you tap share. The week
+  card preview is the exact image that will be shared, and the health
+  summary shows you its contents and asks you to confirm first; the
+  birth plan shares the text of the wishes you selected. Whoever receives a shared summary could forward it — share
+  only with people you trust.</li>
+  <li><strong>Backups</strong> (Settings → Backup &amp; move data) are
+  files you save where you choose. A complete backup is
+  <strong>plain text with no password</strong> — anyone who gets the file
+  can read it, so keep it somewhere safe. Your privacy PIN is not
+  included in backups.</li>
+  <li><strong>Moving between apps</strong> creates a file for the
+  Pregnancy app (photos included) or spreadsheet files for a doctor or
+  family — again, only when you tap, and only to where you send them.</li>
+  <li><strong>Phone calendar:</strong> tapping “Add to phone calendar”
+  hands that single event to your phone's calendar app. Bloom has no
+  calendar permission and never reads your calendar back.</li>
+  <li><strong>Phone calls:</strong> tapping Call opens your phone dialler
+  with the number you saved. Bloom never assumes an emergency number —
+  the number used is the one you entered.</li>
+</ul>
+
+<h2>Notifications</h2>
+<p>Reminders are scheduled locally on your phone. Nothing about them is
+sent to a server. Discreet notifications (on by default) keep details off
+your lock screen. You can turn reminders off in Settings or in Android's
+app settings.</p>
+
+<h2>Permissions Bloom asks for</h2>
+<ul>
+  <li><strong>Internet</strong> — illustration downloads only, as above.</li>
+  <li><strong>Notifications</strong> — local reminders, if you allow them.</li>
+  <li><strong>Run at startup</strong> — to re-arm local reminders and
+  widgets after your phone restarts.</li>
+  <li><strong>Vibrate</strong> — gentle feedback for timers and reminders.</li>
+</ul>
+<p>Bloom does not ask for location, contacts, camera, microphone or
+calendar access.</p>
+
+<h2>Privacy PIN</h2>
+<p>The optional 4-digit PIN lock is checked on your phone only; the PIN
+is stored only as a hash — never as typed — and it is not included in
+backups. A 4-digit PIN has few possible combinations, so treat it as a
+privacy screen, not strong security.
+The PIN is a privacy screen for a shared phone, not encryption — anyone
+with full access to your unlocked phone and its files could still reach
+the app's data. Choose a PIN you will remember: Bloom cannot recover it
+for you.</p>
+
+<h2>Deleting your data</h2>
+<p>Settings → Privacy → “Delete all data” permanently deletes your
+records from the phone, after a confirmation; the dialog first lists
+how many records of each type will go. It also clears the app's whole
+cache — cached illustrations (including any left by older versions),
+the cached shared week-card image, and temporary photo files — so no
+copy of them is left in the app's cache. “Stop tracking and delete data”
+(Settings → Your journey) deletes your journal, bump photos,
+appointments, trackers, check-up and scan records, questions, lists,
+plans, birth plan and hospital bag, and clears your name, dates and
+blood group — but it <strong>keeps</strong> your language, units and
+settings, saved topics, phone contacts, and kegel training records.
+Use “Delete all data” if you want those gone too. Deleted data cannot
+be brought back. Backup and shared files you created outside the app
+are not deleted by these actions — delete those wherever you saved or
+sent them.</p>
+
+<h2>Home-screen widget</h2>
+<p>If you add Bloom's widget, it shows your week, baby-size line and
+days left on your home screen (and on the lock screen, if your phone
+shows widgets there) to anyone holding your phone. Discreet
+notifications do not hide the widget — remove the widget if that
+matters on a shared phone.</p>
+
+<h2>Children</h2>
+<p>Bloom is made for pregnant adults and their families. It is not
+directed at children, and it collects no data from anyone, children
+included, beyond the illustration-download requests described above.</p>
+
+<h2>Draft content and clinical review</h2>
+<p class="note">Bloom's health content is currently a
+<strong>draft pending clinical review</strong>. It is general
+information, not medical advice — see
+<a href="terms.html#medical-information">Terms: Medical information</a>
+and <a href="terms.html#how-numbers-work">How the numbers work</a>.
+This disclosure will be updated when clinical review is complete.</p>
+
+<h2>Changes to this policy</h2>
+<p>If this policy changes, the updated version will be published at this
+address with a new effective date. Material changes — for example, if a
+future version ever added an account or sync — would also be announced
+in the app before they took effect.</p>
+
+<h2>Contact</h2>
+<p>Questions about privacy: TODO — support email address.<br>
+TODO — developer postal address, if required for your Play listing.</p>
+
+<footer>
+<p>Bloom · <a href="terms.html">Terms of Use</a> ·
+TODO — hosted URL of this page.</p>
+</footer>
+
+</body>
+</html>

@@ -1,5 +1,6 @@
 package com.maasaathi.app.feature
 
+import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,10 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -30,8 +35,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.maasaathi.app.data.highlightRanges
 import com.maasaathi.app.ui.components.BloomBackButton
+import com.maasaathi.app.ui.components.BloomCard
 import com.maasaathi.app.ui.components.BloomOutlinedButton
 import com.maasaathi.app.ui.components.BloomWordmark
+import com.maasaathi.app.ui.components.MaaSecondaryButton
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -231,4 +238,65 @@ internal fun ConfirmDialog(
             }
         }
     )
+}
+
+/**
+ * Gentle support route at low-mood selection — the one shared copy for
+ * Journal and SymptomLog, so safety wording cannot drift between them.
+ * No helpline number is shown — none is verified/approved for this
+ * build; the route is a trusted person / clinician, plus the existing
+ * Help (Danger) screen.
+ *
+ * [dismissiblePerDay] is for the Journal-home card, which otherwise sits
+ * on screen all day after a low-mood tap (nagging, and visible on a
+ * shared phone). Hiding stores only the epoch day — never the mood —
+ * and the card returns tomorrow. The at-selection cards (editor,
+ * SymptomLog) stay non-dismissible: that is the moment of disclosure.
+ */
+@Composable
+internal fun GentleSupportCard(env: AppEnv, dismissiblePerDay: Boolean = false) {
+    val todayEpochDay = LocalDate.now().toEpochDay()
+    val prefs = remember {
+        env.context.getSharedPreferences("bloom_support", Context.MODE_PRIVATE)
+    }
+    var hiddenToday by remember {
+        mutableStateOf(
+            dismissiblePerDay &&
+                prefs.getLong("support_hidden_epoch_day", -1L) == todayEpochDay
+        )
+    }
+    if (hiddenToday) return
+    BloomCard(color = MaterialTheme.colorScheme.secondaryContainer, corner = 24) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(env.primary("आप अकेली नहीं हैं", "You are not alone"),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f))
+            if (dismissiblePerDay) {
+                TextButton(
+                    onClick = {
+                        prefs.edit()
+                            .putLong("support_hidden_epoch_day", todayEpochDay)
+                            .apply()
+                        hiddenToday = true
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(env.primary("आज के लिए छिपाएँ", "Hide for today")) }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            env.primary(
+                "यह बोझ अकेले उठाना ज़रूरी नहीं। किसी भरोसेमंद व्यक्ति से बात करें, या अपनी दाई या डॉक्टर को बताएँ कि कैसा लग रहा है। कभी असुरक्षित लगें या तुरंत मदद चाहिए, तो मदद का बटन दबाएँ।",
+                "You do not have to carry this alone. Talk to someone you trust, or tell your midwife or doctor how you feel. If you ever feel unsafe or need help right away, tap the help button."
+            ),
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Spacer(Modifier.height(12.dp))
+        MaaSecondaryButton(
+            textHindi = env.primary("अभी मदद लें", "Get help now"),
+            textEnglish = env.secondary("अभी मदद लें", "Get help now"),
+            onClick = { env.navigate(Route.Danger) },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }

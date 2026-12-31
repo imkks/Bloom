@@ -177,10 +177,10 @@ fun VerticalCareThread(
     Column(modifier.clearAndSetSemantics { this.contentDescription = description }) {
         steps.forEachIndexed { index, step ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Canvas(Modifier.width(40.dp).height(60.dp)) {
+                Canvas(Modifier.width(40.dp).height(48.dp)) {
                     val cx = size.width / 2f; val cy = size.height / 2f
                     val top = if (index == 0) cy else 0f
                     val bottom = if (index == steps.lastIndex) cy else size.height
@@ -197,14 +197,14 @@ fun VerticalCareThread(
                         upcoming = scheme.outlineVariant,
                     )
                 }
-                val rowModifier = Modifier.weight(1f).padding(vertical = 4.dp)
+                val rowModifier = Modifier.weight(1f).padding(vertical = 2.dp)
                 if (step.state == KnotState.Current) {
                     Surface(
                         modifier = rowModifier,
                         shape = RoundedCornerShape(16.dp),
                         color = scheme.surfaceContainerLowest,
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.primary),
-                    ) { TimelineStepText(step, word(step.state), Modifier.padding(16.dp)) }
+                    ) { TimelineStepText(step, word(step.state), Modifier.padding(10.dp)) }
                 } else {
                     TimelineStepText(step, word(step.state), rowModifier.padding(start = 4.dp))
                 }
@@ -306,5 +306,154 @@ fun BloomMark(modifier: Modifier = Modifier, colour: Color = Color.Unspecified) 
             size = androidx.compose.ui.geometry.Size(r * 3f, r * 2f),
             style = Stroke(width = size.minDimension * 0.09f, cap = StrokeCap.Round),
         )
+    }
+}
+
+/**
+ * Horizontal 4-node prenatal journey stepper (Stitch Care Elevated).
+ * Done = sage circle + check, Current = concentric gold/rosewood ring,
+ * Upcoming = open hairline circle. Labels stay concise under each node.
+ */
+@Composable
+fun HorizontalCareStepper(
+    steps: List<CareThreadStep>,
+    modifier: Modifier = Modifier,
+    doneWord: String = "Done",
+    nextWord: String = "Next",
+    upcomingWord: String = "Upcoming",
+) {
+    if (steps.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    fun word(s: KnotState) = when (s) {
+        KnotState.Done -> doneWord; KnotState.Current -> nextWord
+        KnotState.Upcoming -> upcomingWord
+    }
+    val description = steps.joinToString(", ") { "${it.labelHindi} ${word(it.state)}" }
+    Column(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            steps.forEachIndexed { index, step ->
+                val leftDone = index > 0 && steps[index - 1].state == KnotState.Done
+                val rightDone = step.state == KnotState.Done
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.weight(1f).height(2.dp)
+                            .background(
+                                when {
+                                    index == 0 -> Color.Transparent
+                                    leftDone -> scheme.secondary.copy(alpha = 0.65f)
+                                    else -> scheme.outlineVariant
+                                }
+                            )
+                    )
+                    Canvas(Modifier.size(28.dp)) {
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        val r = 11.dp.toPx()
+                        when (step.state) {
+                            KnotState.Done -> {
+                                drawCircle(color = scheme.secondaryContainer, radius = r, center = c)
+                                val tick = Path().apply {
+                                    moveTo(c.x - r * 0.42f, c.y)
+                                    lineTo(c.x - r * 0.12f, c.y + r * 0.34f)
+                                    lineTo(c.x + r * 0.44f, c.y - r * 0.34f)
+                                }
+                                drawPath(
+                                    tick, color = scheme.secondary,
+                                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                                )
+                            }
+                            KnotState.Current -> {
+                                drawCircle(color = scheme.tertiaryContainer, radius = r + 2.dp.toPx(), center = c)
+                                drawCircle(
+                                    color = scheme.tertiary, radius = r + 2.dp.toPx(), center = c,
+                                    style = Stroke(width = 1.8.dp.toPx()),
+                                )
+                                drawCircle(color = scheme.tertiary, radius = r * 0.46f, center = c)
+                            }
+                            KnotState.Upcoming -> {
+                                drawCircle(color = scheme.surfaceContainerLowest, radius = r, center = c)
+                                drawCircle(
+                                    color = scheme.outlineVariant, radius = r, center = c,
+                                    style = Stroke(width = 1.6.dp.toPx()),
+                                )
+                            }
+                        }
+                    }
+                    Box(
+                        Modifier.weight(1f).height(2.dp)
+                            .background(
+                                when {
+                                    index == steps.lastIndex -> Color.Transparent
+                                    rightDone -> scheme.secondary.copy(alpha = 0.65f)
+                                    else -> scheme.outlineVariant
+                                }
+                            )
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            steps.forEach { step ->
+                Column(
+                    Modifier.weight(1f).padding(horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        step.labelHindi,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (step.state == KnotState.Current) FontWeight.Bold else FontWeight.Medium,
+                        color = if (step.state == KnotState.Current) scheme.tertiary else scheme.onSurface,
+                        maxLines = 1,
+                    )
+                    if (step.detail.isNotEmpty()) {
+                        Text(
+                            step.detail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Quiet sparkline curve for compact trend tiles (e.g. Care Weight tile).
+ * Renders nothing when fewer than 2 points exist so no fake line is drawn.
+ */
+@Composable
+fun BloomMiniSparkline(
+    values: List<Double>,
+    modifier: Modifier = Modifier,
+    lineColor: Color = Color.Unspecified,
+) {
+    if (values.size < 2) return
+    val scheme = MaterialTheme.colorScheme
+    val strokeColor = if (lineColor == Color.Unspecified) scheme.secondary else lineColor
+    Canvas(modifier) {
+        val minVal = values.minOrNull() ?: return@Canvas
+        val maxVal = values.maxOrNull() ?: return@Canvas
+        val span = (maxVal - minVal).coerceAtLeast(0.5)
+        val pad = 4.dp.toPx()
+        val w = (size.width - pad * 2f).coerceAtLeast(1f)
+        val h = (size.height - pad * 2f).coerceAtLeast(1f)
+        val path = Path()
+        var lastPoint = Offset.Zero
+        values.forEachIndexed { idx, v ->
+            val x = pad + w * idx / (values.size - 1).coerceAtLeast(1)
+            val norm = ((v - minVal) / span).toFloat()
+            val y = pad + h * (1f - norm)
+            val pt = Offset(x, y)
+            if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            lastPoint = pt
+        }
+        drawPath(
+            path = path,
+            color = strokeColor,
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+        )
+        drawCircle(color = strokeColor, radius = 3.dp.toPx(), center = lastPoint)
     }
 }

@@ -1,12 +1,14 @@
 package com.maasaathi.app.ui.theme
 
 import android.app.Activity
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.maasaathi.app.ui.components.LocalReducedMotion
@@ -34,6 +36,12 @@ fun BloomTheme(
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (darkTheme) BloomDarkColorScheme else BloomLightColorScheme
+    // The system "Remove animations" setting (animator duration scale 0)
+    // counts too, not only the in-app toggle.
+    val context = LocalContext.current
+    val systemReducedMotion = Settings.Global.getFloat(
+        context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+    ) == 0f
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -45,7 +53,7 @@ fun BloomTheme(
             controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
-    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+    CompositionLocalProvider(LocalReducedMotion provides (reducedMotion || systemReducedMotion)) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = BloomTypography,
