@@ -11,7 +11,7 @@ android {
     buildToolsVersion = "35.0.0"
 
     defaultConfig {
-        applicationId = "com.maasaathi.app"
+        applicationId = "com.evertrail.bloom"
         minSdk = 26
         targetSdk = 35
         versionCode = 3
